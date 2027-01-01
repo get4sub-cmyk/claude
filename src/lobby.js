@@ -39,11 +39,13 @@ export function createLobby({ onPlay }) {
     $('entry').hidden = view !== 'entry';
     $('room').hidden = view !== 'room';
     if (playing && document.activeElement) document.activeElement.blur();
+    $('resumeButton').hidden = !saved.get(hostStore, 'brawl-host');
   }
 
   function forget(text) {
     clearTimeout(timer);
     if (session) saved.set(session.host ? hostStore : studentStore, session.host ? 'brawl-host' : 'brawl-student', null);
+    $('keyInput').value = '';
     session = state = null;
     show('entry');
     message(text);
@@ -54,7 +56,7 @@ export function createLobby({ onPlay }) {
     const players = state.players;
     const playing = state.status === 'playing';
     $('roomCode').textContent = session.code;
-    $('roomCount').textContent = `${players.length}명 · 준비 ${players.filter((p) => p.ready).length}명`;
+    $('roomCount').textContent = `${players.length}/25명 · 준비 ${players.filter((p) => p.ready).length}명`;
     $('roster').replaceChildren(...players.map((p) => {
       const li = document.createElement('li');
       if (p.id === state.you) li.className = 'me';
@@ -80,7 +82,7 @@ export function createLobby({ onPlay }) {
     $('startButton').hidden = !host || playing;
     $('startButton').disabled = players.length < 2 || players.some((p) => !p.ready);
     $('backButton').hidden = !host || !playing;
-    $('leaveButton').textContent = host ? '방 닫기' : '나가기';
+    $('keyButton').hidden = !host;
     $('roomHint').textContent = host
       ? (playing ? '게임이 진행 중입니다.' : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
       : '준비를 누르고 선생님이 시작하기를 기다리세요.';
@@ -93,7 +95,7 @@ export function createLobby({ onPlay }) {
     try {
       const next = await rpc('room_state', { p_code: mine.code, p_token: mine.token || null, p_host: mine.host || null });
       if (session !== mine) return;
-      if (!next) { forget('방이 닫혔거나 방에서 나왔습니다.'); return; }
+      if (!next) { forget(mine.host ? '선생님 열쇠가 맞지 않습니다.' : '방에서 나왔습니다.'); return; }
       const wasPlaying = state && state.status === 'playing';
       state = next;
       message();
@@ -147,13 +149,27 @@ export function createLobby({ onPlay }) {
   $('botButton').onclick = () => act('host_add_bot');
   $('startButton').onclick = () => act('host_start');
   $('backButton').onclick = () => act('host_lobby');
+  // 선생님은 화면만 나가고(학급방은 남는다), 학생은 대기실 명단에서 빠진다(계정은 남는다).
   $('leaveButton').onclick = () => once(async () => {
-    if (session.host && !window.confirm('방을 닫으면 모두 나가게 됩니다. 닫을까요?')) return;
-    await rpc(session.host ? 'host_close' : 'leave_room', auth());
-    forget('');
+    if (!session.host) { await rpc('leave_room', auth()); forget(''); return; }
+    clearTimeout(timer);
+    session = state = null;
+    show('entry');
   });
-  const hosted = saved.get(hostStore, 'brawl-host');
-  $('resumeButton').hidden = !hosted;
+  // 선생님 열쇠: 다른 컴퓨터에서 같은 학급방을 여는 비밀 글자.
+  $('keyButton').onclick = async () => {
+    const key = `${session.code}:${session.host}`;
+    try { await navigator.clipboard.writeText(key); message('선생님 열쇠를 복사했습니다. 학생에게는 보여 주지 마세요.'); }
+    catch { window.prompt('이 선생님 열쇠를 복사해 두세요. 학생에게는 보여 주지 마세요.', key); }
+  };
+  $('keyForm').onsubmit = (e) => {
+    e.preventDefault();
+    const [code, host] = $('keyInput').value.trim().split(':');
+    if (!code || !/^[0-9a-f-]{36}$/i.test(host || '')) { message('선생님 열쇠를 다시 확인해 주세요.'); return; }
+    session = { code: code.toUpperCase(), host };
+    saved.set(hostStore, 'brawl-host', session);
+    refresh();
+  };
   $('resumeButton').onclick = () => { session = saved.get(hostStore, 'brawl-host'); if (session) refresh(); };
 
   show('entry');
