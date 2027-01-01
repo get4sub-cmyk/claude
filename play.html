@@ -131,11 +131,12 @@
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
     .goods img { height: 96px; }
     .goods small { color: #ffd45c; margin-bottom: 4px; }
-    #lobby .goods button, #lobby #studentList button { padding: 6px 14px; font-size: 14px; }
-    #studentList { width: min(640px, 100%); margin: 8px auto; }
-    #studentList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
-    #studentList span { flex: 1; font-weight: bold; }
-    #studentList em { font-style: normal; color: #bfeaff; font-size: 13px; }
+    #lobby .goods button, #lobby #studentList button, #lobby #giftList button { padding: 6px 14px; font-size: 14px; }
+    #studentList, #giftList { width: min(640px, 100%); margin: 8px auto; }
+    #studentList li, #giftList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
+    #studentList span, #giftList span { flex: 1; font-weight: bold; }
+    #studentList em, #giftList em { font-style: normal; color: #bfeaff; font-size: 13px; }
+    #giftList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
     .roomTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
     #pinWarn { color: #ffd45c; font-weight: bold; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
@@ -292,6 +293,7 @@
           <button id="awardsButton">🏅 내 업적</button>
           <button id="pinButton">🔒 내 비밀번호</button>
           <button id="studentsButton">🔑 학생 관리</button>
+          <button id="giftButton">🎁 덩이 선물</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
         <ul id="roster" class="list"></ul>
@@ -336,6 +338,11 @@
       <div class="panelHead"><h2 class="title">🔑 학생 관리</h2><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
       <ul id="studentList" class="list"></ul>
+    </div>
+    <div id="gift" class="panel" hidden>
+      <div class="panelHead"><h2 class="title">🎁 덩이 선물</h2><button data-close>대기실로</button></div>
+      <p class="note" aria-live="polite"></p>
+      <ul id="giftList" class="list"></ul>
     </div>
     <div id="invite" hidden>
       <div>
@@ -3814,7 +3821,8 @@ const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits -
 // 서버에 남기는 업적 이름
 const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit' };
 
-const BONUS = { dodge: 2, peace: 2, hit: 1 };   // 상에 따른 덤(승리상·노력상은 없음). 서버의 host_save_result와 같아야 한다
+// 상에 따른 덤(승리상·노력상은 없음). 회피상과 평화상은 함께 받아도 2덩이. 서버의 host_save_result와 같아야 한다
+const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 2 : 0) + (keys.includes('hit') ? 1 : 0);
 
 function rankPlayers(players, random = Math.random) {
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
@@ -3836,13 +3844,13 @@ function rankPlayers(players, random = Math.random) {
     if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
     return { id: p.id, name: p.name, bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
-      acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : awards.reduce((sum, a) => sum + (BONUS[AWARD_KEYS[a]] || 0), POINTS[rank - 1] || 1), total: null };
+      acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : (POINTS[rank - 1] || 1) + bonus(awards.map((a) => AWARD_KEYS[a])), total: null };
   });
 }
 // 경기 결과표
 const AWARD_ABOUT = {
   '🏆 승리상': '1등! 생존 → 얼림 → 타격 → 명중률 순',
-  '🍃 회피상': '한 대도 맞지 않고 끝까지 생존 (+2덩이)',
+  '🍃 회피상': '한 대도 맞지 않고 끝까지 생존 (+2덩이, 평화상과 겹치면 합쳐서 2)',
   '🕊️ 평화상': '한 대도 때리지 않고 끝까지 생존 (+2덩이)',
   '💪 노력상': '가장 먼저 얼음! 다음 판을 응원해요',
   '🥊 타격상': '친구를 가장 많이 얼림 (+1덩이)',
@@ -3906,7 +3914,7 @@ const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glas
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 function createPanels({ rpc, auth, me, changed }) {
   const $ = (id) => document.getElementById(id);
-  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students'];
+  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students', 'gift'];
   let busy = false;
   let tab = 'skin';            // 상점에서 보고 있는 칸
 
@@ -4034,6 +4042,31 @@ function createPanels({ rpc, auth, me, changed }) {
     if (!list.length) $('studentList').replaceChildren(tag('li', '아직 들어온 학생이 없습니다.'));
   }
 
+  // ---------- 선생님: 덩이 선물 ----------
+  async function drawGift() {
+    const list = await rpc('host_accounts', auth());
+    $('giftList').replaceChildren(...list.map((s) => {
+      const li = tag('li');
+      const amount = tag('input');
+      Object.assign(amount, { type: 'number', min: 1, max: 500, step: 1, placeholder: '덩이', inputMode: 'numeric' });
+      amount.setAttribute('aria-label', `${s.name}에게 선물할 덩이`);
+      li.append(tag('span', `${s.number}번 ${s.name}`), tag('em', `${s.dung}덩이`), amount, button('🎁 선물', () => {
+        const n = Number(amount.value);
+        if (!Number.isInteger(n) || n < 1 || n > 500) { note('gift', '1부터 500까지의 숫자를 적어 주세요.'); return; }
+        if (!window.confirm(`${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물할까요?`)) return;
+        run('gift', async () => {
+          await rpc('host_gift', { ...auth(), p_account: s.id, p_amount: n });
+          await drawGift();
+          note('gift', `${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물했습니다.`);
+          await changed();
+        });
+      }));
+      return li;
+    }));
+    if (!list.length) $('giftList').replaceChildren(tag('li', '아직 들어온 학생이 없습니다.'));
+  }
+
+  $('giftButton').onclick = () => { open('gift'); $('giftList').replaceChildren(); run('gift', drawGift); };
   $('shopButton').onclick = () => { open('shop'); $('shopShelf').replaceChildren(); run('shop', drawShop); };
   $('closetButton').onclick = () => { open('closet'); $('closetShelf').replaceChildren(); run('closet', drawCloset); };
   $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); run('awardsPanel', drawAwards); };
@@ -4266,6 +4299,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
     $('studentsButton').hidden = !host;
+    $('giftButton').hidden = !host;
     $('pinButton').hidden = !!host;
     $('pinWarn').hidden = !!host || !state.first_pin;
     $('teacherJoin').hidden = !host || running;

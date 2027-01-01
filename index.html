@@ -131,11 +131,12 @@
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
     .goods img { height: 96px; }
     .goods small { color: #ffd45c; margin-bottom: 4px; }
-    #lobby .goods button, #lobby #studentList button { padding: 6px 14px; font-size: 14px; }
-    #studentList { width: min(640px, 100%); margin: 8px auto; }
-    #studentList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
-    #studentList span { flex: 1; font-weight: bold; }
-    #studentList em { font-style: normal; color: #bfeaff; font-size: 13px; }
+    #lobby .goods button, #lobby #studentList button, #lobby #giftList button { padding: 6px 14px; font-size: 14px; }
+    #studentList, #giftList { width: min(640px, 100%); margin: 8px auto; }
+    #studentList li, #giftList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
+    #studentList span, #giftList span { flex: 1; font-weight: bold; }
+    #studentList em, #giftList em { font-style: normal; color: #bfeaff; font-size: 13px; }
+    #giftList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
     .roomTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
     #pinWarn { color: #ffd45c; font-weight: bold; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
@@ -292,6 +293,7 @@
           <button id="awardsButton">🏅 내 업적</button>
           <button id="pinButton">🔒 내 비밀번호</button>
           <button id="studentsButton">🔑 학생 관리</button>
+          <button id="giftButton">🎁 덩이 선물</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
         <ul id="roster" class="list"></ul>
@@ -336,6 +338,11 @@
       <div class="panelHead"><h2 class="title">🔑 학생 관리</h2><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
       <ul id="studentList" class="list"></ul>
+    </div>
+    <div id="gift" class="panel" hidden>
+      <div class="panelHead"><h2 class="title">🎁 덩이 선물</h2><button data-close>대기실로</button></div>
+      <p class="note" aria-live="polite"></p>
+      <ul id="giftList" class="list"></ul>
     </div>
     <div id="invite" hidden>
       <div>

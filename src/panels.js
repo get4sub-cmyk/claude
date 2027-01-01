@@ -9,7 +9,7 @@ const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glas
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 export function createPanels({ rpc, auth, me, changed }) {
   const $ = (id) => document.getElementById(id);
-  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students'];
+  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students', 'gift'];
   let busy = false;
   let tab = 'skin';            // 상점에서 보고 있는 칸
 
@@ -137,6 +137,31 @@ export function createPanels({ rpc, auth, me, changed }) {
     if (!list.length) $('studentList').replaceChildren(tag('li', '아직 들어온 학생이 없습니다.'));
   }
 
+  // ---------- 선생님: 덩이 선물 ----------
+  async function drawGift() {
+    const list = await rpc('host_accounts', auth());
+    $('giftList').replaceChildren(...list.map((s) => {
+      const li = tag('li');
+      const amount = tag('input');
+      Object.assign(amount, { type: 'number', min: 1, max: 500, step: 1, placeholder: '덩이', inputMode: 'numeric' });
+      amount.setAttribute('aria-label', `${s.name}에게 선물할 덩이`);
+      li.append(tag('span', `${s.number}번 ${s.name}`), tag('em', `${s.dung}덩이`), amount, button('🎁 선물', () => {
+        const n = Number(amount.value);
+        if (!Number.isInteger(n) || n < 1 || n > 500) { note('gift', '1부터 500까지의 숫자를 적어 주세요.'); return; }
+        if (!window.confirm(`${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물할까요?`)) return;
+        run('gift', async () => {
+          await rpc('host_gift', { ...auth(), p_account: s.id, p_amount: n });
+          await drawGift();
+          note('gift', `${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물했습니다.`);
+          await changed();
+        });
+      }));
+      return li;
+    }));
+    if (!list.length) $('giftList').replaceChildren(tag('li', '아직 들어온 학생이 없습니다.'));
+  }
+
+  $('giftButton').onclick = () => { open('gift'); $('giftList').replaceChildren(); run('gift', drawGift); };
   $('shopButton').onclick = () => { open('shop'); $('shopShelf').replaceChildren(); run('shop', drawShop); };
   $('closetButton').onclick = () => { open('closet'); $('closetShelf').replaceChildren(); run('closet', drawCloset); };
   $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); run('awardsPanel', drawAwards); };

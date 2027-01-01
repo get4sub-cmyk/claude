@@ -981,3 +981,44 @@ begin
   update public.rooms set scored = true where code = p_code;
   return totals::json;
 end $$;
+
+-- ===== 13차: 회피상·평화상 덤은 겹치면 2, 선생님의 덩이 선물 =====
+create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; humans int; item record; total int; totals jsonb := '{}'; pay int;
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  select count(distinct e->>'id') into humans from jsonb_array_elements(p_ranks) e
+    where e->>'id' = 'teacher' or exists (select 1 from public.players p where p.room_code = p_code and p.id::text = e->>'id' and p.account_id is not null);
+  fresh := fresh and humans >= 2;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank, e->'awards' as awards from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    pay := case when not fresh then 0 else
+      (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end)
+      + (case when item.awards ? 'dodge' or item.awards ? 'peace' then 2 else 0 end)
+      + (case when item.awards ? 'hit' then 1 else 0 end) end;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + pay, awards = case when fresh then public.add_awards(awards, item.awards) else awards end
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + pay, awards = case when fresh then public.add_awards(a.awards, item.awards) else a.awards end
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;
+
+-- 선생님이 자기 학급 학생에게 덩이를 선물한다.
+create function public.host_gift(p_code text, p_host uuid, p_account uuid, p_amount int) returns int language plpgsql security definer set search_path = '' as $$
+declare total int;
+begin
+  perform public.require_host(p_code, p_host);
+  if p_amount is null or p_amount < 1 or p_amount > 500 then raise exception '1부터 500까지의 숫자를 적어 주세요.'; end if;
+  update public.accounts set dung = dung + p_amount where id = p_account and room_code = p_code returning dung into total;
+  if total is null then raise exception '학생을 찾지 못했습니다.'; end if;
+  return total;
+end $$;
