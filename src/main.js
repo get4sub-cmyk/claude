@@ -435,20 +435,22 @@ function finish() {
   board = rankPlayers(fighters.map((f) => ({ id: f.id, name: f.name, bot: f.kind === 'bot', alive: f.ch.hp > 0,
     left: f.left, ...f.stats })));
   winner = fighters.find((f) => f.id === board[0].id);
+  const practice = board.filter((r) => !r.bot).length < 2;          // 혼자 봇과 하는 연습은 덩이가 없다
+  if (practice) for (const row of board) row.points = 0;
   audio.play(me && (board.find((r) => r.id === me.id).rank > 1) ? 'lose' : 'win');
-  if (role === 'host') savePoints(board, matchNumber, 1);
+  if (role === 'host') savePoints(board, matchNumber, 1, practice);
 }
 
-async function savePoints(rows, match, attempt) {
+async function savePoints(rows, match, attempt, practice) {
   saveNote = '덩이를 적립하는 중…';
   try {
     const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank })));
     if (match !== matchNumber) return;
     for (const row of rows) if (row.id in totals) row.total = totals[row.id];
-    saveNote = '덩이가 계정에 적립되었습니다.';
+    saveNote = practice ? '혼자 한 연습 판은 덩이가 쌓이지 않아요.' : '덩이가 계정에 적립되었습니다.';
   } catch (error) {
     if (match !== matchNumber) return;
-    if (attempt < 4) { setTimeout(() => savePoints(rows, match, attempt + 1), 2000 * attempt); return; }
+    if (attempt < 4) { setTimeout(() => savePoints(rows, match, attempt + 1, practice), 2000 * attempt); return; }
     saveNote = `덩이를 적립하지 못했습니다: ${error.message}`;
   }
 }

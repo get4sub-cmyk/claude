@@ -9,13 +9,14 @@ let studio = null;
 export const shirtColor = (i) => new THREE.Color().setHSL((i * 0.618) % 1, 0.68, 0.56).getHex();
 export const colorFor = (p) => shirtColor(p.bot ? 100 + (parseInt(String(p.name).replace(/\D/g, ''), 10) || 0) : p.number);
 
-export function portrait(color, throwing = false, wear = {}) {
-  const key = `${color}:${throwing}:${Object.values(wear || {}).sort()}`;
+// view: 'face'(얼굴 가까이) | 'back'(가방이 보이게) | 전신
+export function portrait(color, throwing = false, wear = {}, view = '') {
+  const key = `${color}:${throwing}:${view}:${Object.values(wear || {}).sort()}`;
   if (portraits.has(key)) return portraits.get(key);
-  try { return draw(color, throwing, key, wear); } catch { return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
+  try { return draw(color, throwing, key, wear, view); } catch { return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
 }
 
-function draw(color, throwing, key, wear) {
+function draw(color, throwing, key, wear, view) {
   if (!studio) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(220, 260);
@@ -25,12 +26,13 @@ function draw(color, throwing, key, wear) {
     sun.position.set(2, 4, 5);
     scene.add(sun);
     const camera = new THREE.PerspectiveCamera(30, 220 / 260, 0.1, 20);
-    camera.position.set(0, 1.28, 3.4);
-    camera.lookAt(0, 0.86, 0);          // 모자까지 담는다
     studio = { renderer, scene, camera };
   }
+  const face = view === 'face';
+  studio.camera.position.set(0, 1.28, face ? 2.85 : 3.6);
+  studio.camera.lookAt(0, face ? 1.23 : 0.91, 0);          // 모자와 귀까지 담는다
   const ch = createCharacter(color, { x: 0, y: 0, z: 0 }, wear);
-  ch.model.rotation.y = throwing ? 0.5 : 0.18;
+  ch.model.rotation.y = view === 'back' ? Math.PI - 0.5 : throwing ? 0.5 : 0.18;
   if (throwing) {                                           // 눈덩이를 들어 올린 자세
     ch.hands[1].position.set(0.48, 1.2, 0.05);
     ch.snowHeld.visible = true;

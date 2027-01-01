@@ -675,3 +675,123 @@ begin
              'dung', a.dung, 'wear', a.wear, 'online', p.is_bot or p.seen_at > now() - interval '10 seconds') order by p.is_bot, p.number, p.joined_at)
     from public.players p left join public.accounts a on a.id = p.account_id where p.room_code = r.code), '[]'::json));
 end $$;
+
+-- ===== 10차: 상점 품목 확대·값 5배, 혼자 하는 연습은 덩이 없음 =====
+alter table public.shop_items drop constraint shop_items_slot_check;
+alter table public.shop_items add constraint shop_items_slot_check check (slot in ('hat', 'hair', 'eyes', 'glasses', 'mask', 'shirt', 'pajama', 'bag', 'shoes'));
+insert into public.shop_items (sort, id, slot, name, price) values
+  (1, 'hat_beanie', 'hat', '빨간 털모자', 40),
+  (2, 'hat_cap', 'hat', '파란 야구모자', 40),
+  (3, 'hat_cat', 'hat', '고양이 귀', 60),
+  (4, 'hat_rabbit', 'hat', '토끼 귀', 75),
+  (5, 'hat_santa', 'hat', '산타 모자', 75),
+  (6, 'hat_crown', 'hat', '황금 왕관', 200),
+  (7, 'hat_ribbon', 'hat', '분홍 리본', 40),
+  (8, 'hat_flower', 'hat', '꽃핀', 40),
+  (9, 'hat_party', 'hat', '고깔모자', 50),
+  (10, 'hat_muffs', 'hat', '귀마개', 55),
+  (11, 'hat_straw', 'hat', '밀짚모자', 60),
+  (12, 'hat_phones', 'hat', '헤드폰', 80),
+  (13, 'hat_wizard', 'hat', '마법사 모자', 120),
+  (14, 'hair_bob', 'hair', '까만 단발', 50),
+  (15, 'hair_twin', 'hair', '갈색 양갈래', 60),
+  (16, 'hair_pony', 'hair', '금발 포니테일', 60),
+  (17, 'hair_bun', 'hair', '똥머리', 50),
+  (18, 'hair_spiky', 'hair', '파란 뾰족머리', 80),
+  (19, 'hair_curly', 'hair', '빨간 뽀글머리', 80),
+  (20, 'hair_long', 'hair', '분홍 긴 머리', 100),
+  (21, 'hair_mohawk', 'hair', '보라 모히칸', 90),
+  (22, 'hair_silver', 'hair', '은발 단발', 90),
+  (23, 'hair_mint', 'hair', '민트 양갈래', 90),
+  (24, 'eyes_big', 'eyes', '반짝 눈', 40),
+  (25, 'eyes_blue', 'eyes', '파란 눈', 40),
+  (26, 'eyes_smile', 'eyes', '웃는 눈', 30),
+  (27, 'eyes_wink', 'eyes', '윙크', 40),
+  (28, 'eyes_sleepy', 'eyes', '졸린 눈', 30),
+  (29, 'eyes_brave', 'eyes', '용감한 눈', 40),
+  (30, 'eyes_star', 'eyes', '별 눈', 75),
+  (31, 'eyes_heart', 'eyes', '하트 눈', 75),
+  (32, 'glasses_round', 'glasses', '동그란 안경', 40),
+  (33, 'glasses_square', 'glasses', '네모 안경', 40),
+  (34, 'glasses_sun', 'glasses', '선글라스', 60),
+  (35, 'glasses_heart', 'glasses', '하트 안경', 80),
+  (36, 'glasses_star', 'glasses', '별 안경', 80),
+  (37, 'glasses_goggles', 'glasses', '스키 고글', 100),
+  (38, 'mask_white', 'mask', '하얀 마스크', 30),
+  (39, 'mask_black', 'mask', '검정 마스크', 30),
+  (40, 'mask_mustache', 'mask', '콧수염', 40),
+  (41, 'mask_cat', 'mask', '고양이 수염', 45),
+  (42, 'mask_bear', 'mask', '곰돌이 코', 45),
+  (43, 'mask_rudolph', 'mask', '루돌프 코', 60),
+  (44, 'mask_ninja', 'mask', '닌자 복면', 75),
+  (45, 'shirt_sky', 'shirt', '하늘색 옷', 25),
+  (46, 'shirt_pink', 'shirt', '분홍색 옷', 25),
+  (47, 'shirt_mint', 'shirt', '민트색 옷', 25),
+  (48, 'shirt_navy', 'shirt', '남색 옷', 40),
+  (49, 'shirt_gold', 'shirt', '황금 옷', 150),
+  (50, 'shirt_red', 'shirt', '빨간 옷', 25),
+  (51, 'shirt_black', 'shirt', '검정 옷', 40),
+  (52, 'shirt_white', 'shirt', '하얀 옷', 25),
+  (53, 'shirt_stripe', 'shirt', '가로 줄무늬 옷', 50),
+  (54, 'shirt_pin', 'shirt', '세로 줄무늬 옷', 50),
+  (55, 'shirt_dots', 'shirt', '물방울 옷', 55),
+  (56, 'shirt_check', 'shirt', '체크 옷', 60),
+  (57, 'shirt_stars', 'shirt', '별무늬 옷', 70),
+  (58, 'shirt_hearts', 'shirt', '하트무늬 옷', 70),
+  (59, 'shirt_snow', 'shirt', '눈송이 스웨터', 75),
+  (60, 'shirt_rainbow', 'shirt', '무지개 옷', 80),
+  (61, 'pajama_bear', 'pajama', '곰 잠옷', 150),
+  (62, 'pajama_rabbit', 'pajama', '토끼 잠옷', 150),
+  (63, 'pajama_frog', 'pajama', '개구리 잠옷', 160),
+  (64, 'pajama_chick', 'pajama', '병아리 잠옷', 160),
+  (65, 'pajama_pig', 'pajama', '돼지 잠옷', 160),
+  (66, 'pajama_penguin', 'pajama', '펭귄 잠옷', 180),
+  (67, 'pajama_panda', 'pajama', '판다 잠옷', 180),
+  (68, 'pajama_tiger', 'pajama', '호랑이 잠옷', 200),
+  (69, 'pajama_dino', 'pajama', '공룡 잠옷', 200),
+  (70, 'bag_red', 'bag', '빨간 가방', 25),
+  (71, 'bag_blue', 'bag', '파란 가방', 25),
+  (72, 'bag_green', 'bag', '초록 가방', 25),
+  (73, 'bag_purple', 'bag', '보라 가방', 25),
+  (74, 'bag_pink', 'bag', '분홍 가방', 30),
+  (75, 'bag_black', 'bag', '검정 가방', 30),
+  (76, 'bag_carrot', 'bag', '당근 가방', 60),
+  (77, 'bag_star', 'bag', '별 가방', 60),
+  (78, 'bag_bear', 'bag', '곰돌이 가방', 75),
+  (79, 'bag_wing', 'bag', '천사 날개 가방', 100),
+  (80, 'shoes_red', 'shoes', '빨간 신발', 15),
+  (81, 'shoes_white', 'shoes', '하얀 신발', 15),
+  (82, 'shoes_yellow', 'shoes', '노란 장화', 20),
+  (83, 'shoes_gold', 'shoes', '황금 신발', 75),
+  (84, 'shoes_pink', 'shoes', '분홍 신발', 15),
+  (85, 'shoes_blue', 'shoes', '파란 신발', 15),
+  (86, 'shoes_green', 'shoes', '초록 신발', 15),
+  (87, 'shoes_bunny', 'shoes', '토끼 실내화', 50),
+  (88, 'shoes_bear', 'shoes', '곰발 실내화', 50)
+on conflict (id) do update set sort = excluded.sort, slot = excluded.slot, name = excluded.name, price = excluded.price;
+
+-- 사람(학생·함께하는 선생님)이 2명 이상인 판에서만 덩이를 준다. 혼자 봇과 하는 연습은 쌓이지 않는다.
+create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; humans int; item record; total int; totals jsonb := '{}';
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  select count(distinct e->>'id') into humans from jsonb_array_elements(p_ranks) e
+    where e->>'id' = 'teacher' or exists (select 1 from public.players p where p.room_code = p_code and p.id::text = e->>'id' and p.account_id is not null);
+  fresh := fresh and humans >= 2;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + case when fresh then case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end else 0 end
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + case when fresh then case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end else 0 end
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;

@@ -3,12 +3,11 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { mergeParts } from './merge.js';
 import { lookOf } from './items.js';
+import { dress, pajamaColor, BAG_DECOS } from './wardrobe.js';
 
 const ballGeometry = new THREE.SphereGeometry(0.5, 20, 14);
 const bodyGeometry = new THREE.CapsuleGeometry(0.28, 0.24, 4, 16);
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
-const tubeGeometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 20);
-const coneGeometry = new THREE.ConeGeometry(0.5, 1, 16);
 
 const skins = new Map();
 const skin = (color) => {
@@ -16,65 +15,30 @@ const skin = (color) => {
   return skins.get(color);
 };
 const bodyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-const torsos = new Map();                                // 옷·가방·모자 조합마다 한 번만 만든다
-
-const HATS = {                                            // add(모양, 색, 너비, 높이, 깊이, x, y, z, 기울기)
-  beanie(add) {
-    add(ballGeometry, 0xe5484d, 0.8, 0.5, 0.78, 0, 1.33, -0.02);
-    add(tubeGeometry, 0xffffff, 0.8, 0.09, 0.79, 0, 1.28, -0.02);
-    add(ballGeometry, 0xffffff, 0.2, 0.2, 0.2, 0, 1.6, -0.02);
-  },
-  cap(add) {
-    add(ballGeometry, 0x3f7fe0, 0.79, 0.42, 0.77, 0, 1.34, -0.03);
-    add(boxGeometry, 0x2a5aa8, 0.42, 0.05, 0.3, 0, 1.29, 0.42);
-  },
-  cat(add) {
-    for (const s of [-1, 1]) {
-      add(coneGeometry, 0x3a2a20, 0.26, 0.28, 0.16, s * 0.23, 1.47, 0, -s * 0.35);
-      add(coneGeometry, 0xff9ab0, 0.13, 0.15, 0.06, s * 0.22, 1.45, 0.08, -s * 0.35);
-    }
-  },
-  rabbit(add) {
-    for (const s of [-1, 1]) {
-      add(ballGeometry, 0xffffff, 0.17, 0.56, 0.12, s * 0.16, 1.62, -0.02, -s * 0.18);
-      add(ballGeometry, 0xff9ab0, 0.07, 0.38, 0.04, s * 0.16, 1.63, 0.04, -s * 0.18);
-    }
-  },
-  santa(add) {
-    add(tubeGeometry, 0xffffff, 0.82, 0.12, 0.8, 0, 1.31, -0.02);
-    add(coneGeometry, 0xd93a3f, 0.66, 0.46, 0.64, 0.05, 1.57, -0.02, -0.25);
-    add(ballGeometry, 0xffffff, 0.17, 0.17, 0.17, 0.11, 1.79, -0.02);
-  },
-  crown(add) {
-    add(tubeGeometry, 0xf5c518, 0.5, 0.15, 0.5, 0, 1.47, -0.02);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      add(coneGeometry, 0xf5c518, 0.14, 0.2, 0.14, Math.sin(a) * 0.19, 1.63, Math.cos(a) * 0.19 - 0.02);
-    }
-    add(ballGeometry, 0xd93a3f, 0.09, 0.09, 0.06, 0, 1.47, 0.24);
-  },
-};
+const torsos = new Map();                                // 같은 차림은 한 번만 만든다
 
 // 몸통·머리·가방처럼 따로 움직이지 않는 부분은 하나로 합친다.
-function torso(shirtColor, bag, trim, hat) {
-  const key = `${shirtColor}:${bag}:${hat}`;
+function torso(shirtColor, look) {
+  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.pajama]);
   if (torsos.has(key)) return torsos.get(key);
   const pieces = [];
-  const add = (geometry, color, w, h, d, x, y, z, tilt = 0) => pieces.push({ geometry, color: new THREE.Color(color),
-    matrix: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt), new THREE.Vector3(w, h, d)) });
+  const add = (geometry, color, w, h, d, x, y, z, turn = 0) => {
+    const euler = Array.isArray(turn) ? new THREE.Euler(turn[0], turn[1], turn[2], 'YXZ') : new THREE.Euler(0, 0, turn);
+    pieces.push({ geometry, color: new THREE.Color(color), matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(euler), new THREE.Vector3(w, h, d)) });
+  };
+  const bag = look.bag ?? 0xf2a93b, trim = look.trim ?? 0xc97f1d;
   add(bodyGeometry, shirtColor, 1, 1, 1, 0, 0.48, 0);
   add(ballGeometry, 0xffd9b3, 0.72, 0.68, 0.68, 0, 1.05, 0);              // 머리
-  add(ballGeometry, 0x4a3222, 0.76, 0.46, 0.74, 0, 1.22, -0.04);          // 머리카락
   for (const s of [-1, 1]) {
-    add(ballGeometry, 0x222222, 0.09, 0.13, 0.06, s * 0.13, 1.05, 0.33);  // 눈
     add(ballGeometry, 0xff9a9a, 0.11, 0.07, 0.04, s * 0.22, 0.94, 0.30);  // 볼
     add(boxGeometry, 0x8a5a14, 0.07, 0.4, 0.04, s * 0.17, 0.57, 0.27);    // 어깨끈
   }
   add(boxGeometry, bag, 0.5, 0.46, 0.24, 0, 0.52, -0.37);            // 눈덩이 가방
   add(boxGeometry, trim, 0.54, 0.08, 0.28, 0, 0.75, -0.37);           // 가방 입구
   add(boxGeometry, trim, 0.3, 0.18, 0.05, 0, 0.44, -0.5);             // 앞주머니
-  if (HATS[hat]) HATS[hat](add);
+  BAG_DECOS[look.deco]?.(add);
+  dress(add, look);                                                   // 옷 무늬·머리·얼굴·모자
   torsos.set(key, mergeParts(pieces));
   return torsos.get(key);
 }
@@ -94,9 +58,17 @@ export function createCharacter(shirtColor, spawn, wear) {
   const model = new THREE.Group();
   group.add(model);
 
-  model.add(new THREE.Mesh(torso(look.shirt ?? shirtColor, look.bag ?? 0xf2a93b, look.trim ?? 0xc97f1d, look.hat), bodyMaterial));
-  const feet = [-1, 1].map((s) => part(model, ballGeometry, look.shoes ?? 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
-  const hands = [-1, 1].map((s) => part(model, ballGeometry, 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
+  const suit = pajamaColor(look.pajama);                          // 잠옷은 옷·손·발까지 같은 색
+  model.add(new THREE.Mesh(torso(suit ?? look.shirt ?? shirtColor, look), bodyMaterial));
+  const feet = [-1, 1].map((s) => part(model, ballGeometry, look.shoes ?? suit ?? 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
+  const hands = [-1, 1].map((s) => part(model, ballGeometry, suit ?? 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
+
+  for (const foot of look.toe ? feet : []) {                       // 동물 실내화(발 크기에 대한 비율)
+    for (const s of [-1, 1]) {
+      if (look.toe === 'bunny') part(foot, ballGeometry, 0xffc2d6, 0.24, 0.9, 0.2, s * 0.22, 0.55, 0.22);
+      else part(foot, ballGeometry, 0x6b4526, 0.34, 0.42, 0.22, s * 0.28, 0.42, 0.3);
+    }
+  }
 
   // 가방 위의 눈덩이는 남은 탄 수만큼 보인다.
   const stock = [-0.18, 0, 0.18].map((x, i) =>

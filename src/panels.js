@@ -1,13 +1,15 @@
 // 대기실에서 여는 화면: 상점, 내 비밀번호, 학생 관리(선생님)
 import { portrait } from './portrait.js';
 
-const SLOT_NAMES = { hat: '모자', shirt: '옷', bag: '가방', shoes: '신발' };
+const SLOT_NAMES = { hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발' };
+const SLOT_VIEWS = { hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 export function createPanels({ rpc, auth, me, changed }) {
   const $ = (id) => document.getElementById(id);
   const PANELS = ['shop', 'pinPanel', 'students'];
   let busy = false;
+  let tab = 'hat';             // 상점에서 보고 있는 칸
 
   const note = (panel, text = '') => { $(panel).querySelector('.note').textContent = text; };
   const close = () => { for (const id of PANELS) $(id).hidden = true; };
@@ -48,30 +50,36 @@ export function createPanels({ rpc, auth, me, changed }) {
       await drawShop();
       await changed();
     });
-    $('shopShelf').replaceChildren(...Object.entries(SLOT_NAMES).flatMap(([slot, title]) => {
-      const list = tag('ul', undefined, 'goods');
-      list.append(...data.items.filter((i) => i.slot === slot).map((item) => {
-        const li = tag('li');
-        const face = tag('img');
-        face.src = portrait(color, false, { ...worn, [slot]: item.id });       // 입어 본 모습
-        face.alt = '';
-        li.append(face, tag('b', item.name), tag('small', `${item.price}덩이`));
-        if (worn[slot] === item.id) {
-          li.className = 'on';
-          li.append(button('벗기', () => act('shop_wear', { p_slot: slot, p_item: null })));
-        } else if (data.owned.includes(item.id)) {
-          li.append(button('입기', () => act('shop_wear', { p_slot: slot, p_item: item.id })));
-        } else {
-          const buy = button('구매', () => {
-            if (window.confirm(`${item.name}을(를) ${item.price}덩이에 살까요?`)) act('shop_buy', { p_item: item.id });
-          });
-          buy.disabled = data.dung < item.price;
-          li.append(buy);
-        }
-        return li;
-      }));
-      return [tag('h3', title), list];
+    const slot = tab;
+    const tabs = tag('nav', undefined, 'shopTabs');
+    tabs.append(...Object.entries(SLOT_NAMES).map(([key, title]) =>
+      button(title, () => { tab = key; run('shop', drawShop); }, key === slot ? 'on' : '')));
+    const list = tag('ul', undefined, 'goods');
+    list.append(...data.items.filter((i) => i.slot === slot).map((item) => {
+      const li = tag('li');
+      const face = tag('img');
+      const trial = { ...worn, [slot]: item.id };                           // 입어 본 모습
+      if (slot !== 'pajama' && (slot === 'hat' || slot === 'hair' || slot === 'shirt')) delete trial.pajama;
+      face.src = portrait(color, false, trial, SLOT_VIEWS[slot]);
+      face.alt = '';
+      li.append(face, tag('b', item.name), tag('small', `${item.price}덩이`));
+      if (worn[slot] === item.id) {
+        li.className = 'on';
+        li.append(button('벗기', () => act('shop_wear', { p_slot: slot, p_item: null })));
+      } else if (data.owned.includes(item.id)) {
+        li.append(button('입기', () => act('shop_wear', { p_slot: slot, p_item: item.id })));
+      } else {
+        const buy = button('구매', () => {
+          if (window.confirm(`${item.name}을(를) ${item.price}덩이에 살까요?`)) act('shop_buy', { p_item: item.id });
+        });
+        buy.disabled = data.dung < item.price;
+        li.append(buy);
+      }
+      return li;
     }));
+    const hint = worn.pajama && (slot === 'hat' || slot === 'hair' || slot === 'shirt')
+      ? [tag('p', '잠옷을 입고 있는 동안에는 모자·머리·옷이 잠옷에 가려져요.', 'hint')] : [];
+    $('shopShelf').replaceChildren(tabs, ...hint, list);
   }
 
   // ---------- 선생님: 학생 비밀번호 초기화 ----------
