@@ -53,9 +53,10 @@
     #item small { font-size: 11px; color: #bfeaff; }
     #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
     #effects:empty { display: none; }
-    .popup { position: fixed; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
+    .popup { position: fixed; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
+    .popup.note { padding: 4px 12px; border-radius: 10px; background: rgba(0,0,0,.75); color: #ffd45c; font-size: 18px; }
     .tag { position: fixed; left: 0; top: 0; width: 80px; margin: -14px 0 0 -40px; text-align: center; pointer-events: none; color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
     .bar { width: 64px; height: 8px; margin: 0 auto; border: 2px solid #222; border-radius: 6px; background: #555; overflow: hidden; }
     .bar i { display: block; height: 100%; background: #ff5d5d; }
@@ -215,7 +216,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">11단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · 탄 3개일 때 꾹: 거대 눈덩이 · <span id="soloKeys">B: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · T: 아이템 · F1: 충돌 상자 보기</div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · T 아이템 · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c9e"/><stop offset=".6" stop-color="#8fb4e0"/><stop offset="1" stop-color="#ffd9b8"/></linearGradient></defs>
@@ -437,7 +438,7 @@ const CONFIG = {
     think: 0.35,                                             // 길을 다시 찾는 간격
     keepNear: 4, shootRange: 6,                             // 유지하려는 거리, 던지는 거리
     interval: [1.0, 1.8], aimError: 0.1,
-    sight: 13, memory: 6, wander: 8,                         // 시야 거리, 놓친 뒤 쫓는 시간(초), 배회 범위                     // 던지는 간격(초), 조준 오차(라디안)
+    sight: 13, memory: 6, wander: 8, itemSight: 14, giantChance: 0.2,                         // 시야 거리, 놓친 뒤 쫓는 시간(초), 배회 범위                     // 던지는 간격(초), 조준 오차(라디안)
   },
   combat: {
     maxHp: 100, damage: 20,
@@ -467,7 +468,7 @@ const CONFIG = {
     size: 1.4, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
-    every: 30, grab: 0.9, trapReach: 0.8, trapTime: 60,
+    every: 30, most: 3, grab: 0.9, trapReach: 0.8, trapTime: 60,
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },
@@ -1842,22 +1843,6 @@ function buildMap(scene) {
     scene.add(floor.group);
     return floor;
   });
-}
-
-// F1 디버그용 충돌 상자 표시
-function createColliderHelpers(floors) {
-  const group = new THREE.Group();
-  group.visible = false;
-  for (const floor of floors) {
-    for (const c of floor.colliders) {
-      const b = new THREE.Box3(
-        new THREE.Vector3(c.min.x, c.min.y, c.min.z),
-        new THREE.Vector3(c.max.x, c.max.y, c.max.z),
-      );
-      group.add(new THREE.Box3Helper(b, c.type === 'wall' ? 0xff3355 : 0x22ff88));
-    }
-  }
-  return group;
 }
 // 이동과 충돌. 캐릭터 위치(pos)는 발 높이 기준이며, 몸은 AABB로 계산한다.
 
@@ -3668,7 +3653,7 @@ function createBot(nav, colliders) {
   reset();
 
   // 반환: 이동 방향(x, z), 점프 여부, 던질 곳(없으면 null)
-  function update(dt, me, foe) {
+  function update(dt, me, foe, want) {                     // want: 주우러 갈 아이템 자리
     const out = { x: 0, z: 0, jump: false, target: null };
     if (s.wait > 0) { s.wait -= dt; return out; }
     const distance = Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z);
@@ -3682,7 +3667,10 @@ function createBot(nav, colliders) {
       s.think = cfg.think;
       s.visible = Math.abs(foe.pos.y - me.pos.y) < 3 && canSee(me.pos, foe.pos, colliders);
       if (s.visible && distance < cfg.sight) s.seen = cfg.memory;
-      if (s.seen > 0) {                                     // 추적
+      if (want && !(s.visible && distance < cfg.keepNear)) { // 가까이에 상대가 없으면 아이템부터
+        s.goal = null;
+        s.path = nav.findPath(me.pos, want);
+      } else if (s.seen > 0) {                              // 추적
         s.goal = null;
         s.path = nav.findPath(me.pos, foe.pos);
       } else {                                              // 배회: 상대 주변 어딘가를 기웃거린다
@@ -3696,7 +3684,7 @@ function createBot(nav, colliders) {
       }
     }
 
-    if (s.seen > 0 && s.visible && distance < cfg.keepNear + 2) {        // 보이고 가까우면 좌우로 움직이며 견제
+    if (s.seen > 0 && s.visible && distance < (want ? cfg.keepNear : cfg.keepNear + 2)) {        // 보이고 가까우면 좌우로 움직이며 견제
       s.sideTime -= dt;
       if (s.sideTime <= 0) { s.side = -s.side; s.sideTime = 0.6 + Math.random(); }
       const ux = (foe.pos.x - me.pos.x) / (distance || 1), uz = (foe.pos.z - me.pos.z) / (distance || 1);
@@ -3858,7 +3846,7 @@ function createPickups(scene, spots) {
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
     spots.forEach((list) => {
-      if (!list.length) return;
+      if (!list.length || boxes.filter((b) => Math.abs(b.y - list[0].y) < 1).length >= cfg.most) return;
       let p;
       for (let tries = 0; tries < 20; tries++) {
         p = list[Math.floor(Math.random() * list.length)];
@@ -3920,7 +3908,7 @@ function createPickups(scene, spots) {
     const { ch, item } = f;
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
     if (item === 'heal') {
-      if (ch.hp >= CONFIG.combat.maxHp) return;              // 가득 차 있으면 아껴 둔다
+      if (ch.hp >= CONFIG.combat.maxHp) { onEvent('full', f); return; }      // 가득 차 있으면 아껴 둔다
       ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + cfg.heal);
     } else if (item === 'banana' || item === 'glue') {
       if (!Number.isFinite(ground)) return;
@@ -4886,8 +4874,6 @@ sun.shadow.normalBias = 0.05;
 scene.add(sun);
 
 const floors = buildMap(scene);
-const helpers = createColliderHelpers(floors);
-scene.add(helpers);
 
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
@@ -4954,6 +4940,14 @@ function frostImage() {
 }
 flashScreen.style.backgroundImage = `url(${frostImage()})`;
 
+function popup(className, text, x, y, z) {                   // 머리 위로 떠오르는 글자
+  const el = document.createElement('div');
+  el.className = className;
+  el.textContent = text;
+  document.getElementById('bars').appendChild(el);
+  popups.push({ el, pos: new THREE.Vector3(x, y, z), age: 0 });
+}
+
 // 효과음과 화면 효과. 방장은 같은 내용을 학생에게도 보낸다.
 const round2 = (v) => Math.round(v * 100) / 100;
 function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
@@ -4965,11 +4959,9 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     audio.play(mine ? 'hurt' : 'hit', mine ? 1 : volumeAt(at));
     shake = Math.max(shake, mine ? 0.35 : 0.15 * volumeAt(at));
     if (mine) flash = 1;
-    const el = document.createElement('div');
-    el.className = mine ? 'popup mine' : 'popup';
-    el.textContent = `-${extra || CONFIG.combat.damage}`;
-    document.getElementById('bars').appendChild(el);
-    popups.push({ el, pos: new THREE.Vector3(x, y, z), age: 0 });
+    popup(mine ? 'popup mine' : 'popup', `-${extra || CONFIG.combat.damage}`, x, y, z);
+  } else if (kind === 'full') {
+    if (mine) popup('popup note', '체력이 가득해요', x, y, z);
   } else if (kind === 'giant') audio.play('reload', mine ? 1 : volumeAt(at));
   else if (kind === 'pickup') { if (mine) audio.play('reload'); }
   else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
@@ -5069,10 +5061,6 @@ window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.code === 'KeyM' && !e.repeat) audio.toggleMute();
   if (e.code === 'Tab') { e.preventDefault(); if (!me || me.ch.hp <= 0) watchNext(); }
-  if (e.code === 'F1') {
-    e.preventDefault();
-    helpers.visible = !helpers.visible;
-  }
   if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat && !paused) jumpQueued = true;
@@ -5309,7 +5297,29 @@ function orderFor(f, dt) {
     return order;
   }
   const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
-  return foe ? { ...f.bot.update(dt, f.ch, foe.ch), item: botUses(f, foe, dt) } : idle;
+  if (!foe) return idle;
+  const order = { ...f.bot.update(dt, f.ch, foe.ch, botWants(f)), item: botUses(f, foe, dt) };
+  order.hold = botGathers(f, foe, dt);
+  if (order.hold) order.target = null;                       // 눈을 모으는 동안은 던지지 않는다
+  return order;
+}
+
+// 손이 비었으면 같은 층의 가까운 아이템을 주우러 간다.
+function botWants(f) {
+  if (f.item) return null;
+  const { pos } = f.ch;
+  const far = (b) => Math.hypot(b.x - pos.x, b.z - pos.z);
+  return pickups.boxes.filter((b) => Math.abs(b.y - pos.y) < 1 && far(b) < CONFIG.bot.itemSight).sort((a, b) => far(a) - far(b))[0] || null;
+}
+
+// 탄창이 가득하고 상대가 조금 떨어져 있으면 가끔 거대 눈덩이를 만든다.
+function botGathers(f, foe, dt) {
+  const { ch } = f;
+  if (ch.giant || ch.stun > 0 || f.weapon.ammo < CONFIG.combat.magazine) { f.gathering = 0; return false; }
+  if (f.gathering > 0) { f.gathering -= dt; return f.gathering > 0; }
+  const gap = Math.hypot(foe.ch.pos.x - ch.pos.x, foe.ch.pos.z - ch.pos.z);
+  if (Math.abs(foe.ch.pos.y - ch.pos.y) < 1 && gap > 4 && gap < 11 && Math.random() < CONFIG.bot.giantChance * dt) f.gathering = CONFIG.giant.charge + 0.3;
+  return f.gathering > 0;
 }
 
 // 봇은 잠깐 들고 있다가, 쓸모 있을 때 쓴다.
@@ -5465,9 +5475,9 @@ function guestStep(dt) {
 }
 
 // ---------- 경기 시작 ----------
-// 서로 멀리 떨어진 시작 자리를 1, 2층에서 고른다.
+// 서로 멀리 떨어진 시작 자리를 1~4층에서 고른다.
 function spawnPoints(count) {
-  const spots = nav.reachable(CONFIG.spawn).filter((p) => p.y < CONFIG.floorHeight * 1.5);
+  const spots = nav.reachable(CONFIG.spawn);
   const chosen = [spots[Math.floor(Math.random() * spots.length)]];
   const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 2, a.z - b.z);
   const near = spots.map((p) => gap(p, chosen[0]));
@@ -5503,7 +5513,7 @@ function buildFighters(list, myIndex) {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0,
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0, gathering: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };

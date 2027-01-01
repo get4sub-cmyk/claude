@@ -18,7 +18,7 @@ export const CONFIG = {
     think: 0.35,                                             // 길을 다시 찾는 간격
     keepNear: 4, shootRange: 6,                             // 유지하려는 거리, 던지는 거리
     interval: [1.0, 1.8], aimError: 0.1,
-    sight: 13, memory: 6, wander: 8,                         // 시야 거리, 놓친 뒤 쫓는 시간(초), 배회 범위                     // 던지는 간격(초), 조준 오차(라디안)
+    sight: 13, memory: 6, wander: 8, itemSight: 14, giantChance: 0.2,                         // 시야 거리, 놓친 뒤 쫓는 시간(초), 배회 범위                     // 던지는 간격(초), 조준 오차(라디안)
   },
   combat: {
     maxHp: 100, damage: 20,
@@ -48,7 +48,7 @@ export const CONFIG = {
     size: 1.4, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
-    every: 30, grab: 0.9, trapReach: 0.8, trapTime: 60,
+    every: 30, most: 3, grab: 0.9, trapReach: 0.8, trapTime: 60,
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },

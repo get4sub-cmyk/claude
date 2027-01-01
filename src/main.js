@@ -1,7 +1,7 @@
 // 장면, 조명, 카메라, 게임 루프
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { buildMap, createColliderHelpers } from './map.js';
+import { buildMap } from './map.js';
 import { stepBody, groundBelow } from './physics.js';
 import { createCharacter, drawCharacter } from './entities.js';
 import { createCombat, createWeapon, updateWeapon } from './combat.js';
@@ -46,8 +46,6 @@ sun.shadow.normalBias = 0.05;
 scene.add(sun);
 
 const floors = buildMap(scene);
-const helpers = createColliderHelpers(floors);
-scene.add(helpers);
 
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
@@ -114,6 +112,14 @@ function frostImage() {
 }
 flashScreen.style.backgroundImage = `url(${frostImage()})`;
 
+function popup(className, text, x, y, z) {                   // 머리 위로 떠오르는 글자
+  const el = document.createElement('div');
+  el.className = className;
+  el.textContent = text;
+  document.getElementById('bars').appendChild(el);
+  popups.push({ el, pos: new THREE.Vector3(x, y, z), age: 0 });
+}
+
 // 효과음과 화면 효과. 방장은 같은 내용을 학생에게도 보낸다.
 const round2 = (v) => Math.round(v * 100) / 100;
 function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
@@ -125,11 +131,9 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     audio.play(mine ? 'hurt' : 'hit', mine ? 1 : volumeAt(at));
     shake = Math.max(shake, mine ? 0.35 : 0.15 * volumeAt(at));
     if (mine) flash = 1;
-    const el = document.createElement('div');
-    el.className = mine ? 'popup mine' : 'popup';
-    el.textContent = `-${extra || CONFIG.combat.damage}`;
-    document.getElementById('bars').appendChild(el);
-    popups.push({ el, pos: new THREE.Vector3(x, y, z), age: 0 });
+    popup(mine ? 'popup mine' : 'popup', `-${extra || CONFIG.combat.damage}`, x, y, z);
+  } else if (kind === 'full') {
+    if (mine) popup('popup note', '체력이 가득해요', x, y, z);
   } else if (kind === 'giant') audio.play('reload', mine ? 1 : volumeAt(at));
   else if (kind === 'pickup') { if (mine) audio.play('reload'); }
   else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
@@ -229,10 +233,6 @@ window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.code === 'KeyM' && !e.repeat) audio.toggleMute();
   if (e.code === 'Tab') { e.preventDefault(); if (!me || me.ch.hp <= 0) watchNext(); }
-  if (e.code === 'F1') {
-    e.preventDefault();
-    helpers.visible = !helpers.visible;
-  }
   if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat && !paused) jumpQueued = true;
@@ -469,7 +469,29 @@ function orderFor(f, dt) {
     return order;
   }
   const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
-  return foe ? { ...f.bot.update(dt, f.ch, foe.ch), item: botUses(f, foe, dt) } : idle;
+  if (!foe) return idle;
+  const order = { ...f.bot.update(dt, f.ch, foe.ch, botWants(f)), item: botUses(f, foe, dt) };
+  order.hold = botGathers(f, foe, dt);
+  if (order.hold) order.target = null;                       // 눈을 모으는 동안은 던지지 않는다
+  return order;
+}
+
+// 손이 비었으면 같은 층의 가까운 아이템을 주우러 간다.
+function botWants(f) {
+  if (f.item) return null;
+  const { pos } = f.ch;
+  const far = (b) => Math.hypot(b.x - pos.x, b.z - pos.z);
+  return pickups.boxes.filter((b) => Math.abs(b.y - pos.y) < 1 && far(b) < CONFIG.bot.itemSight).sort((a, b) => far(a) - far(b))[0] || null;
+}
+
+// 탄창이 가득하고 상대가 조금 떨어져 있으면 가끔 거대 눈덩이를 만든다.
+function botGathers(f, foe, dt) {
+  const { ch } = f;
+  if (ch.giant || ch.stun > 0 || f.weapon.ammo < CONFIG.combat.magazine) { f.gathering = 0; return false; }
+  if (f.gathering > 0) { f.gathering -= dt; return f.gathering > 0; }
+  const gap = Math.hypot(foe.ch.pos.x - ch.pos.x, foe.ch.pos.z - ch.pos.z);
+  if (Math.abs(foe.ch.pos.y - ch.pos.y) < 1 && gap > 4 && gap < 11 && Math.random() < CONFIG.bot.giantChance * dt) f.gathering = CONFIG.giant.charge + 0.3;
+  return f.gathering > 0;
 }
 
 // 봇은 잠깐 들고 있다가, 쓸모 있을 때 쓴다.
@@ -625,9 +647,9 @@ function guestStep(dt) {
 }
 
 // ---------- 경기 시작 ----------
-// 서로 멀리 떨어진 시작 자리를 1, 2층에서 고른다.
+// 서로 멀리 떨어진 시작 자리를 1~4층에서 고른다.
 function spawnPoints(count) {
-  const spots = nav.reachable(CONFIG.spawn).filter((p) => p.y < CONFIG.floorHeight * 1.5);
+  const spots = nav.reachable(CONFIG.spawn);
   const chosen = [spots[Math.floor(Math.random() * spots.length)]];
   const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 2, a.z - b.z);
   const near = spots.map((p) => gap(p, chosen[0]));
@@ -663,7 +685,7 @@ function buildFighters(list, myIndex) {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0,
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0, gathering: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };

@@ -120,7 +120,7 @@ export function createPickups(scene, spots) {
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
     spots.forEach((list) => {
-      if (!list.length) return;
+      if (!list.length || boxes.filter((b) => Math.abs(b.y - list[0].y) < 1).length >= cfg.most) return;
       let p;
       for (let tries = 0; tries < 20; tries++) {
         p = list[Math.floor(Math.random() * list.length)];
@@ -182,7 +182,7 @@ export function createPickups(scene, spots) {
     const { ch, item } = f;
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
     if (item === 'heal') {
-      if (ch.hp >= CONFIG.combat.maxHp) return;              // 가득 차 있으면 아껴 둔다
+      if (ch.hp >= CONFIG.combat.maxHp) { onEvent('full', f); return; }      // 가득 차 있으면 아껴 둔다
       ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + cfg.heal);
     } else if (item === 'banana' || item === 'glue') {
       if (!Number.isFinite(ground)) return;

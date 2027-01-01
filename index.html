@@ -53,9 +53,10 @@
     #item small { font-size: 11px; color: #bfeaff; }
     #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
     #effects:empty { display: none; }
-    .popup { position: fixed; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
+    .popup { position: fixed; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
+    .popup.note { padding: 4px 12px; border-radius: 10px; background: rgba(0,0,0,.75); color: #ffd45c; font-size: 18px; }
     .tag { position: fixed; left: 0; top: 0; width: 80px; margin: -14px 0 0 -40px; text-align: center; pointer-events: none; color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
     .bar { width: 64px; height: 8px; margin: 0 auto; border: 2px solid #222; border-radius: 6px; background: #555; overflow: hidden; }
     .bar i { display: block; height: 100%; background: #ff5d5d; }
@@ -215,7 +216,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">11단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · 탄 3개일 때 꾹: 거대 눈덩이 · <span id="soloKeys">B: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · T: 아이템 · F1: 충돌 상자 보기</div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · T 아이템 · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c9e"/><stop offset=".6" stop-color="#8fb4e0"/><stop offset="1" stop-color="#ffd9b8"/></linearGradient></defs>

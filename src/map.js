@@ -663,19 +663,3 @@ export function buildMap(scene) {
     return floor;
   });
 }
-
-// F1 디버그용 충돌 상자 표시
-export function createColliderHelpers(floors) {
-  const group = new THREE.Group();
-  group.visible = false;
-  for (const floor of floors) {
-    for (const c of floor.colliders) {
-      const b = new THREE.Box3(
-        new THREE.Vector3(c.min.x, c.min.y, c.min.z),
-        new THREE.Vector3(c.max.x, c.max.y, c.max.z),
-      );
-      group.add(new THREE.Box3Helper(b, c.type === 'wall' ? 0xff3355 : 0x22ff88));
-    }
-  }
-  return group;
-}
