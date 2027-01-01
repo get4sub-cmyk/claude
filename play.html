@@ -276,10 +276,16 @@
     window.addEventListener('error', (e) => {
       const box = document.getElementById('error');
       const text = e.message || (e.target && e.target.src) || '파일을 불러오지 못했습니다';
+      // 내용이 비어 있는 오류(앱의 파일 미리보기 등에서 생김)는 기록만 하고 화면을 가리지 않는다.
+      if (/^(Uncaught|Script error\.?)\s*$/.test(text) && !(e.error && e.error.message)) {
+        console.warn('내용 없는 오류', e.filename, e.lineno, e.colno);
+        return;
+      }
       box.style.display = 'block';
       box.textContent = /WebGL/i.test(text)
         ? '이 기기(브라우저)에서 3D 그래픽을 켤 수 없습니다. 크롬이나 사파리 최신 버전으로 열거나, 다른 탭을 닫고 새로고침해 주세요.\n' + text
-        : '오류: ' + text + (e.lineno ? ' (' + e.lineno + '번째 줄)' : '') + '\n' + navigator.userAgent;
+        : '오류: ' + text + (e.lineno ? ' (' + (e.filename || '').split('/').pop() + ' ' + e.lineno + '번째 줄)' : '') + '\n(누르면 닫힙니다) ' + navigator.userAgent;
+      box.onclick = () => { box.style.display = 'none'; };
     }, true);
   </script>
   <script type="module">
