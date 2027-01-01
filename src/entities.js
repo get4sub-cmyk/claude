@@ -22,7 +22,7 @@ const torsos = new Map();                                // 같은 차림은 한
 
 // 몸통·머리·가방처럼 따로 움직이지 않는 부분은 하나로 합친다.
 function torso(shirtColor, look) {
-  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.pajama, look.skin]);
+  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.ink, look.pajama, look.skin]);
   if (torsos.has(key)) return torsos.get(key);
   const pieces = [];
   const add = (geometry, color, w, h, d, x, y, z, turn = 0) => {

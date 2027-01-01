@@ -1962,6 +1962,12 @@ const ITEM_LOOKS = {
   hat_straw: { hat: 'straw' },
   hat_phones: { hat: 'phones' },
   hat_wizard: { hat: 'wizard' },
+  hat_capred: { hat: 'capred' },
+  hat_capblack: { hat: 'capblack' },
+  hat_capgreen: { hat: 'capgreen' },
+  hat_capcamo: { hat: 'capcamo' },
+  hat_police: { hat: 'police' },
+  hat_fire: { hat: 'fire' },
   hair_bob: { hair: 'bob', hairColor: 0x222222 },
   hair_twin: { hair: 'twin', hairColor: 0x6b4326 },
   hair_pony: { hair: 'pony', hairColor: 0xe8b84a },
@@ -2009,6 +2015,17 @@ const ITEM_LOOKS = {
   shirt_hearts: { shirt: 0xffc2da, pattern: 'hearts', ink: 0xe5484d },
   shirt_snow: { shirt: 0x2f7a3d, pattern: 'snow', ink: 0xffffff },
   shirt_rainbow: { shirt: 0xffffff, pattern: 'rainbow', ink: 0xffffff },
+  shirt_camo: { shirt: 0x6b7a3a, pattern: 'camo', ink: 0x3f4a24 },
+  shirt_desert: { shirt: 0xc4a574, pattern: 'desert', ink: 0x9c7b4f },
+  shirt_navycamo: { shirt: 0x3d5680, pattern: 'navycamo', ink: 0x1d2c4f },
+  shirt_police: { shirt: 0x24365e, pattern: 'police', ink: 0xffd23f },
+  shirt_fire: { shirt: 0xd9541e, pattern: 'fire', ink: 0xffe23f },
+  shirt_astronaut: { shirt: 0xf2f4f8, pattern: 'astronaut', ink: 0x3f7fe0 },
+  shirt_soccer_red: { shirt: 0xd93a3f, pattern: 'soccer', ink: 0xffffff },
+  shirt_soccer_blue: { shirt: 0x2f6fe0, pattern: 'soccer', ink: 0xffffff },
+  shirt_soccer_stripe: { shirt: 0xf2f4f8, pattern: 'soccerStripe', ink: 0x17171d },
+  shirt_baseball: { shirt: 0xf6f6f2, pattern: 'baseball', ink: 0x2c3e7a },
+  shirt_taekwon: { shirt: 0xf8f8f8, pattern: 'taekwon', ink: 0x17171d },
   pajama_bear: { pajama: 'bear' },
   pajama_rabbit: { pajama: 'rabbit' },
   pajama_frog: { pajama: 'frog' },
@@ -2028,6 +2045,9 @@ const ITEM_LOOKS = {
   bag_star: { bag: 0x2c3e7a, trim: 0x17224a, deco: 'star' },
   bag_bear: { bag: 0xb07a45, trim: 0x7d5229, deco: 'bear' },
   bag_wing: { bag: 0xf4f6fb, trim: 0xc9d2e3, deco: 'wing' },
+  bag_camo: { bag: 0x6b7a3a, trim: 0x3f4a24, deco: 'camo' },
+  bag_soccer: { bag: 0x2f8f4e, trim: 0x1f6636, deco: 'soccer' },
+  bag_rocket: { bag: 0x2c3e7a, trim: 0x17224a, deco: 'rocket' },
   shoes_red: { shoes: 0xd93a3f },
   shoes_white: { shoes: 0xf4f4f4 },
   shoes_yellow: { shoes: 0xffcf33 },
@@ -2037,6 +2057,9 @@ const ITEM_LOOKS = {
   shoes_green: { shoes: 0x46a758 },
   shoes_bunny: { shoes: 0xffffff, toe: 'bunny' },
   shoes_bear: { shoes: 0x9a6a3c, toe: 'bear' },
+  shoes_soccer: { shoes: 0x17171d },
+  shoes_soccer_neon: { shoes: 0xb6f23a },
+  shoes_boots: { shoes: 0x4a3a24 },
   ball_pink: { ball: 'pink' },
   ball_mint: { ball: 'mint' },
   ball_gold: { ball: 'gold' },
@@ -2096,7 +2119,78 @@ function scatter(rows, count, place) {
   });
 }
 
+// 몸통 앞면의 (x, y) 자리
+const chest = (x, y, out = 0.008) => onBody(Math.asin(x / 0.28), y, out);
+const belt = (add, color, buckle) => {
+  add(wBand, color, across(0.3) + 0.012, 0.07, across(0.3) + 0.012, 0, 0.3, 0);
+  add(wBox, buckle, 0.1, 0.07, 0.014, ...chest(0, 0.3, 0.02));
+};
+const collar = (add, color) => { for (const s of SIDES) add(wBox, color, 0.13, 0.055, 0.016, s * 0.065, 0.69, 0.235, [-0.5, s * 0.25, s * 0.55]); };
+
+// 가슴의 등번호: 숫자를 막대로 쓴다.
+const DIGITS = { 1: 'cf', 7: 'acf', 9: 'abcdfg', 0: 'abcdef' };
+const BARS = { a: [0, 0.075, 1], g: [0, 0, 1], d: [0, -0.075, 1], f: [0.032, 0.0375, 0], e: [-0.032, -0.0375, 0], b: [-0.032, 0.0375, 0], c: [0.032, -0.0375, 0] };
+const jersey = (add, text, color) => [...text].forEach((ch, i) => {
+  const cx = (i - (text.length - 1) / 2) * 0.115;
+  for (const k of DIGITS[ch]) {
+    const [x, y, flat] = BARS[k];
+    add(wBox, color, flat ? 0.082 : 0.022, flat ? 0.022 : 0.09, 0.012, ...chest(cx + x, 0.49 + y, 0.012));
+  }
+});
+
+// 국방 무늬: 크기와 방향이 제각각인 얼룩. 늘 같은 모양이 나오게 계산으로 정한다.
+const camo = (add, colors) => scatter([0.22, 0.31, 0.4, 0.49, 0.58, 0.67], 7, (a, y, i, row) => {
+  const k = i * 3 + row * 5;
+  const [x, h, z, [tilt]] = onBody(a + Math.sin(k * 1.7) * 0.2, y + Math.sin(k * 2.3) * 0.025, 0.002 + (k % 3) * 0.002);
+  add(wBall, colors[k % colors.length], 0.1 + (k % 4) * 0.022, 0.06 + (k % 3) * 0.018, 0.022, x, h, z, [tilt, a + Math.sin(k * 1.7) * 0.2, Math.sin(k) * 0.9]);
+});
+
 const PATTERNS = {
+  camo(add) { camo(add, [0x3f4a24, 0x8c7a4b, 0x262b17]); },
+  desert(add) { camo(add, [0x9c7b4f, 0xe5d3a8, 0x6e5636]); },
+  navycamo(add) { camo(add, [0x1d2c4f, 0x8496b8, 0x101a30]); },
+  police(add) {
+    collar(add, 0xbfd9ff);
+    add(wBox, 0x0d1220, 0.05, 0.26, 0.012, ...chest(0, 0.52));
+    add(wStar, 0xffd23f, 0.14, 0.14, 1, ...chest(0.105, 0.58, 0.022));
+    add(wBox, 0xdfe6f5, 0.09, 0.03, 0.012, ...chest(-0.105, 0.58, 0.018));
+    for (const s of SIDES) add(wBox, 0xffd23f, 0.1, 0.03, 0.12, s * 0.23, 0.69, 0, -s * 0.5);
+    belt(add, 0x111111, 0xffd23f);
+  },
+  fire(add) {
+    for (const y of [0.4, 0.56]) {
+      add(wBand, 0xffe23f, across(y), 0.075, across(y), 0, y, 0);
+      add(wBand, 0xdfe6ee, across(y) + 0.006, 0.026, across(y) + 0.006, 0, y, 0);
+    }
+    for (const y of [0.25, 0.48, 0.66]) add(wBox, 0x2a2a33, 0.05, 0.03, 0.014, ...chest(0, y, 0.02));
+    collar(add, 0x2a2a33);
+  },
+  soccer(add, ink) {
+    collar(add, ink);
+    jersey(add, '10', ink);
+    for (const a of [1.5, -1.5]) for (const y of [0.3, 0.42, 0.54, 0.66]) add(wBox, ink, 0.07, 0.125, 0.012, ...onBody(a, y));
+  },
+  soccerStripe(add, ink) {
+    for (let i = 0; i < 6; i++) for (const y of [0.24, 0.36, 0.48, 0.6, 0.69]) add(wBox, ink, 0.085, 0.122, 0.01, ...onBody((i / 6) * Math.PI * 2 + 0.52, y, 0.003));
+    collar(add, ink);
+    jersey(add, '7', ink);
+  },
+  baseball(add, ink) {
+    for (const x of [-0.12, 0.12]) for (const y of [0.24, 0.36, 0.48, 0.6, 0.69]) add(wBox, ink, 0.018, 0.125, 0.01, ...chest(x, y));
+    for (const y of [0.34, 0.46, 0.58]) add(wBall, ink, 0.032, 0.032, 0.018, ...chest(0, y, 0.01));
+    jersey(add, '9', 0xd93a3f);
+    collar(add, ink);
+  },
+  taekwon(add, ink) {
+    for (const s of SIDES) add(wBox, ink, 0.05, 0.3, 0.012, s * 0.065, 0.57, 0.288, [0, 0, -s * 0.42]);
+    add(wBand, ink, across(0.32) + 0.012, 0.065, across(0.32) + 0.012, 0, 0.32, 0);
+    for (const s of SIDES) add(wBox, ink, 0.045, 0.15, 0.016, s * 0.05, 0.24, 0.3, s * 0.35);
+  },
+  astronaut(add, ink) {
+    add(wBox, 0xdfe6ee, 0.22, 0.14, 0.03, ...chest(0, 0.5, 0.006));
+    [0xe5484d, 0x3f7fe0, 0x46d17a].forEach((c, i) => add(wBall, c, 0.045, 0.045, 0.025, (i - 1) * 0.06, 0.51, 0.31));
+    for (const y of [0.28, 0.68]) add(wBand, ink, across(y) + 0.008, 0.04, across(y) + 0.008, 0, y, 0);
+  },
   stripe(add, ink) { for (const y of [0.26, 0.4, 0.54, 0.68]) add(wBand, ink, across(y), 0.055, across(y), 0, y, 0); },
   pin(add, ink) {
     for (let i = 0; i < 12; i++) {
@@ -2269,15 +2363,38 @@ const MASKS = {
   },
 };
 
+const ballCap = (add, color, brim) => {
+  add(wBall, color, 0.79, 0.42, 0.77, 0, 1.34, -0.03);
+  add(wBox, brim, 0.42, 0.05, 0.3, 0, 1.29, 0.42);
+  add(wBall, brim, 0.08, 0.05, 0.08, 0, 1.55, -0.03);
+};
 const HATS = {
   beanie(add) {
     add(wBall, 0xe5484d, 0.8, 0.5, 0.78, 0, 1.33, -0.02);
     add(wTube, 0xffffff, 0.8, 0.09, 0.79, 0, 1.28, -0.02);
     add(wBall, 0xffffff, 0.2, 0.2, 0.2, 0, 1.6, -0.02);
   },
-  cap(add) {
-    add(wBall, 0x3f7fe0, 0.79, 0.42, 0.77, 0, 1.34, -0.03);
-    add(wBox, 0x2a5aa8, 0.42, 0.05, 0.3, 0, 1.29, 0.42);
+  cap(add) { ballCap(add, 0x3f7fe0, 0x2a5aa8); },
+  capred(add) { ballCap(add, 0xd93a3f, 0xa3262b); },
+  capblack(add) { ballCap(add, 0x26262e, 0x111116); },
+  capgreen(add) { ballCap(add, 0x2f8f4e, 0x1f6636); },
+  capcamo(add) {
+    ballCap(add, 0x6b7a3a, 0x3f4a24);
+    for (const [x, y, z, c] of [[-0.24, 1.43, 0.2, 0x3f4a24], [0.18, 1.5, 0.12, 0x8c7a4b], [0.3, 1.38, -0.18, 0x262b17], [-0.15, 1.5, -0.2, 0x8c7a4b], [-0.33, 1.34, -0.1, 0x262b17], [0.04, 1.42, 0.31, 0x262b17], [0.05, 1.38, -0.38, 0x3f4a24]]) {
+      add(wBall, c, 0.17, 0.1, 0.15, x, y, z);
+    }
+  },
+  police(add) {
+    add(wTube, 0x1d2c4f, 0.76, 0.15, 0.74, 0, 1.35, -0.02);
+    add(wTube, 0x24365e, 0.86, 0.08, 0.84, 0, 1.46, -0.02);
+    add(wBox, 0x111111, 0.46, 0.035, 0.24, 0, 1.29, 0.39);
+    add(wStar, 0xffd23f, 0.17, 0.17, 1, 0, 1.38, 0.362);
+  },
+  fire(add) {
+    add(wBall, 0xd93a2b, 0.84, 0.56, 0.82, 0, 1.36, -0.02);
+    add(wTube, 0xb52a1e, 0.98, 0.05, 1.0, 0, 1.28, -0.05);
+    add(wBox, 0xd93a2b, 0.09, 0.08, 0.66, 0, 1.63, -0.02);
+    add(wBall, 0xffd23f, 0.2, 0.22, 0.07, 0, 1.45, 0.38);
   },
   cat(add) {
     for (const s of SIDES) {
@@ -2432,6 +2549,28 @@ function dress(add, look) {
 // 가방 장식(가방 뒷면은 -z)
 const BACK = [0, Math.PI, 0];
 const BAG_DECOS = {
+  camo(add) {
+    const colors = [0x3f4a24, 0x8c7a4b, 0x262b17];
+    [[-0.17, 0.66], [0.06, 0.62], [0.19, 0.5], [-0.08, 0.34], [0.15, 0.33], [-0.19, 0.46]].forEach(([x, y], i) =>
+      add(wBall, colors[i % 3], 0.14, 0.09, 0.02, x, y, -0.493, i * 1.3));
+    [[-0.08, 0.47], [0.07, 0.41]].forEach(([x, y], i) => add(wBall, colors[i + 1], 0.11, 0.07, 0.015, x, y, -0.527, i + 0.5));
+    for (const s of SIDES) [[0.64, -0.4], [0.5, -0.32], [0.37, -0.42]].forEach(([y, z], i) => add(wBall, colors[(i + (s > 0 ? 1 : 0)) % 3], 0.02, 0.1, 0.13, s * 0.251, y, z));
+  },
+  soccer(add) {
+    add(wBall, 0xffffff, 0.34, 0.34, 0.16, 0, 0.5, -0.52);
+    add(wStar, 0x17171d, 0.14, 0.14, 1, 0, 0.5, -0.605, BACK);
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI / 2 + (i * Math.PI * 2) / 5;
+      add(wBall, 0x17171d, 0.05, 0.05, 0.03, Math.cos(a) * 0.13, 0.5 + Math.sin(a) * 0.13, -0.575);
+    }
+  },
+  rocket(add) {
+    add(wTube, 0xf4f6fb, 0.15, 0.25, 0.09, 0, 0.5, -0.54);
+    add(wCone, 0xe5484d, 0.15, 0.12, 0.09, 0, 0.685, -0.54);
+    for (const s of SIDES) add(wCone, 0xe5484d, 0.09, 0.12, 0.05, s * 0.1, 0.4, -0.54, -s * 0.5);
+    add(wBall, 0x3f7fe0, 0.08, 0.08, 0.03, 0, 0.53, -0.59);
+    add(wCone, 0xffb030, 0.1, 0.13, 0.07, 0, 0.31, -0.54, Math.PI);
+  },
   carrot(add) {
     add(wCone, 0xffb054, 0.18, 0.3, 0.07, 0, 0.47, -0.54, Math.PI);
     for (const s of [-1, 0, 1]) add(wCone, 0x46a758, 0.07, 0.15, 0.06, s * 0.06, 0.67, -0.53, -s * 0.6);
@@ -2469,7 +2608,7 @@ const torsos = new Map();                                // 같은 차림은 한
 
 // 몸통·머리·가방처럼 따로 움직이지 않는 부분은 하나로 합친다.
 function torso(shirtColor, look) {
-  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.pajama, look.skin]);
+  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.ink, look.pajama, look.skin]);
   if (torsos.has(key)) return torsos.get(key);
   const pieces = [];
   const add = (geometry, color, w, h, d, x, y, z, turn = 0) => {
@@ -5702,7 +5841,7 @@ function startSolo() {
   net = null;
   buildFighters([
     { id: 'me', name: '나', kind: 'local', color: 0xff6b57, spawn: CONFIG.spawn },
-    { id: 'bot', name: '봇', kind: 'bot', color: 0x4a7bd0, spawn: CONFIG.dummySpawn },
+    { id: 'bot', name: '덩1', kind: 'bot', color: 0x4a7bd0, spawn: CONFIG.dummySpawn },
   ], 0);
 }
 const restart = startSolo;

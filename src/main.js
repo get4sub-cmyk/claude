@@ -725,7 +725,7 @@ function startSolo() {
   net = null;
   buildFighters([
     { id: 'me', name: '나', kind: 'local', color: 0xff6b57, spawn: CONFIG.spawn },
-    { id: 'bot', name: '봇', kind: 'bot', color: 0x4a7bd0, spawn: CONFIG.dummySpawn },
+    { id: 'bot', name: '덩1', kind: 'bot', color: 0x4a7bd0, spawn: CONFIG.dummySpawn },
   ], 0);
 }
 const restart = startSolo;

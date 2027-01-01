@@ -1,0 +1,26 @@
+-- 16차: 남자아이용 치장품. 새 모양이 든 게임을 배포할 때 함께 실행한다.
+insert into public.shop_items (id, slot, name, price, sort) values
+ ('hat_capred','hat','빨간 야구모자',40,1201),
+ ('hat_capblack','hat','검정 야구모자',40,1202),
+ ('hat_capgreen','hat','초록 야구모자',40,1203),
+ ('hat_capcamo','hat','국방무늬 야구모자',50,1204),
+ ('hat_police','hat','경찰 모자',60,1205),
+ ('hat_fire','hat','소방 헬멧',80,1206),
+ ('shirt_camo','shirt','국방무늬 옷',60,1207),
+ ('shirt_desert','shirt','사막 국방무늬 옷',60,1208),
+ ('shirt_navycamo','shirt','파랑 국방무늬 옷',60,1209),
+ ('shirt_police','shirt','경찰복',150,1210),
+ ('shirt_fire','shirt','소방복',150,1211),
+ ('shirt_astronaut','shirt','우주복',150,1212),
+ ('shirt_soccer_red','shirt','빨강 축구 유니폼',80,1213),
+ ('shirt_soccer_blue','shirt','파랑 축구 유니폼',80,1214),
+ ('shirt_soccer_stripe','shirt','줄무늬 축구 유니폼',80,1215),
+ ('shirt_baseball','shirt','야구 유니폼',80,1216),
+ ('shirt_taekwon','shirt','태권도 도복',80,1217),
+ ('bag_camo','bag','국방무늬 가방',120,1218),
+ ('bag_soccer','bag','축구공 가방',200,1219),
+ ('bag_rocket','bag','로켓 가방',200,1220),
+ ('shoes_soccer','shoes','검정 축구화',40,1221),
+ ('shoes_soccer_neon','shoes','형광 축구화',40,1222),
+ ('shoes_boots','shoes','군화',50,1223)
+on conflict (id) do nothing;
