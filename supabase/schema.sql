@@ -1,4 +1,4 @@
--- 학교 대난투 3D: 학급방/대기실. 테이블은 직접 접근을 막고 아래 함수로만 사용한다.
+-- 눈싸움 대난투: 학급방/대기실. 테이블은 직접 접근을 막고 아래 함수로만 사용한다.
 create table public.rooms (
   code text primary key,
   host_key uuid not null default gen_random_uuid(),

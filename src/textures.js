@@ -138,7 +138,7 @@ const painters = {
     g.fillStyle = 'rgba(255,255,255,.85)';
     g.textAlign = 'center';
     g.font = 'bold 56px sans-serif';
-    g.fillText('학교 대난투!', w / 2, h * 0.5);
+    g.fillText('눈싸움 대난투!', w / 2, h * 0.5);
     g.font = '28px sans-serif';
     g.fillText('복도에서는 뛰지 않기', w / 2, h * 0.78);
   },
