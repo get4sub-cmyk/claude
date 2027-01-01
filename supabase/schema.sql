@@ -946,3 +946,38 @@ begin
   return json_build_object('dung', money, 'owned', to_json(mine), 'wear', worn, 'awards', won,
     'items', (select json_agg(json_build_object('id', id, 'slot', slot, 'name', name, 'price', price) order by sort) from public.shop_items));
 end $$;
+
+-- ===== 12차: 상 덤 덩이, 잠옷 150 · 특별 가방 200 =====
+update public.shop_items set price = 150 where slot = 'pajama';
+update public.shop_items set price = 200 where id in ('bag_carrot', 'bag_star', 'bag_bear', 'bag_wing');
+
+-- 덩이: 순위(5·4·3, 나머지 1) + 회피상 2, 평화상 2, 타격상 1
+create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; humans int; item record; total int; totals jsonb := '{}'; pay int;
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  select count(distinct e->>'id') into humans from jsonb_array_elements(p_ranks) e
+    where e->>'id' = 'teacher' or exists (select 1 from public.players p where p.room_code = p_code and p.id::text = e->>'id' and p.account_id is not null);
+  fresh := fresh and humans >= 2;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank, e->'awards' as awards from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    pay := case when not fresh then 0 else
+      (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end)
+      + (case when item.awards ? 'dodge' then 2 else 0 end)
+      + (case when item.awards ? 'peace' then 2 else 0 end)
+      + (case when item.awards ? 'hit' then 1 else 0 end) end;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + pay, awards = case when fresh then public.add_awards(awards, item.awards) else awards end
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + pay, awards = case when fresh then public.add_awards(a.awards, item.awards) else a.awards end
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;

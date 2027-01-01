@@ -7,6 +7,8 @@ const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits -
 // 서버에 남기는 업적 이름
 export const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit' };
 
+const BONUS = { dodge: 2, peace: 2, hit: 1 };   // 상에 따른 덤(승리상·노력상은 없음). 서버의 host_save_result와 같아야 한다
+
 export function rankPlayers(players, random = Math.random) {
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
   const sorted = [...players];
@@ -27,6 +29,6 @@ export function rankPlayers(players, random = Math.random) {
     if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
     return { id: p.id, name: p.name, bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
-      acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : POINTS[rank - 1] || 1, total: null };
+      acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : awards.reduce((sum, a) => sum + (BONUS[AWARD_KEYS[a]] || 0), POINTS[rank - 1] || 1), total: null };
   });
 }
