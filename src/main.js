@@ -30,7 +30,7 @@ const helpers = createColliderHelpers(floors);
 scene.add(helpers);
 
 // 2단계에서 플레이어 위치로 바꾼다.
-const focus = new THREE.Vector3(-11, 0, 0);
+const focus = new THREE.Vector3(-11, 0, -4);
 const keys = new Set();
 
 window.addEventListener('keydown', (e) => {
@@ -48,8 +48,17 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// 마우스 휠로 시야 거리 조절
+let zoom = 1;
+const offset = new THREE.Vector3();
+window.addEventListener('wheel', (e) => {
+  const { min, max, step } = CONFIG.camera.zoom;
+  zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * step, min, max);
+}, { passive: true });
+
 function updateCamera(dt) {
-  const { offset, followSpeed, panSpeed } = CONFIG.camera;
+  const { followSpeed, panSpeed } = CONFIG.camera;
+  offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
   const dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
   const dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
   focus.x = THREE.MathUtils.clamp(focus.x + dx * panSpeed * dt, -18, 18);

@@ -4,13 +4,20 @@ export const CONFIG = {
   slabThickness: 0.3,
   wallThickness: 0.3,
 
-  camera: { fov: 45, offset: { x: 0, y: 17, z: 13 }, followSpeed: 6, panSpeed: 12 },
+  camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6, panSpeed: 12 },
 
   prop: {
     desk:    { w: 1.4, d: 0.9, h: 0.8 },
     chair:   { w: 0.6, d: 0.6, h: 0.45 },
     teacher: { w: 2.4, d: 1.0, h: 0.9 },
     locker:  { w: 0.6, d: 3.0, h: 2.2 },
+    bookshelf: { w: 0.6, d: 2.4, h: 1.8 },
+    cleaning:  { w: 1.0, d: 0.7, h: 1.9 },
+    bins:      { w: 1.9, d: 0.6, h: 0.8 },
+    plant:     { w: 0.7, d: 0.7, h: 0.6 },
+    water:     { w: 0.8, d: 0.7, h: 1.4 },
+    bench:     { w: 2.6, d: 0.7, h: 0.5 },
+    extinguisher: { w: 0.4, d: 0.4, h: 0.8 },
   },
 
   color: {

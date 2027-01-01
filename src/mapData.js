@@ -45,6 +45,9 @@ export const FLOORS = [
         [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [11.6, 14.4], [16.6, 19.4],
       ]),
     ],
+    // 뒷벽 장식 (충돌 없음)
+    clocks: [{ x: -5.3, z: -11.8 }, { x: 12.7, z: -11.8 }],
+    notices: [{ x: -17, z: -11.8 }, { x: 1.2, z: -11.8 }],
     boards: [
       { x: -11, z: -11.8, w: 8 },
       { x: 7,   z: -11.8, w: 8 },
@@ -55,6 +58,22 @@ export const FLOORS = [
       { type: 'teacher', x: 7,   z: -9.8 },
       { type: 'locker',  x: -19.55, z: 5 },
       { type: 'locker',  x: 19.55,  z: 5 },
+      // 교실
+      { type: 'bookshelf', x: -19.5, z: -6 },
+      { type: 'bookshelf', x: -1.55, z: -6 },
+      { type: 'cleaning',  x: -19.2, z: -11.45 },
+      { type: 'cleaning',  x: 15.2,  z: -11.45 },
+      { type: 'bins',      x: -4,    z: -11.45 },
+      { type: 'bins',      x: 0.2,   z: -11.45 },
+      { type: 'plant',     x: -19.3, z: 1.2 },
+      { type: 'plant',     x: -2.7,  z: -9.8 },
+      { type: 'plant',     x: 15.3,  z: 1.2 },
+      // 복도
+      { type: 'water',        x: -10, z: 7.4 },
+      { type: 'bench',        x: -6,  z: 7.4 },
+      { type: 'extinguisher', x: 4,   z: 7.55 },
+      { type: 'bench',        x: 8,   z: 7.4 },
+      { type: 'plant',        x: 15,  z: 7.4 },
     ],
   },
 ];

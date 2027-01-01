@@ -76,6 +76,38 @@ function addBoard(floor, b) {
   floor.group.add(face);
 }
 
+// 원기둥·공 모양 소품
+const unitCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
+const unitBall = new THREE.SphereGeometry(0.5, 16, 12);
+
+function shape(group, geometry, w, h, d, x, y, z, material) {
+  const mesh = box(group, w, h, d, x, y, z, material);
+  mesh.geometry = geometry;
+  return mesh;
+}
+
+const BOOK_COLORS = [0xd9534f, 0xf0ad4e, 0x5cb85c, 0x337ab7, 0x8e6cc4];
+
+function addClock(floor, c) {
+  const y = floor.baseY + 2.5;
+  const face = shape(floor.group, unitCyl, 0.9, 0.08, 0.9, c.x, y, c.z + 0.02, solid(0x333333));
+  face.rotation.x = Math.PI / 2;
+  const dial = shape(floor.group, unitCyl, 0.76, 0.02, 0.76, c.x, y, c.z + 0.07, solid(0xffffff));
+  dial.rotation.x = Math.PI / 2;
+  box(floor.group, 0.05, 0.28, 0.02, c.x, y + 0.12, c.z + 0.09, solid(0x222222));
+  box(floor.group, 0.2, 0.05, 0.02, c.x + 0.09, y, c.z + 0.09, solid(0x222222));
+}
+
+// 게시판과 학생 작품
+function addNotice(floor, n) {
+  const y = floor.baseY + 1.9;
+  box(floor.group, 2.6, 1.5, 0.08, n.x, y, n.z, solid(0xb98a55));
+  BOOK_COLORS.forEach((color, i) => {
+    box(floor.group, 0.6, 0.5, 0.02, n.x - 0.8 + (i % 3) * 0.8, y + 0.32 - Math.floor(i / 3) * 0.64,
+      n.z + 0.06, solid(color));
+  });
+}
+
 // 다리 4개
 function legs(group, x, z, w, d, baseY, height, material) {
   for (const sx of [-1, 1]) {
@@ -89,6 +121,9 @@ function legs(group, x, z, w, d, baseY, height, material) {
 const propBuilders = {
   desk(group, p, y, { w, d, h }) {
     box(group, w, 0.1, d, p.x, y + h - 0.05, p.z, solid(CONFIG.color.deskTop, 0.6));
+    const n = Math.abs(Math.round(p.x * 2 + p.z));               // 책상마다 다른 물건
+    if (n % 3 !== 0) box(group, 0.45, 0.08, 0.32, p.x - 0.25, y + h + 0.04, p.z, solid(BOOK_COLORS[n % 5]));
+    if (n % 2 === 0) box(group, 0.4, 0.07, 0.09, p.x + 0.3, y + h + 0.035, p.z + 0.15, solid(0xf2d64b));
     legs(group, p.x, p.z, w, d, y, h - 0.1, solid(CONFIG.color.metal, 0.4));
   },
   chair(group, p, y, { w, d, h }) {
@@ -99,6 +134,10 @@ const propBuilders = {
   },
   teacher(group, p, y, { w, d, h }) {
     box(group, w, h, d, p.x, y + h / 2, p.z, solid(CONFIG.color.teacher, 0.7));
+    // 지구본과 출석부
+    shape(group, unitCyl, 0.3, 0.06, 0.3, p.x + 0.75, y + h + 0.03, p.z, solid(0x444444));
+    shape(group, unitBall, 0.5, 0.5, 0.5, p.x + 0.75, y + h + 0.31, p.z, solid(0x3f86d6, 0.4));
+    box(group, 0.5, 0.06, 0.65, p.x - 0.6, y + h + 0.03, p.z, solid(0x2f4858));
   },
   locker(group, p, y, { w, d, h }) {
     const body = solid(CONFIG.color.locker, 0.45);
@@ -106,6 +145,49 @@ const propBuilders = {
       const dz = -d / 2 + (d / 4) * (i + 0.5);
       box(group, w, h, d / 4 - 0.05, p.x, y + h / 2, p.z + dz, body);
     }
+  },
+  bookshelf(group, p, y, { w, d, h }) {
+    const wood = solid(0x9b6b43, 0.7);
+    box(group, w * 0.7, h, d, p.x, y + h / 2, p.z, wood);
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 8; i++) {
+        box(group, w, 0.36 + (i % 3) * 0.04, 0.2, p.x, y + 0.3 + row * 0.55, p.z - d / 2 + 0.2 + i * 0.28,
+          solid(BOOK_COLORS[(i + row) % 5]));
+      }
+    }
+    box(group, w, 0.1, d, p.x, y + h, p.z, wood);
+  },
+  cleaning(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0x9aa7b0, 0.4));
+    box(group, 0.03, h - 0.2, 0.02, p.x, y + h / 2, p.z + d / 2 + 0.01, solid(0x555f66));
+    // 빗자루
+    shape(group, unitCyl, 0.07, 1.4, 0.07, p.x + w / 2 + 0.15, y + 0.9, p.z, solid(0xc9a26b));
+    box(group, 0.3, 0.35, 0.15, p.x + w / 2 + 0.15, y + 0.18, p.z, solid(0xd9b44a));
+  },
+  bins(group, p, y, { h }) {
+    [0x337ab7, 0x5cb85c, 0xf0ad4e].forEach((color, i) => {
+      const x = p.x + (i - 1) * 0.65;
+      box(group, 0.55, h - 0.1, 0.55, x, y + (h - 0.1) / 2, p.z, solid(color, 0.5));
+      box(group, 0.6, 0.1, 0.6, x, y + h - 0.05, p.z, solid(0x444444));
+    });
+  },
+  plant(group, p, y) {
+    shape(group, unitCyl, 0.55, 0.5, 0.55, p.x, y + 0.25, p.z, solid(0xc0643c));
+    const leaf = solid(0x3f9b52, 0.9);
+    shape(group, unitBall, 0.75, 0.7, 0.75, p.x, y + 0.8, p.z, leaf);
+    shape(group, unitBall, 0.5, 0.55, 0.5, p.x + 0.15, y + 1.2, p.z, leaf);
+  },
+  water(group, p, y, { w, d, h }) {
+    box(group, w, h - 0.4, d, p.x, y + (h - 0.4) / 2, p.z, solid(0xe8eef2, 0.4));
+    shape(group, unitCyl, 0.55, 0.6, 0.55, p.x, y + h - 0.1, p.z, solid(0x6ec6f0, 0.2));
+  },
+  bench(group, p, y, { w, d, h }) {
+    box(group, w, 0.12, d, p.x, y + h - 0.06, p.z, solid(0xb5793f, 0.7));
+    legs(group, p.x, p.z, w, d, y, h - 0.12, solid(CONFIG.color.metal, 0.4));
+  },
+  extinguisher(group, p, y) {
+    shape(group, unitCyl, 0.35, 0.65, 0.35, p.x, y + 0.33, p.z, solid(0xd62d2d, 0.35));
+    box(group, 0.2, 0.15, 0.1, p.x, y + 0.72, p.z, solid(0x222222));
   },
 };
 
@@ -121,6 +203,8 @@ export function buildMap(scene) {
     data.slabs.forEach((s) => addSlab(floor, s));
     data.walls.forEach((w) => addWall(floor, w));
     data.boards.forEach((b) => addBoard(floor, b));
+    data.clocks.forEach((c) => addClock(floor, c));
+    data.notices.forEach((n) => addNotice(floor, n));
     data.props.forEach((p) => addProp(floor, p));
     scene.add(floor.group);
     return floor;
