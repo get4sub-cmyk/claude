@@ -7,6 +7,7 @@ import { createCharacter, drawCharacter } from './entities.js';
 import { createCombat, createWeapon, updateWeapon } from './combat.js';
 import { findAim, throwDirection } from './aim.js';
 import { createNav, createBot } from './bot.js';
+import { createAudio } from './audio.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -47,7 +48,43 @@ const botWeapon = createWeapon();
 const bot = createBot(createNav(floors), colliders);
 const fighters = [{ ch: player, weapon, pending: null }, { ch: dummy, weapon: botWeapon, pending: null }];
 let winner = null;
-const combat = createCombat(scene);
+const audio = createAudio();
+const volumeAt = (pos) => Math.max(0, 1 - Math.hypot(pos.x - player.pos.x, (pos.y - player.pos.y) * 2, pos.z - player.pos.z) / 22);
+let shake = 0;
+let flash = 0;
+const flashScreen = document.getElementById('flash');
+const popups = [];
+
+// 눈덩이가 맞거나 부서질 때: 소리, 화면 흔들림, 피해 숫자
+const combat = createCombat(scene, (type, target, pos) => {
+  if (type === 'splash') { audio.play('splash', volumeAt(pos)); return; }
+  const mine = target === player;
+  audio.play(mine ? 'hurt' : 'hit', mine ? 1 : volumeAt(pos));
+  shake = Math.max(shake, mine ? 0.35 : 0.15);
+  if (mine) flash = 1;
+  const el = document.createElement('div');
+  el.className = mine ? 'popup mine' : 'popup';
+  el.textContent = `-${CONFIG.combat.damage}`;
+  document.getElementById('bars').appendChild(el);
+  popups.push({ el, pos: pos.clone(), age: 0 });
+});
+
+function updateEffects(dt) {
+  shake = Math.max(0, shake - dt * 1.4);
+  flash = Math.max(0, flash - dt * 3);
+  flashScreen.style.opacity = flash;
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const p = popups[i];
+    p.age += dt;
+    screen.copy(p.pos);
+    screen.y += 2.2 + p.age;
+    screen.project(camera);
+    p.el.style.left = `${((screen.x + 1) / 2) * window.innerWidth}px`;
+    p.el.style.top = `${((1 - screen.y) / 2) * window.innerHeight}px`;
+    p.el.style.opacity = Math.max(0, 1 - p.age / 0.8);
+    if (p.age > 0.8) { p.el.remove(); popups.splice(i, 1); }
+  }
+}
 
 const aimRing = new THREE.Mesh(
   new THREE.RingGeometry(0.22, 0.32, 24),
@@ -71,6 +108,8 @@ function setPaused(value) {
 const pointer = new THREE.Vector2();
 
 window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (e.code === 'KeyM' && !e.repeat) audio.toggleMute();
   if (e.code === 'F1') {
     e.preventDefault();
     helpers.visible = !helpers.visible;
@@ -90,6 +129,7 @@ window.addEventListener('blur', () => keys.clear());
 const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
 window.addEventListener('pointermove', place);
 window.addEventListener('pointerdown', (e) => {
+  audio.unlock();
   if (e.button !== 0 || paused) return;
   place(e);
   clicked = true;
@@ -132,6 +172,7 @@ function moveDummy() {
 // 던지기: 동작을 시작하고, 중간에 눈덩이가 손을 떠난다. 플레이어와 봇이 같이 쓴다.
 function startThrow(fighter, point) {
   const { ch } = fighter;
+  if (ch === player && fighter.weapon.ammo <= 0 && !fighter.pending) audio.play('empty');
   if (fighter.pending || fighter.weapon.ammo <= 0 || fighter.weapon.cooldown > 0 || ch.stun > 0 || ch.hp <= 0) return;
   const dir = point && throwDirection(ch.pos, point);
   if (!dir) return;
@@ -142,13 +183,15 @@ function startThrow(fighter, point) {
 
 function updateThrow(fighter, dt) {
   const { ch, weapon: gun } = fighter;
+  const ammoBefore = gun.ammo;
   updateWeapon(gun, dt);
+  if (ch === player && gun.ammo > ammoBefore) audio.play('reload');
   ch.throwing = Math.max(0, ch.throwing - dt);
   if (fighter.pending && (ch.stun > 0 || ch.hp <= 0)) fighter.pending = null;   // 맞으면 취소
   if (fighter.pending) {
     ch.facing = Math.atan2(fighter.pending.x, fighter.pending.z);
     if (CONFIG.combat.throwTime - ch.throwing >= CONFIG.combat.release) {
-      combat.fire(ch, gun, fighter.pending);
+      if (combat.fire(ch, gun, fighter.pending)) audio.play('throw', volumeAt(ch.pos));
       fighter.pending = null;
     }
   }
@@ -158,6 +201,7 @@ function updateThrow(fighter, dt) {
 function updateCharacter(ch, inputX, inputZ, jump, dt, pace = 1) {
   ch.stun = Math.max(0, ch.stun - dt);
   ch.invulnerable = Math.max(0, ch.invulnerable - dt);
+  if (ch.throwing > 0) { inputX = 0; inputZ = 0; jump = false; }   // 이동사격 불가: 던지는 동안 멈춤
   if (ch.stun > 0 || ch.hp <= 0) {                        // 밀려나는 중
     const keep = Math.max(0, 1 - CONFIG.combat.friction * dt);
     ch.vel.x *= keep;
@@ -169,10 +213,10 @@ function updateCharacter(ch, inputX, inputZ, jump, dt, pace = 1) {
     if (jump && ch.grounded) {
       ch.vel.y = CONFIG.character.jumpVelocity;
       ch.grounded = false;
+      audio.play('jump', volumeAt(ch.pos));
     }
   }
   stepBody(ch, colliders, dt);
-  if (ch.pos.y < -3) { ch.pos.copy(ch.home); ch.vel.set(0, 0, 0); }   // 맵 밖으로 떨어지면 시작 자리로
   if (ch.pos.y < -5) {                                    // 맵 밖으로 떨어지면 처음 위치로
     ch.pos.copy(ch.home);
     ch.vel.set(0, 0, 0);
@@ -183,15 +227,18 @@ function update(dt) {
   const dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
   const dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
   const order = winner || dummy.stun > 0 ? { x: 0, z: 0 } : bot.update(dt, dummy, player);
-  updateCharacter(player, dx, dz, jumpQueued, dt);
-  updateCharacter(dummy, order.x, order.z, order.jump, dt, CONFIG.bot.speed);
-  jumpQueued = false;
   if (clicked && !winner) startThrow(fighters[0], aim && aim.point);
   if (order.target) startThrow(fighters[1], order.target);
   clicked = false;
+  updateCharacter(player, dx, dz, jumpQueued, dt);         // 던지기를 먼저 정해야 같은 순간에 멈춘다
+  updateCharacter(dummy, order.x, order.z, order.jump, dt, CONFIG.bot.speed);
+  jumpQueued = false;
   fighters.forEach((f) => updateThrow(f, dt));
   combat.update(dt, colliders, winner ? [] : characters);
-  if (!winner && (player.hp <= 0 || dummy.hp <= 0)) winner = player.hp > 0 ? player : dummy;
+  if (!winner && (player.hp <= 0 || dummy.hp <= 0)) {
+    winner = player.hp > 0 ? player : dummy;
+    audio.play(winner === player ? 'win' : 'lose');
+  }
 }
 
 function restart() {
@@ -204,6 +251,9 @@ function restart() {
   winner = null;
   bot.reset();
   combat.clear();
+  popups.splice(0).forEach((p) => p.el.remove());
+  shake = 0;
+  flash = 0;
   focus.copy(player.pos);
 }
 
@@ -231,6 +281,7 @@ function updateFloors() {
 // 화면 표시: 내 체력, 탄창, 머리 위 체력바, 승리 알림
 const hpText = document.getElementById('hp');
 const hpFill = document.getElementById('hpFill');
+const hpTrail = document.getElementById('hpTrail');
 const ammoFills = [...document.querySelectorAll('#ammo i')];
 const result = document.getElementById('result');
 const resultTitle = document.getElementById('resultTitle');
@@ -245,10 +296,13 @@ const screen = new THREE.Vector3();
 
 function updateHud() {
   hpText.textContent = player.hp;
-  hpFill.style.width = `${(player.hp / CONFIG.combat.maxHp) * 100}%`;
+  const ratio = player.hp / CONFIG.combat.maxHp;
+  hpFill.style.width = hpTrail.style.width = `${ratio * 100}%`;   // 흰 잔상은 천천히 따라 줄어든다
+  hpFill.style.background = ratio > 0.5 ? '#5ddc6a' : ratio > 0.25 ? '#ffc93c' : '#ff5d5d';
   ammoFills.forEach((el, i) => {
     const amount = i < weapon.ammo ? 1 : i === weapon.ammo ? weapon.reload / CONFIG.combat.reload : 0;
-    el.style.width = `${amount * 100}%`;
+    el.style.height = `${amount * 100}%`;
+    el.parentElement.classList.toggle('ready', amount === 1);
   });
   for (const { ch, bar } of bars) {
     screen.copy(ch.pos);
@@ -272,6 +326,8 @@ function updateCamera(dt) {
   offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
   camera.position.copy(target.copy(focus).add(offset));
   camera.lookAt(focus);
+  camera.position.x += (Math.random() - 0.5) * shake;       // 맞았을 때 화면 흔들림
+  camera.position.y += (Math.random() - 0.5) * shake;
   camera.updateMatrixWorld();
 }
 
@@ -292,5 +348,6 @@ renderer.setAnimationLoop((now) => {
   updateCamera(step);
   updateFloors();
   updateHud();
+  updateEffects(step);
   renderer.render(scene, camera);
 });

@@ -6,7 +6,7 @@ export const CONFIG = {
   gravity: 25,
   fixedStep: 1 / 60,
   gameSpeed: 0.9,                                            // 전체 속도감
-  character: { radius: 0.4, height: 1.4, speed: 6, jumpVelocity: 7.5, stepUp: 0.3 },
+  character: { radius: 0.4, height: 1.4, speed: 5.4, jumpVelocity: 7.5, stepUp: 0.3 },
   spawn: { x: -11, y: 0, z: 4.5 },
   dummySpawn: { x: 8, y: 0, z: 4.5 },                       // 봇이 시작하는 곳
   bot: {

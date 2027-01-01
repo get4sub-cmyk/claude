@@ -37,7 +37,7 @@ export function updateWeapon(weapon, dt) {
   if (weapon.reload >= reload) { weapon.ammo += 1; weapon.reload = 0; }
 }
 
-export function createCombat(scene) {
+export function createCombat(scene, onEvent = () => {}) {
   const balls = [];
   const bits = [];
 
@@ -82,6 +82,7 @@ export function createCombat(scene) {
   function damage(target, dir) {
     const c = CONFIG.combat;
     if (target.invulnerable > 0) return;
+    onEvent('hit', target, target.pos);
     target.hp = Math.max(0, target.hp - c.damage);
     target.stun = c.stun;
     target.invulnerable = c.stun + c.invulnerable;
@@ -108,7 +109,8 @@ export function createCombat(scene) {
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }
       if (hit || b.left <= 0) {                    // 맞았거나 사거리 끝
-        splash(b.mesh.position, hit ? 10 : 4);
+        splash(b.mesh.position, hit ? 18 : 6);
+        onEvent('splash', null, b.mesh.position);
         scene.remove(b.mesh);
         balls.splice(i, 1);
       }

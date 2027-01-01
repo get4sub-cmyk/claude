@@ -13,11 +13,21 @@
              background: #b3261e; color: #fff; display: none; white-space: pre-wrap; }
     #status { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: 260px;
               padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; }
-    .gauge { height: 14px; border-radius: 7px; background: #444; overflow: hidden; }
-    .gauge i { display: block; height: 100%; background: #5ddc6a; }
-    #ammo { display: flex; gap: 6px; margin-top: 8px; }
-    #ammo span { flex: 1; height: 8px; border-radius: 4px; background: #555; overflow: hidden; }
-    #ammo i { display: block; height: 100%; background: #9fe3ff; }
+    #status { border: 2px solid rgba(255,255,255,.35); }
+    .gauge { position: relative; height: 16px; margin-top: 4px; border-radius: 8px; background: #333; overflow: hidden; }
+    .gauge i { position: absolute; left: 0; top: 0; height: 100%; }
+    #hpTrail { background: #fff; transition: width .6s ease .25s; }
+    #hpFill { background: #5ddc6a; }
+    #ammo { display: flex; justify-content: center; gap: 14px; margin-top: 10px; }
+    #ammo span { position: relative; width: 30px; height: 30px; border-radius: 50%; background: #444;
+                 border: 2px solid #777; overflow: hidden; }
+    #ammo span.ready { border-color: #fff; box-shadow: 0 0 8px #9fe3ff; }
+    #ammo i { position: absolute; left: 0; bottom: 0; width: 100%; background: #9fe3ff; }
+    #ammo span.ready i { background: radial-gradient(circle at 35% 30%, #fff, #bfeaff); }
+    #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 30px rgba(255,40,40,.75); }
+    .popup { position: fixed; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
+             color: #fff; text-shadow: 0 2px 3px #000; }
+    .popup.mine { color: #ff8a8a; }
     .bar { position: fixed; width: 64px; height: 8px; margin-left: -32px; border: 2px solid #222; border-radius: 6px;
            background: #555; overflow: hidden; pointer-events: none; }
     .bar i { display: block; height: 100%; background: #ff5d5d; }
@@ -34,13 +44,14 @@
   </script>
 </head>
 <body>
-  <div id="hud">5단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">6단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · M: 소리 끄기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
   <div id="status">
     <div>내 체력 <span id="hp">100</span></div>
-    <div class="gauge"><i id="hpFill"></i></div>
+    <div class="gauge"><i id="hpTrail"></i><i id="hpFill"></i></div>
     <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
   </div>
+  <div id="flash"></div>
   <div id="bars"></div>
   <div id="pause"><b>일시정지</b><br>P 키를 누르면 계속합니다</div>
   <div id="result"><b id="resultTitle">승리!</b><br>R 키를 누르면 다시 시작합니다</div>
