@@ -11,7 +11,7 @@ export const POWERS = {
   glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
   wall:   { icon: '🧱', name: '눈 방벽', tip: '앞에 10초 동안 벽 세우기', color: '#bfe4ff' },
   power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
-  kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 3초 안에 가까이서 살리기', color: '#ff6b6b' },
+  kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 10초 안에 가까이서 살리기', color: '#ff6b6b' },
 };
 const KINDS = Object.keys(POWERS).filter((k) => k !== 'kit');
 const TEAM_KINDS = [...KINDS, 'kit', 'kit'];               // 팀전에서만, 다른 아이템보다 두 배 자주

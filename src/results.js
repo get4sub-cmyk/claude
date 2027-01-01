@@ -25,13 +25,14 @@ export function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
+    const team = rows.some((r) => r.team);                   // 팀전은 상에 덤 덩이가 없다
     $('awards').replaceChildren(...AWARDS.map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');
       title.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
       const note = document.createElement('small');
-      note.textContent = about;
+      note.textContent = team ? about.replace(/ \([^)]*덩이[^)]*\)/, '') : about;
       li.append(title, note);
       return li;
     }));

@@ -561,7 +561,7 @@ function update(dt) {
   if (!winner) pickups.update(dt / CONFIG.gameSpeed, fighters, itemEvent);
   combat.update(dt, colliders, winner ? [] : characters);
   freezeFallen();
-  for (const { ch } of fighters) {                          // 팀전: 얼음 3초가 지나면 탈락
+  for (const { ch } of fighters) {                          // 팀전: 얼음 시간이 지나면 탈락
     if (!teamMode || !ch.frozen || ch.dead) continue;
     ch.down -= dt / CONFIG.gameSpeed;
     if (ch.down <= 0) ch.dead = true;
@@ -592,7 +592,7 @@ function won() {                                           // 내가 이겼는�
 async function savePoints(rows, match, attempt, practice) {
   saveNote = '덩이를 적립하는 중…';
   try {
-    const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]) })));
+    const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]), won: r.won })));
     if (match !== matchNumber) return;
     for (const row of rows) if (row.id in totals) row.total = totals[row.id];
     saveNote = practice ? '혼자 한 연습 판은 덩이가 쌓이지 않아요.' : '덩이가 계정에 적립되었습니다.';
@@ -923,7 +923,7 @@ function updateHud() {
     : `${fighters.length}명 중 ${left()}명 생존`;
   setText(aliveText, survivors);
   setText(outText, role === 'solo' || !me || me.ch.hp > 0 ? ''
-    : !isOut(me.ch) ? '얼음! 3초 안에 우리 팀이 구급키트로 살릴 수 있어요'
+    : !isOut(me.ch) ? `얼음! ${CONFIG.team.down}초 안에 우리 팀이 구급키트로 살릴 수 있어요`
       : teamMode ? '탈락! 클릭하면 우리 팀 친구를 봅니다' : '탈락! 클릭하면 다른 친구를 봅니다');
   minimap.draw(level, me && me.ch.hp > 0 && !lobby.blocking ? me.ch : null);   // 내 위치만
   for (const f of fighters) {

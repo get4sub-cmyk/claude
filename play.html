@@ -517,7 +517,7 @@ const CONFIG = {
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },
-  team: { down: 3, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초)
+  team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초)
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },
@@ -4153,7 +4153,7 @@ const POWERS = {
   glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
   wall:   { icon: '🧱', name: '눈 방벽', tip: '앞에 10초 동안 벽 세우기', color: '#bfe4ff' },
   power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
-  kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 3초 안에 가까이서 살리기', color: '#ff6b6b' },
+  kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 10초 안에 가까이서 살리기', color: '#ff6b6b' },
 };
 const KINDS = Object.keys(POWERS).filter((k) => k !== 'kit');
 const TEAM_KINDS = [...KINDS, 'kit', 'kit'];               // 팀전에서만, 다른 아이템보다 두 배 자주
@@ -4652,7 +4652,8 @@ function createMinimap(floors, canvas) {
   return { draw };
 }
 // 순위와 상, 포인트(덩이)를 정한다. 화면과 무관한 계산만 한다.
-const POINTS = [5, 4, 3];                                  // 1~3등, 그 밖은 1덩이
+const POINTS = [5, 4, 3];                                  // 개인전 1~3등, 그 밖은 1덩이
+const TEAM_POINTS = { win: 3, lose: 1 };                   // 팀전은 등수·상과 상관없이(무승부는 둘 다 1)
 const accuracy = (p) => (p.throws ? p.hits / p.throws : 0);
 // 1) 생존 2) 얼린 횟수 3) 타격 횟수 4) 명중률
 const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
@@ -4674,6 +4675,7 @@ function rankPlayers(players, random = Math.random) {
   const topKills = Math.max(0, ...players.map((p) => p.kills));
   const deaths = players.filter((p) => !p.alive && !p.left).map((p) => p.diedAt);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
+  const winningTeam = players.some((p) => p.team) ? teamWinner(players) : null;   // 개인전은 null
   return sorted.map((p, i) => {
     const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
@@ -4683,7 +4685,9 @@ function rankPlayers(players, random = Math.random) {
     if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
-      acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : (POINTS[rank - 1] || 1) + bonus(awards.map((a) => AWARD_KEYS[a])), total: null };
+      acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
+      points: p.bot ? 0 : winningTeam !== null ? TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose']
+        : (POINTS[rank - 1] || 1) + bonus(awards.map((a) => AWARD_KEYS[a])), total: null };
   });
 }
 
@@ -4726,13 +4730,14 @@ function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
+    const team = rows.some((r) => r.team);                   // 팀전은 상에 덤 덩이가 없다
     $('awards').replaceChildren(...AWARDS.map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');
       title.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
       const note = document.createElement('small');
-      note.textContent = about;
+      note.textContent = team ? about.replace(/ \([^)]*덩이[^)]*\)/, '') : about;
       li.append(title, note);
       return li;
     }));
@@ -5908,7 +5913,7 @@ function update(dt) {
   if (!winner) pickups.update(dt / CONFIG.gameSpeed, fighters, itemEvent);
   combat.update(dt, colliders, winner ? [] : characters);
   freezeFallen();
-  for (const { ch } of fighters) {                          // 팀전: 얼음 3초가 지나면 탈락
+  for (const { ch } of fighters) {                          // 팀전: 얼음 시간이 지나면 탈락
     if (!teamMode || !ch.frozen || ch.dead) continue;
     ch.down -= dt / CONFIG.gameSpeed;
     if (ch.down <= 0) ch.dead = true;
@@ -5939,7 +5944,7 @@ function won() {                                           // 내가 이겼는�
 async function savePoints(rows, match, attempt, practice) {
   saveNote = '덩이를 적립하는 중…';
   try {
-    const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]) })));
+    const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]), won: r.won })));
     if (match !== matchNumber) return;
     for (const row of rows) if (row.id in totals) row.total = totals[row.id];
     saveNote = practice ? '혼자 한 연습 판은 덩이가 쌓이지 않아요.' : '덩이가 계정에 적립되었습니다.';
@@ -6270,7 +6275,7 @@ function updateHud() {
     : `${fighters.length}명 중 ${left()}명 생존`;
   setText(aliveText, survivors);
   setText(outText, role === 'solo' || !me || me.ch.hp > 0 ? ''
-    : !isOut(me.ch) ? '얼음! 3초 안에 우리 팀이 구급키트로 살릴 수 있어요'
+    : !isOut(me.ch) ? `얼음! ${CONFIG.team.down}초 안에 우리 팀이 구급키트로 살릴 수 있어요`
       : teamMode ? '탈락! 클릭하면 우리 팀 친구를 봅니다' : '탈락! 클릭하면 다른 친구를 봅니다');
   minimap.draw(level, me && me.ch.hp > 0 && !lobby.blocking ? me.ch : null);   // 내 위치만
   for (const f of fighters) {
