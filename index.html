@@ -46,8 +46,9 @@
     body.touch #itemBox { width: 160px; top: 125px; }
     body.touch.solo #itemBox { top: 190px; }
     #item { display: flex; align-items: center; gap: 8px; }
-    #itemIcon { flex: none; width: 44px; height: 44px; border-radius: 10px; border: 2px dashed #888; display: grid; place-items: center; font-size: 26px; }
-    #item.full #itemIcon { border: 2px solid #ffd45c; background: rgba(255,212,92,.25); }
+    #itemIcon { flex: none; width: 62px; height: 62px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 42px; line-height: 1; }
+    #item.full #itemIcon { border: 3px solid #ffd45c; background: #fff; box-shadow: 0 0 12px #ffd45c; }
+    body.touch #itemIcon { width: 48px; height: 48px; font-size: 32px; }
     #item b, #item small { display: block; }
     #item small { font-size: 11px; color: #bfeaff; }
     #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
@@ -172,7 +173,8 @@
     #teacherJoin { display: inline-block; margin-right: 10px; font-weight: bold; }
     #teacherJoin input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; box-shadow: none; }
     #lobby #teacherName { width: 130px; margin-left: 8px; padding: 8px 10px; }
-    body.player #roomBanner { top: 160px; bottom: auto; }     /* 조이스틱·체력창과 겹치지 않게 */
+    body.player #roomBanner { top: 210px; bottom: auto; left: 12px; right: auto; }     /* 아이템 칸·조이스틱·체력창과 겹치지 않게 */
+    body.player.touch #roomBanner { top: 120px; }
     #invite { position: absolute; inset: 0; z-index: 2; display: flex; background: rgba(10,25,45,.8); }
     #invite > div { margin: auto; padding: 20px; color: #fff; max-width: 92vw; word-break: break-all; }
     #qr { width: min(46vh, 80vw); height: min(46vh, 80vw); border-radius: 12px; image-rendering: pixelated; }
@@ -198,7 +200,7 @@
     .pad { width: 78px; height: 78px; place-items: center; border: 3px solid rgba(255,255,255,.7); background: rgba(0,0,0,.45); color: #fff; font: bold 16px sans-serif; padding: 0; }
     .pad[data-press=jump] { right: 220px; bottom: 30px; }
     .pad[data-press=dash] { right: 196px; bottom: 124px; background: rgba(242,169,59,.8); }
-    .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 30px; }
+    .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 40px; }
     .pad[data-press=pause], .pad[data-press=restart] { top: 12px; width: 52px; height: 52px; font-size: 22px; }
     body.solo .pad[data-press=pause], body.solo .pad[data-press=restart] { display: grid; }
     .pad[data-press=restart] { right: 12px; } .pad[data-press=pause] { right: 76px; }

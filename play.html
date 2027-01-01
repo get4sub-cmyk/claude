@@ -46,8 +46,9 @@
     body.touch #itemBox { width: 160px; top: 125px; }
     body.touch.solo #itemBox { top: 190px; }
     #item { display: flex; align-items: center; gap: 8px; }
-    #itemIcon { flex: none; width: 44px; height: 44px; border-radius: 10px; border: 2px dashed #888; display: grid; place-items: center; font-size: 26px; }
-    #item.full #itemIcon { border: 2px solid #ffd45c; background: rgba(255,212,92,.25); }
+    #itemIcon { flex: none; width: 62px; height: 62px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 42px; line-height: 1; }
+    #item.full #itemIcon { border: 3px solid #ffd45c; background: #fff; box-shadow: 0 0 12px #ffd45c; }
+    body.touch #itemIcon { width: 48px; height: 48px; font-size: 32px; }
     #item b, #item small { display: block; }
     #item small { font-size: 11px; color: #bfeaff; }
     #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
@@ -172,7 +173,8 @@
     #teacherJoin { display: inline-block; margin-right: 10px; font-weight: bold; }
     #teacherJoin input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; box-shadow: none; }
     #lobby #teacherName { width: 130px; margin-left: 8px; padding: 8px 10px; }
-    body.player #roomBanner { top: 160px; bottom: auto; }     /* 조이스틱·체력창과 겹치지 않게 */
+    body.player #roomBanner { top: 210px; bottom: auto; left: 12px; right: auto; }     /* 아이템 칸·조이스틱·체력창과 겹치지 않게 */
+    body.player.touch #roomBanner { top: 120px; }
     #invite { position: absolute; inset: 0; z-index: 2; display: flex; background: rgba(10,25,45,.8); }
     #invite > div { margin: auto; padding: 20px; color: #fff; max-width: 92vw; word-break: break-all; }
     #qr { width: min(46vh, 80vw); height: min(46vh, 80vw); border-radius: 12px; image-rendering: pixelated; }
@@ -198,7 +200,7 @@
     .pad { width: 78px; height: 78px; place-items: center; border: 3px solid rgba(255,255,255,.7); background: rgba(0,0,0,.45); color: #fff; font: bold 16px sans-serif; padding: 0; }
     .pad[data-press=jump] { right: 220px; bottom: 30px; }
     .pad[data-press=dash] { right: 196px; bottom: 124px; background: rgba(242,169,59,.8); }
-    .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 30px; }
+    .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 40px; }
     .pad[data-press=pause], .pad[data-press=restart] { top: 12px; width: 52px; height: 52px; font-size: 22px; }
     body.solo .pad[data-press=pause], body.solo .pad[data-press=restart] { display: grid; }
     .pad[data-press=restart] { right: 12px; } .pad[data-press=pause] { right: 76px; }
@@ -462,7 +464,7 @@ const CONFIG = {
   giant: {                                                   // 거대 눈덩이(탄창이 가득할 때 꾹 누르기)
     show: 0.25, charge: 1.2, guard: 0.3,                     // 모이기 시작, 완성, 완성 직후 잘못 던지기 방지(초)
     carryPace: 0.6, speed: 0.2, range: 10, damage: 80,       // 들고 걷는 속도, 눈덩이 대비 속도, 거리(m), 피해
-    size: 2.7, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
+    size: 1.4, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
     every: 30, grab: 0.9, trapReach: 0.8, trapTime: 60,
@@ -2595,9 +2597,9 @@ function drawCharacter(ch, ground, dt) {
   const { show, charge, size } = CONFIG.giant;
   const grown = ch.giant ? 1 : ch.charge > show ? Math.min(1, (ch.charge - show) / (charge - show)) : 0;
   if (grown > 0 || (!ch.giant && ch.charge > show)) {
-    if (!ch.big) { ch.big = createSnowball(); ch.model.add(ch.big); }
+    if (!ch.big) { ch.big = createGiantSnowball(); ch.model.add(ch.big); }
     ch.big.scale.setScalar(size * (0.3 + 0.7 * grown));
-    ch.big.position.set(0, 0.7, 0.95);                   // 몸 앞에 안고 다닌다
+    ch.big.position.set(0, 0.7, 1.05);                   // 몸 앞에 안고 다닌다
     ch.big.visible = true;
     ch.hands.forEach((h) => { h.position.z = 0.4; h.position.y = 0.75; });
   } else if (ch.big) ch.big.visible = false;
@@ -2949,6 +2951,33 @@ function updateWeapon(weapon, dt) {
   if (weapon.reload >= reload) { weapon.ammo += 1; weapon.reload = 0; }
 }
 
+// 손으로 꾹꾹 뭉친 둥근 눈덩이(지름 1). 울퉁불퉁한 겉과 푸르스름한 얼룩으로 구르는 것이 보인다.
+let packed = null;
+function createGiantSnowball() {
+  if (!packed) {
+    const geometry = new THREE.SphereGeometry(0.5, 40, 28);
+    const at = geometry.attributes.position;
+    const colors = [];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i);
+      const lump = Math.sin(v.x * 17) * Math.sin(v.y * 19 + 1) * Math.sin(v.z * 15 + 2);
+      const grain = Math.sin(v.x * 47 + 3) * Math.sin(v.y * 41) * Math.sin(v.z * 53 + 1);
+      v.multiplyScalar(1 + lump * 0.06 + grain * 0.025);
+      at.setXYZ(i, v.x, v.y, v.z);
+      const shade = Math.max(0, -lump) * 0.22 + Math.max(0, -grain) * 0.1;
+      colors.push(0.97 - shade, 0.99 - shade * 0.6, 1);
+    }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: 0x334455, emissiveIntensity: 0.25 });
+    packed = { geometry, material };
+  }
+  const mesh = new THREE.Mesh(packed.geometry, packed.material);
+  mesh.castShadow = true;
+  return mesh;
+}
+
 function createCombat(scene, onEvent = () => {}) {
   const balls = [];
   const bits = [];
@@ -2995,9 +3024,9 @@ function createCombat(scene, onEvent = () => {}) {
       p.y > ch.pos.y - r && p.y < ch.pos.y + height + r;
   };
 
-  const lift = 0.65;                                       // 바닥에서 거대 눈덩이 중심까지
+  const lift = 0.7;                                       // 바닥에서 거대 눈덩이 중심까지
   function addGiant(list) {
-    const mesh = createSnowball();
+    const mesh = createGiantSnowball();
     mesh.scale.setScalar(CONFIG.giant.size);
     scene.add(mesh);
     const ball = { mesh };
@@ -3735,22 +3764,38 @@ function roomSpots(floors, walkable) {
   });
 }
 
-function badge(kind) {                                      // 둥근 표지에 그림 글자
+function badge(kind) {                                      // 큰 그림과 이름표
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = 256; canvas.height = 320;
   const g = canvas.getContext('2d');
-  g.fillStyle = POWERS[kind].color;
-  g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
-  g.font = '68px sans-serif';
+  const glow = g.createRadialGradient(128, 128, 60, 128, 128, 128);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 256, 256);
+  g.beginPath(); g.arc(128, 128, 104, 0, Math.PI * 2);
+  g.fillStyle = POWERS[kind].color; g.fill();
+  g.lineWidth = 14; g.strokeStyle = '#17324d'; g.stroke();
+  g.beginPath(); g.arc(128, 128, 86, 0, Math.PI * 2);
+  g.fillStyle = '#fff'; g.fill();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = '#222';
-  g.fillText(POWERS[kind].icon, 64, 70);
+  g.font = '124px sans-serif';
+  g.fillText(POWERS[kind].icon, 128, 138);
+  g.font = 'bold 38px sans-serif';
+  const w = g.measureText(POWERS[kind].name).width + 30;
+  g.fillStyle = '#17324d';
+  g.fillRect(128 - w / 2, 258, w, 56);
+  g.fillStyle = '#fff';
+  g.fillText(POWERS[kind].name, 128, 288);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.SpriteMaterial({ map });
 }
+
+const halo = new THREE.RingGeometry(0.45, 0.68, 32);         // 바닥의 빛나는 고리
+const haloMaterials = {};
 
 const peel = new THREE.ConeGeometry(0.11, 0.55, 8);
 const yellow = new THREE.MeshStandardMaterial({ color: 0xffd735, roughness: 0.5 });
@@ -3793,10 +3838,14 @@ function createPickups(scene, spots) {
 
   function addBox(id, kind, x, y, z) {
     const mesh = new THREE.Sprite(badges[kind] || (badges[kind] = badge(kind)));
-    mesh.scale.setScalar(0.85);
-    mesh.position.set(x, y + 0.75, z);
-    scene.add(mesh);
-    boxes.push({ id, kind, x, y, z, mesh });
+    mesh.scale.set(1.4, 1.75, 1);
+    mesh.position.set(x, y + 1.25, z);
+    const ring = new THREE.Mesh(halo, haloMaterials[kind] || (haloMaterials[kind] =
+      new THREE.MeshBasicMaterial({ color: POWERS[kind].color, transparent: true, opacity: 0.9, depthWrite: false })));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, y + 0.05, z);
+    scene.add(mesh, ring);
+    boxes.push({ id, kind, x, y, z, mesh, ring });
   }
   function addTrap(id, kind, x, y, z, owner) {
     const mesh = trapModel(kind);
@@ -3804,7 +3853,7 @@ function createPickups(scene, spots) {
     scene.add(mesh);
     traps.push({ id, kind, x, y, z, owner, mesh, life: cfg.trapTime });
   }
-  const removeAt = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
+  const removeAt = (list, i) => { scene.remove(list[i].mesh); if (list[i].ring) scene.remove(list[i].ring); list.splice(i, 1); };
 
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
@@ -3901,8 +3950,9 @@ function createPickups(scene, spots) {
     age += dt;
     const levelOfY = (y) => Math.floor((y + 0.4) / CONFIG.floorHeight) + 1;
     for (const b of boxes) {
-      b.mesh.visible = levelOfY(b.y) === level;
-      b.mesh.position.y = b.y + 0.75 + Math.sin(age * 3 + b.id) * 0.12;
+      b.mesh.visible = b.ring.visible = levelOfY(b.y) === level;
+      b.mesh.position.y = b.y + 1.25 + Math.sin(age * 3 + b.id) * 0.14;
+      b.ring.scale.setScalar(1 + Math.sin(age * 5 + b.id) * 0.15);
     }
     for (const t of traps) t.mesh.visible = levelOfY(t.y) === level;
   }

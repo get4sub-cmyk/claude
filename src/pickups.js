@@ -26,22 +26,38 @@ export function roomSpots(floors, walkable) {
   });
 }
 
-function badge(kind) {                                      // 둥근 표지에 그림 글자
+function badge(kind) {                                      // 큰 그림과 이름표
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = 256; canvas.height = 320;
   const g = canvas.getContext('2d');
-  g.fillStyle = POWERS[kind].color;
-  g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
-  g.font = '68px sans-serif';
+  const glow = g.createRadialGradient(128, 128, 60, 128, 128, 128);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 256, 256);
+  g.beginPath(); g.arc(128, 128, 104, 0, Math.PI * 2);
+  g.fillStyle = POWERS[kind].color; g.fill();
+  g.lineWidth = 14; g.strokeStyle = '#17324d'; g.stroke();
+  g.beginPath(); g.arc(128, 128, 86, 0, Math.PI * 2);
+  g.fillStyle = '#fff'; g.fill();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = '#222';
-  g.fillText(POWERS[kind].icon, 64, 70);
+  g.font = '124px sans-serif';
+  g.fillText(POWERS[kind].icon, 128, 138);
+  g.font = 'bold 38px sans-serif';
+  const w = g.measureText(POWERS[kind].name).width + 30;
+  g.fillStyle = '#17324d';
+  g.fillRect(128 - w / 2, 258, w, 56);
+  g.fillStyle = '#fff';
+  g.fillText(POWERS[kind].name, 128, 288);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.SpriteMaterial({ map });
 }
+
+const halo = new THREE.RingGeometry(0.45, 0.68, 32);         // 바닥의 빛나는 고리
+const haloMaterials = {};
 
 const peel = new THREE.ConeGeometry(0.11, 0.55, 8);
 const yellow = new THREE.MeshStandardMaterial({ color: 0xffd735, roughness: 0.5 });
@@ -84,10 +100,14 @@ export function createPickups(scene, spots) {
 
   function addBox(id, kind, x, y, z) {
     const mesh = new THREE.Sprite(badges[kind] || (badges[kind] = badge(kind)));
-    mesh.scale.setScalar(0.85);
-    mesh.position.set(x, y + 0.75, z);
-    scene.add(mesh);
-    boxes.push({ id, kind, x, y, z, mesh });
+    mesh.scale.set(1.4, 1.75, 1);
+    mesh.position.set(x, y + 1.25, z);
+    const ring = new THREE.Mesh(halo, haloMaterials[kind] || (haloMaterials[kind] =
+      new THREE.MeshBasicMaterial({ color: POWERS[kind].color, transparent: true, opacity: 0.9, depthWrite: false })));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, y + 0.05, z);
+    scene.add(mesh, ring);
+    boxes.push({ id, kind, x, y, z, mesh, ring });
   }
   function addTrap(id, kind, x, y, z, owner) {
     const mesh = trapModel(kind);
@@ -95,7 +115,7 @@ export function createPickups(scene, spots) {
     scene.add(mesh);
     traps.push({ id, kind, x, y, z, owner, mesh, life: cfg.trapTime });
   }
-  const removeAt = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
+  const removeAt = (list, i) => { scene.remove(list[i].mesh); if (list[i].ring) scene.remove(list[i].ring); list.splice(i, 1); };
 
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
@@ -192,8 +212,9 @@ export function createPickups(scene, spots) {
     age += dt;
     const levelOfY = (y) => Math.floor((y + 0.4) / CONFIG.floorHeight) + 1;
     for (const b of boxes) {
-      b.mesh.visible = levelOfY(b.y) === level;
-      b.mesh.position.y = b.y + 0.75 + Math.sin(age * 3 + b.id) * 0.12;
+      b.mesh.visible = b.ring.visible = levelOfY(b.y) === level;
+      b.mesh.position.y = b.y + 1.25 + Math.sin(age * 3 + b.id) * 0.14;
+      b.ring.scale.setScalar(1 + Math.sin(age * 5 + b.id) * 0.15);
     }
     for (const t of traps) t.mesh.visible = levelOfY(t.y) === level;
   }

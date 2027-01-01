@@ -38,6 +38,33 @@ export function updateWeapon(weapon, dt) {
   if (weapon.reload >= reload) { weapon.ammo += 1; weapon.reload = 0; }
 }
 
+// 손으로 꾹꾹 뭉친 둥근 눈덩이(지름 1). 울퉁불퉁한 겉과 푸르스름한 얼룩으로 구르는 것이 보인다.
+let packed = null;
+export function createGiantSnowball() {
+  if (!packed) {
+    const geometry = new THREE.SphereGeometry(0.5, 40, 28);
+    const at = geometry.attributes.position;
+    const colors = [];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i);
+      const lump = Math.sin(v.x * 17) * Math.sin(v.y * 19 + 1) * Math.sin(v.z * 15 + 2);
+      const grain = Math.sin(v.x * 47 + 3) * Math.sin(v.y * 41) * Math.sin(v.z * 53 + 1);
+      v.multiplyScalar(1 + lump * 0.06 + grain * 0.025);
+      at.setXYZ(i, v.x, v.y, v.z);
+      const shade = Math.max(0, -lump) * 0.22 + Math.max(0, -grain) * 0.1;
+      colors.push(0.97 - shade, 0.99 - shade * 0.6, 1);
+    }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: 0x334455, emissiveIntensity: 0.25 });
+    packed = { geometry, material };
+  }
+  const mesh = new THREE.Mesh(packed.geometry, packed.material);
+  mesh.castShadow = true;
+  return mesh;
+}
+
 export function createCombat(scene, onEvent = () => {}) {
   const balls = [];
   const bits = [];
@@ -84,9 +111,9 @@ export function createCombat(scene, onEvent = () => {}) {
       p.y > ch.pos.y - r && p.y < ch.pos.y + height + r;
   };
 
-  const lift = 0.65;                                       // 바닥에서 거대 눈덩이 중심까지
+  const lift = 0.7;                                       // 바닥에서 거대 눈덩이 중심까지
   function addGiant(list) {
-    const mesh = createSnowball();
+    const mesh = createGiantSnowball();
     mesh.scale.setScalar(CONFIG.giant.size);
     scene.add(mesh);
     const ball = { mesh };
