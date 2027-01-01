@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 
 const ballGeometry = new THREE.SphereGeometry(0.5, 20, 14);
 const bodyGeometry = new THREE.CapsuleGeometry(0.28, 0.24, 4, 16);
+const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 
 function part(parent, geometry, color, w, h, d, x, y, z) {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
@@ -29,6 +30,16 @@ export function createCharacter(shirtColor, spawn) {
   const feet = [-1, 1].map((s) => part(model, ballGeometry, 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
   const hands = [-1, 1].map((s) => part(model, ballGeometry, 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
 
+  // 눈덩이 가방: 남은 탄 수만큼 위에 눈덩이가 보인다.
+  part(model, boxGeometry, 0xf2a93b, 0.5, 0.46, 0.24, 0, 0.52, -0.37);
+  part(model, boxGeometry, 0xc97f1d, 0.54, 0.08, 0.28, 0, 0.75, -0.37);         // 가방 입구
+  part(model, boxGeometry, 0xc97f1d, 0.3, 0.18, 0.05, 0, 0.44, -0.5);           // 앞주머니
+  for (const s of [-1, 1]) part(model, boxGeometry, 0x8a5a14, 0.07, 0.4, 0.04, s * 0.17, 0.57, 0.27);   // 어깨끈
+  const stock = [-0.18, 0, 0.18].map((x, i) =>
+    part(model, ballGeometry, 0xf4fbff, 0.23, 0.2, 0.23, x, i === 1 ? 0.91 : 0.86, -0.46));
+  const snowHeld = part(model, ballGeometry, 0xf4fbff, 0.26, 0.24, 0.26, 0, 0, 0);   // 손에 쥔 눈덩이
+  snowHeld.visible = false;
+
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(CONFIG.character.radius, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
@@ -46,7 +57,34 @@ export function createCharacter(shirtColor, spawn) {
     hp: CONFIG.combat.maxHp,
     stun: 0,                                             // 맞아서 조작할 수 없는 시간
     invulnerable: 0,
+    throwing: 0,                                         // 던지는 동작의 남은 시간
+    ammo: CONFIG.combat.magazine,
+    snowHeld,
+    stock,
   };
+}
+
+// 던지기: 팔을 뒤로 젖혔다가(준비) 앞으로 휘두르고 몸을 숙인다.
+function animateThrow(ch) {
+  const { throwTime, release } = CONFIG.combat;
+  const hand = ch.hands[1];
+  hand.position.x = 0.36;
+  ch.snowHeld.visible = false;
+  if (ch.throwing <= 0 || ch.stun > 0 || ch.hp <= 0) return;
+  const t = throwTime - ch.throwing;
+  if (t < release) {                                     // 준비
+    const k = t / release;
+    hand.position.set(0.44, 0.55 + 0.7 * k, -0.42 * k);
+    ch.model.rotation.x = -0.25 * k;
+    ch.snowHeld.visible = true;
+    ch.snowHeld.position.copy(hand.position).y += 0.16;
+  } else {                                               // 휘두르고 되돌아오기
+    const k = (t - release) / (throwTime - release);
+    const swing = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2);
+    const back = Math.max(0, (k - 0.5) * 2);
+    hand.position.set(0.44 - 0.08 * back, (1.25 - 0.55 * swing) * (1 - back) + 0.55 * back, (-0.42 + 0.95 * swing) * (1 - back));
+    ch.model.rotation.x = (-0.25 + 0.6 * swing) * (1 - back);
+  }
 }
 
 // 물리 상태를 화면에 반영한다.
@@ -58,7 +96,7 @@ export function drawCharacter(ch, ground, dt) {
     ch.model.rotation.y += 18 * dt;
     ch.model.rotation.z = 0.35;
   } else {
-    ch.model.rotation.y += turn * Math.min(1, 15 * dt);
+    ch.model.rotation.y += turn * Math.min(1, (ch.throwing > 0 ? 25 : 9) * dt);
     ch.model.rotation.z = 0;
   }
   ch.model.rotation.x = ch.hp <= 0 && ch.stun <= 0 ? -Math.PI / 2 : 0;   // 쓰러짐
@@ -72,6 +110,8 @@ export function drawCharacter(ch, ground, dt) {
     h.position.y = ch.grounded ? 0.55 : 0.85;            // 점프하면 만세
   });
   ch.model.position.y = Math.abs(swing) * 0.05;
+  ch.stock.forEach((ball, i) => { ball.visible = i < ch.ammo; });
+  animateThrow(ch);
 
   ch.group.position.copy(ch.pos);
   ch.shadow.visible = Number.isFinite(ground);

@@ -62,7 +62,9 @@ const CONFIG = {
   dummySpawn: { x: -5, y: 0, z: 4.5 },
   combat: {
     maxHp: 100, damage: 20,
-    magazine: 3, reload: 1.2, cooldown: 0.25,                 // 탄창, 1발 재장전(초), 연사 간격
+    magazine: 3, reload: 1.2, cooldown: 0.4,                  // 탄창, 1발 재장전(초), 던지는 간격
+    throwTime: 0.36, release: 0.12,                          // 던지는 동작 길이, 손에서 떠나는 시점
+    aimSmooth: 5,                                            // 조준점이 따라오는 빠르기(낮을수록 묵직)
     ballSpeed: 18, ballLife: 1.3, ballRadius: 0.22, muzzle: 0.95,
     knockback: 9, lift: 4, airLift: 4, friction: 5,
     stun: 0.45, invulnerable: 0.6,
@@ -1161,6 +1163,7 @@ function stepBody(body, colliders, dt) {
 
 const ballGeometry = new THREE.SphereGeometry(0.5, 20, 14);
 const bodyGeometry = new THREE.CapsuleGeometry(0.28, 0.24, 4, 16);
+const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 
 function part(parent, geometry, color, w, h, d, x, y, z) {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
@@ -1186,6 +1189,16 @@ function createCharacter(shirtColor, spawn) {
   const feet = [-1, 1].map((s) => part(model, ballGeometry, 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
   const hands = [-1, 1].map((s) => part(model, ballGeometry, 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
 
+  // 눈덩이 가방: 남은 탄 수만큼 위에 눈덩이가 보인다.
+  part(model, boxGeometry, 0xf2a93b, 0.5, 0.46, 0.24, 0, 0.52, -0.37);
+  part(model, boxGeometry, 0xc97f1d, 0.54, 0.08, 0.28, 0, 0.75, -0.37);         // 가방 입구
+  part(model, boxGeometry, 0xc97f1d, 0.3, 0.18, 0.05, 0, 0.44, -0.5);           // 앞주머니
+  for (const s of [-1, 1]) part(model, boxGeometry, 0x8a5a14, 0.07, 0.4, 0.04, s * 0.17, 0.57, 0.27);   // 어깨끈
+  const stock = [-0.18, 0, 0.18].map((x, i) =>
+    part(model, ballGeometry, 0xf4fbff, 0.23, 0.2, 0.23, x, i === 1 ? 0.91 : 0.86, -0.46));
+  const snowHeld = part(model, ballGeometry, 0xf4fbff, 0.26, 0.24, 0.26, 0, 0, 0);   // 손에 쥔 눈덩이
+  snowHeld.visible = false;
+
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(CONFIG.character.radius, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
@@ -1203,7 +1216,34 @@ function createCharacter(shirtColor, spawn) {
     hp: CONFIG.combat.maxHp,
     stun: 0,                                             // 맞아서 조작할 수 없는 시간
     invulnerable: 0,
+    throwing: 0,                                         // 던지는 동작의 남은 시간
+    ammo: CONFIG.combat.magazine,
+    snowHeld,
+    stock,
   };
+}
+
+// 던지기: 팔을 뒤로 젖혔다가(준비) 앞으로 휘두르고 몸을 숙인다.
+function animateThrow(ch) {
+  const { throwTime, release } = CONFIG.combat;
+  const hand = ch.hands[1];
+  hand.position.x = 0.36;
+  ch.snowHeld.visible = false;
+  if (ch.throwing <= 0 || ch.stun > 0 || ch.hp <= 0) return;
+  const t = throwTime - ch.throwing;
+  if (t < release) {                                     // 준비
+    const k = t / release;
+    hand.position.set(0.44, 0.55 + 0.7 * k, -0.42 * k);
+    ch.model.rotation.x = -0.25 * k;
+    ch.snowHeld.visible = true;
+    ch.snowHeld.position.copy(hand.position).y += 0.16;
+  } else {                                               // 휘두르고 되돌아오기
+    const k = (t - release) / (throwTime - release);
+    const swing = Math.sin(Math.min(1, k * 1.6) * Math.PI / 2);
+    const back = Math.max(0, (k - 0.5) * 2);
+    hand.position.set(0.44 - 0.08 * back, (1.25 - 0.55 * swing) * (1 - back) + 0.55 * back, (-0.42 + 0.95 * swing) * (1 - back));
+    ch.model.rotation.x = (-0.25 + 0.6 * swing) * (1 - back);
+  }
 }
 
 // 물리 상태를 화면에 반영한다.
@@ -1215,7 +1255,7 @@ function drawCharacter(ch, ground, dt) {
     ch.model.rotation.y += 18 * dt;
     ch.model.rotation.z = 0.35;
   } else {
-    ch.model.rotation.y += turn * Math.min(1, 15 * dt);
+    ch.model.rotation.y += turn * Math.min(1, (ch.throwing > 0 ? 25 : 9) * dt);
     ch.model.rotation.z = 0;
   }
   ch.model.rotation.x = ch.hp <= 0 && ch.stun <= 0 ? -Math.PI / 2 : 0;   // 쓰러짐
@@ -1229,6 +1269,8 @@ function drawCharacter(ch, ground, dt) {
     h.position.y = ch.grounded ? 0.55 : 0.85;            // 점프하면 만세
   });
   ch.model.position.y = Math.abs(swing) * 0.05;
+  ch.stock.forEach((ball, i) => { ball.visible = i < ch.ammo; });
+  animateThrow(ch);
 
   ch.group.position.copy(ch.pos);
   ch.shadow.visible = Number.isFinite(ground);
@@ -1420,7 +1462,6 @@ scene.add(aimRing);
 
 const keys = new Set();
 let jumpQueued = false;
-let firing = false;
 let clicked = false;
 const pointer = new THREE.Vector2();
 
@@ -1437,16 +1478,15 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
-window.addEventListener('blur', () => { keys.clear(); firing = false; });
+window.addEventListener('blur', () => keys.clear());
 window.addEventListener('pointermove', (e) => {
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
 });
 window.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  firing = clicked = true;
+  clicked = true;
 });
-window.addEventListener('pointerup', () => { firing = false; });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -1465,19 +1505,38 @@ window.addEventListener('wheel', (e) => {
 // 마우스가 가리키는 곳: 손 높이의 수평면과 만나는 점
 const raycaster = new THREE.Raycaster();
 const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const aimPoint = new THREE.Vector3();
-function updateAim() {
+const mousePoint = new THREE.Vector3();
+const aimPoint = aimRing.position;                      // 조준 고리는 마우스를 천천히 따라간다
+function updateAim(dt) {
   aimPlane.constant = -(player.pos.y + CONFIG.combat.muzzle);
   raycaster.setFromCamera(pointer, camera);
-  if (raycaster.ray.intersectPlane(aimPlane, aimPoint)) aimRing.position.copy(aimPoint);
+  if (raycaster.ray.intersectPlane(aimPlane, mousePoint)) {
+    aimPoint.lerp(mousePoint, 1 - Math.exp(-CONFIG.combat.aimSmooth * dt));
+  }
 }
 
-function throwSnowball() {
+let pendingThrow = null;                                // 손에서 떠나기를 기다리는 방향
+
+function startThrow() {
+  if (pendingThrow || weapon.ammo <= 0 || weapon.cooldown > 0 || player.stun > 0 || player.hp <= 0) return;
   const dx = aimPoint.x - player.pos.x;
   const dz = aimPoint.z - player.pos.z;
   const length = Math.hypot(dx, dz);
   if (length < 0.1) return;
-  if (combat.fire(player, weapon, { x: dx / length, z: dz / length })) player.facing = Math.atan2(dx, dz);
+  pendingThrow = { x: dx / length, z: dz / length };
+  player.facing = Math.atan2(dx, dz);
+  player.throwing = CONFIG.combat.throwTime;
+}
+
+function updateThrow(dt) {
+  player.throwing = Math.max(0, player.throwing - dt);
+  if (!pendingThrow) return;
+  if (player.stun > 0 || player.hp <= 0) { pendingThrow = null; return; }   // 맞으면 취소
+  player.facing = Math.atan2(pendingThrow.x, pendingThrow.z);
+  if (CONFIG.combat.throwTime - player.throwing >= CONFIG.combat.release) {
+    combat.fire(player, weapon, pendingThrow);
+    pendingThrow = null;
+  }
 }
 
 function updateCharacter(ch, inputX, inputZ, jump, dt) {
@@ -1510,8 +1569,10 @@ function update(dt) {
   updateCharacter(dummy, 0, 0, false, dt);
   jumpQueued = false;
   updateWeapon(weapon, dt);
-  if (firing || clicked) throwSnowball();
+  if (clicked) startThrow();
   clicked = false;
+  updateThrow(dt);
+  player.ammo = weapon.ammo - (pendingThrow ? 1 : 0);
   combat.update(dt, colliders, characters);
 }
 
@@ -1519,9 +1580,10 @@ function restart() {
   for (const ch of characters) {
     ch.pos.copy(ch.home);
     ch.vel.set(0, 0, 0);
-    Object.assign(ch, { hp: CONFIG.combat.maxHp, stun: 0, invulnerable: 0, grounded: true });
+    Object.assign(ch, { hp: CONFIG.combat.maxHp, stun: 0, invulnerable: 0, throwing: 0, ammo: CONFIG.combat.magazine, grounded: true });
   }
   Object.assign(weapon, createWeapon());
+  pendingThrow = null;
   combat.clear();
   focus.copy(player.pos);
 }
@@ -1597,7 +1659,7 @@ let pending = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
-  updateAim();
+  updateAim(dt);
   pending += dt;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
     update(CONFIG.fixedStep);

@@ -52,7 +52,6 @@ scene.add(aimRing);
 
 const keys = new Set();
 let jumpQueued = false;
-let firing = false;
 let clicked = false;
 const pointer = new THREE.Vector2();
 
@@ -69,16 +68,15 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
-window.addEventListener('blur', () => { keys.clear(); firing = false; });
+window.addEventListener('blur', () => keys.clear());
 window.addEventListener('pointermove', (e) => {
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
 });
 window.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  firing = clicked = true;
+  clicked = true;
 });
-window.addEventListener('pointerup', () => { firing = false; });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -97,19 +95,38 @@ window.addEventListener('wheel', (e) => {
 // 마우스가 가리키는 곳: 손 높이의 수평면과 만나는 점
 const raycaster = new THREE.Raycaster();
 const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const aimPoint = new THREE.Vector3();
-function updateAim() {
+const mousePoint = new THREE.Vector3();
+const aimPoint = aimRing.position;                      // 조준 고리는 마우스를 천천히 따라간다
+function updateAim(dt) {
   aimPlane.constant = -(player.pos.y + CONFIG.combat.muzzle);
   raycaster.setFromCamera(pointer, camera);
-  if (raycaster.ray.intersectPlane(aimPlane, aimPoint)) aimRing.position.copy(aimPoint);
+  if (raycaster.ray.intersectPlane(aimPlane, mousePoint)) {
+    aimPoint.lerp(mousePoint, 1 - Math.exp(-CONFIG.combat.aimSmooth * dt));
+  }
 }
 
-function throwSnowball() {
+let pendingThrow = null;                                // 손에서 떠나기를 기다리는 방향
+
+function startThrow() {
+  if (pendingThrow || weapon.ammo <= 0 || weapon.cooldown > 0 || player.stun > 0 || player.hp <= 0) return;
   const dx = aimPoint.x - player.pos.x;
   const dz = aimPoint.z - player.pos.z;
   const length = Math.hypot(dx, dz);
   if (length < 0.1) return;
-  if (combat.fire(player, weapon, { x: dx / length, z: dz / length })) player.facing = Math.atan2(dx, dz);
+  pendingThrow = { x: dx / length, z: dz / length };
+  player.facing = Math.atan2(dx, dz);
+  player.throwing = CONFIG.combat.throwTime;
+}
+
+function updateThrow(dt) {
+  player.throwing = Math.max(0, player.throwing - dt);
+  if (!pendingThrow) return;
+  if (player.stun > 0 || player.hp <= 0) { pendingThrow = null; return; }   // 맞으면 취소
+  player.facing = Math.atan2(pendingThrow.x, pendingThrow.z);
+  if (CONFIG.combat.throwTime - player.throwing >= CONFIG.combat.release) {
+    combat.fire(player, weapon, pendingThrow);
+    pendingThrow = null;
+  }
 }
 
 function updateCharacter(ch, inputX, inputZ, jump, dt) {
@@ -142,8 +159,10 @@ function update(dt) {
   updateCharacter(dummy, 0, 0, false, dt);
   jumpQueued = false;
   updateWeapon(weapon, dt);
-  if (firing || clicked) throwSnowball();
+  if (clicked) startThrow();
   clicked = false;
+  updateThrow(dt);
+  player.ammo = weapon.ammo - (pendingThrow ? 1 : 0);
   combat.update(dt, colliders, characters);
 }
 
@@ -151,9 +170,10 @@ function restart() {
   for (const ch of characters) {
     ch.pos.copy(ch.home);
     ch.vel.set(0, 0, 0);
-    Object.assign(ch, { hp: CONFIG.combat.maxHp, stun: 0, invulnerable: 0, grounded: true });
+    Object.assign(ch, { hp: CONFIG.combat.maxHp, stun: 0, invulnerable: 0, throwing: 0, ammo: CONFIG.combat.magazine, grounded: true });
   }
   Object.assign(weapon, createWeapon());
+  pendingThrow = null;
   combat.clear();
   focus.copy(player.pos);
 }
@@ -229,7 +249,7 @@ let pending = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
-  updateAim();
+  updateAim(dt);
   pending += dt;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
     update(CONFIG.fixedStep);
