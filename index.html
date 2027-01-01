@@ -173,6 +173,21 @@
     #studentList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
     .roomTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
     #pinWarn { color: #ffd45c; font-weight: bold; }
+    .modeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; text-align: left; }
+    #lobby .modeRow button { padding: 7px 14px; font-size: 15px; }
+    #lobby .modeRow button.on { background: #ffd45c; box-shadow: 0 5px 0 #c98a12; opacity: 1; }
+    #modeHint { color: #bfeaff; font-weight: bold; margin-left: 6px; }
+    .tag.red::before, .tag.blue::before { display: block; font-size: 11px; font-weight: bold; color: #fff; border-radius: 6px; width: max-content; margin: 0 auto 1px; padding: 0 6px; }
+    .tag.red::before { content: '레드'; background: #e23c3c; }
+    .tag.blue::before { content: '블루'; background: #2a74e0; }
+    .tag.red.down::before { content: '🧊 살려 줘!'; }
+    .tag.blue.down::before { content: '🧊 살려 줘!'; }
+    .tag.down .bar { display: none; }
+    #teamIntro { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); z-index: 4; pointer-events: none; white-space: nowrap;
+      padding: 12px 28px; border-radius: 18px; border: 4px solid #fff; color: #fff; font-size: clamp(24px, 5vw, 46px); font-weight: 900; }
+    #teamIntro.red { background: #e23c3c; }
+    #teamIntro.blue { background: #2a74e0; }
+    #teamIntro[hidden] { display: none; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
     .roomHead > div { text-align: left; }
     #roomTitle { font-size: 24px; }
@@ -336,6 +351,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
@@ -414,6 +430,7 @@
     <button class="pad" data-press="restart">↻</button>
   </div>
   <div id="bars"></div>
+  <div id="teamIntro" hidden></div>
   <div id="pause"><b>일시정지</b><br>P 키를 누르면 계속합니다</div>
   <div id="timer">⏱ 5:00</div>
   <div id="result">

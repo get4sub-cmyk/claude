@@ -1,4 +1,5 @@
 // 경기 결과표
+import { TEAMS } from './score.js';
 export const AWARD_ABOUT = {
   '🏆 승리상': '1등! 생존 → 얼림 → 타격 → 명중률 순',
   '🍃 회피상': '한 대도 맞지 않고 끝까지 생존 (+2덩이, 평화상과 겹치면 합쳐서 2)',
@@ -40,7 +41,7 @@ export function createResults() {
       const tr = document.createElement('tr');
       if (r.id === myId) tr.className = 'me';
       cell(tr, `${r.rank}등`);
-      cell(tr, r.name);
+      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.name}` : r.name);
       cell(tr, r.alive ? '생존' : '얼음');
       cell(tr, r.kills);
       cell(tr, r.hits);

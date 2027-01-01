@@ -1,5 +1,6 @@
 // 체력이 0이 되면 얼음이 되었다가 깨져 사라지는 효과
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 
 const iceBlockMaterial = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.2, emissive: 0x3a6a8a, emissiveIntensity: 0.35, flatShading: true, depthWrite: false });
 const iceBodyMaterial = new THREE.MeshStandardMaterial({ color: 0xa9dcf5, roughness: 0.15, metalness: 0.25, emissive: 0x2a5a80, emissiveIntensity: 0.4 });
@@ -10,7 +11,8 @@ const FREEZE = 1.0, TOTAL = 2.1;
 export function createIce(scene, onShatter = () => {}) {
   const cases = [];
 
-  function start(ch) {
+  // revivable: 팀전. ch.dead가 될 때까지 얼음인 채로 기다린다.
+  function start(ch, revivable = false) {
     const saved = [];
     ch.model.rotation.x = 0;
     ch.model.rotation.z = 0;
@@ -23,7 +25,7 @@ export function createIce(scene, onShatter = () => {}) {
     ch.group.add(block);
     ch.frozen = true;
     ch.shattered = false;
-    cases.push({ ch, saved, block, t: 0, shards: [] });
+    cases.push({ ch, saved, block, t: 0, shards: [], revivable });
   }
 
   function shatter(c) {
@@ -44,6 +46,16 @@ export function createIce(scene, onShatter = () => {}) {
   function update(dt) {
     for (const c of cases) {
       c.t += dt;
+      if (c.revivable) {
+        if (!c.ch.dead) {
+          const grow = Math.min(1, c.t / 0.25);
+          c.block.scale.set(0.85 * grow, 1.15 * grow, 0.85 * grow);
+          c.block.position.x = c.t > CONFIG.team.down * 0.7 ? Math.sin(c.t * 90) * 0.05 : 0;
+          continue;
+        }
+        c.revivable = false;
+        c.t = FREEZE;                                        // 시간이 다 되면 바로 깨진다
+      }
       if (c.t < FREEZE) {
         const grow = Math.min(1, c.t / 0.25);
         const tremble = c.t > FREEZE - 0.3 ? Math.sin(c.t * 90) * 0.05 : 0;    // 깨지기 직전 떨림
@@ -67,15 +79,22 @@ export function createIce(scene, onShatter = () => {}) {
   // 얼음 효과가 모두 끝났는지
   const done = (ch) => cases.some((c) => c.ch === ch && c.t >= TOTAL);
 
-  function reset() {
-    for (const c of cases.splice(0)) {
-      for (const [mesh, material] of c.saved) mesh.material = material;
-      c.ch.group.remove(c.block);
-      c.shards.forEach((s) => scene.remove(s.mesh));
-      c.ch.frozen = c.ch.shattered = false;
-      c.ch.group.visible = true;
-    }
+  function restore(c) {
+    for (const [mesh, material] of c.saved) mesh.material = material;
+    c.ch.group.remove(c.block);
+    c.shards.forEach((s) => scene.remove(s.mesh));
+    c.ch.frozen = c.ch.shattered = false;
+    c.ch.group.visible = true;
   }
 
-  return { start, update, done, reset };
+  function thaw(ch) {                                        // 구급키트로 녹이기
+    const i = cases.findIndex((c) => c.ch === ch);
+    if (i >= 0) restore(cases.splice(i, 1)[0]);
+  }
+
+  function reset() {
+    cases.splice(0).forEach(restore);
+  }
+
+  return { start, update, done, thaw, reset };
 }

@@ -29,7 +29,21 @@ export function rankPlayers(players, random = Math.random) {
     if (p.alive && p.hits === 0) awards.push('🕊️ 평화상');
     if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
-    return { id: p.id, name: p.name, bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
+    return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : (POINTS[rank - 1] || 1) + bonus(awards.map((a) => AWARD_KEYS[a])), total: null };
   });
+}
+
+export const TEAMS = {
+  red: { name: '레드', icon: '🔴', color: 0xff4b4b, floors: [1, 2] },
+  blue: { name: '블루', icon: '🔵', color: 0x3b8bff, floors: [3, 4] },
+};
+
+// 팀전 승패: 남은 인원 → 얼린 횟수 → 타격 횟수. 모두 같으면 ''(무승부)
+export function teamWinner(rows) {
+  const total = (team) => rows.filter((r) => r.team === team)
+    .reduce(([a, k, h], r) => [a + (r.alive ? 1 : 0), k + r.kills, h + r.hits], [0, 0, 0]);
+  const red = total('red'), blue = total('blue');
+  const i = red.findIndex((v, n) => v !== blue[n]);
+  return i < 0 ? '' : red[i] > blue[i] ? 'red' : 'blue';
 }

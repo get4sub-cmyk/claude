@@ -11,8 +11,14 @@ export const POWERS = {
   glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
   wall:   { icon: '🧱', name: '눈 방벽', tip: '앞에 10초 동안 벽 세우기', color: '#bfe4ff' },
   power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
+  kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 3초 안에 가까이서 살리기', color: '#ff6b6b' },
 };
-const KINDS = Object.keys(POWERS);
+const KINDS = Object.keys(POWERS).filter((k) => k !== 'kit');
+const TEAM_KINDS = [...KINDS, 'kit', 'kit'];               // 팀전에서만, 다른 아이템보다 두 배 자주
+
+// 구급키트로 지금 살릴 수 있는 우리 팀
+export const revivable = (ch, others) => others.filter((o) => o !== ch && o.team === ch.team && o.frozen && !o.dead && o.hp <= 0 &&
+  Math.abs(o.pos.y - ch.pos.y) < 1.2 && Math.hypot(o.pos.x - ch.pos.x, o.pos.z - ch.pos.z) < CONFIG.team.reviveReach);
 
 export const newEffects = () => ({ shield: 0, range: 0, speed: 0, slow: 0 });
 
@@ -124,7 +130,7 @@ export function createPickups(scene, spots, solids) {
   const badges = {};
   const boxes = [];                                          // 바닥에 놓인 아이템
   const traps = [];
-  let clock = 0, nextId = 1, age = 0;
+  let clock = 0, nextId = 1, age = 0, kinds = KINDS;
 
   function addBox(id, kind, x, y, z) {
     const mesh = new THREE.Sprite(badges[kind] || (badges[kind] = badge(kind)));
@@ -183,11 +189,12 @@ export function createPickups(scene, spots, solids) {
         p = list[Math.floor(Math.random() * list.length)];
         if (!boxes.some((b) => Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < 2)) break;
       }
-      addBox(nextId++, KINDS[Math.floor(Math.random() * KINDS.length)], p.x, p.y, p.z);
+      addBox(nextId++, kinds[Math.floor(Math.random() * kinds.length)], p.x, p.y, p.z);
     });
   }
 
-  function reset() {
+  function reset(team = false) {
+    kinds = team ? TEAM_KINDS : KINDS;
     while (boxes.length) removeAt(boxes, 0);
     while (traps.length) removeAt(traps, 0);
     clock = 0;
@@ -212,7 +219,7 @@ export function createPickups(scene, spots, solids) {
           onEvent('pickup', f);
         }
       }
-      const i = traps.findIndex((t) => t.kind !== 'wall' && t.owner !== f && ch.grounded && near(ch, t, cfg.trapReach));
+      const i = traps.findIndex((t) => t.kind !== 'wall' && t.owner !== f && !(ch.team && t.owner.ch.team === ch.team) && ch.grounded && near(ch, t, cfg.trapReach));
       if (i >= 0 && ch.fx.shield <= 0) {
         if (traps[i].kind === 'banana') {
           const speed = Math.hypot(ch.vel.x, ch.vel.z);
@@ -238,7 +245,11 @@ export function createPickups(scene, spots, solids) {
   function use(f, ground, onEvent, others = []) {
     const { ch, item } = f;
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
-    if (item === 'heal') {
+    if (item === 'kit') {                                  // 살릴 팀원이 없어도 아이템은 없어진다
+      const far = (o) => Math.hypot(o.pos.x - ch.pos.x, o.pos.z - ch.pos.z);
+      const friend = revivable(ch, others).sort((a, b) => far(a) - far(b))[0];
+      onEvent(friend ? 'revive' : 'nokit', f, friend);
+    } else if (item === 'heal') {
       if (ch.hp >= CONFIG.combat.maxHp) { onEvent('full', f); return; }      // 가득 차 있으면 아껴 둔다
       ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + cfg.heal);
     } else if (item === 'banana' || item === 'glue') {

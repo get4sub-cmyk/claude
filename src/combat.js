@@ -49,6 +49,8 @@ export function createSnowball(style = '') {
   return group;
 }
 
+const ally = (ch, owner) => !!ch.team && !!owner && ch.team === owner.team;   // 팀전: 우리 팀 눈은 통과
+
 export function createWeapon() {
   return { ammo: CONFIG.combat.magazine, reload: 0, cooldown: 0 };
 }
@@ -187,7 +189,7 @@ export function createCombat(scene, onEvent = () => {}) {
       g.y = Math.max(ground, g.y - 6 * dt);                // 계단은 따라가고, 낭떠러지에서는 떨어진다
       turnOver(g.mesh, x - p.x, z - p.z);
       p.set(x, g.y + lift, z);
-      const target = characters.find((ch) => ch !== g.owner && ch.hp > 0 && ch.invulnerable <= 0 &&
+      const target = characters.find((ch) => ch !== g.owner && !ally(ch, g.owner) && ch.hp > 0 && ch.invulnerable <= 0 &&
         Math.hypot(ch.pos.x - x, ch.pos.z - z) < radius + CONFIG.character.radius &&
         ch.pos.y < g.y + radius * 2 && ch.pos.y + CONFIG.character.height > g.y);
       if (target) damage(target, g.dir, g.owner, amount);
@@ -228,7 +230,7 @@ export function createCombat(scene, onEvent = () => {}) {
         b.mesh.position.x += b.dir.x * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
-        const target = characters.find((ch) => ch !== b.owner && hitsCharacter(b.mesh.position, ch));
+        const target = characters.find((ch) => ch !== b.owner && !ally(ch, b.owner) && hitsCharacter(b.mesh.position, ch));
         if (target) damage(target, b.dir, b.owner, b.damage);
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }

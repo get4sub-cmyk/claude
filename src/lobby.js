@@ -218,6 +218,12 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     const me = players.find((p) => p.id === state.you);
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
+    const mode = state.mode || 'solo';
+    for (const button of document.querySelectorAll('[data-mode]')) {
+      button.classList.toggle('on', button.dataset.mode === mode);
+      button.disabled = !host || running;
+    }
+    $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.' : '';
     $('studentsButton').hidden = !host;
     $('pinButton').hidden = !!host;
     $('pinWarn').hidden = !!host || !state.first_pin;
@@ -350,9 +356,10 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     act('set_ready', { p_ready: !(me && me.ready) });
   };
   $('botButton').onclick = () => act('host_add_bot');
+  for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => act('host_set_mode', { p_mode: button.dataset.mode });
   $('startButton').onclick = () => once(async () => {
     await rpc('host_start', auth());
-    if (!onHost(net, roster)) { await rpc('host_lobby', auth()); throw new Error('연결된 참가자가 2명 이상이어야 합니다.'); }
+    if (!onHost(net, roster, state.mode)) { await rpc('host_lobby', auth()); throw new Error('연결된 참가자가 2명 이상이어야 합니다.'); }
     matched = true;
     $('bannerText').textContent = playing.play ? '게임 참여 중 · 탈락하면 클릭해서 관전' : '관전 중 · 클릭 또는 Tab: 다음 학생';
     show('watch');

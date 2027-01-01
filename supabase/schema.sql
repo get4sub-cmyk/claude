@@ -1161,3 +1161,33 @@ insert into public.shop_items (id, slot, name, price, sort) values
  ('shoes_dino','shoes','공룡발 실내화',50,1238),
  ('shoes_shark','shoes','상어 슬리퍼',50,1239)
 on conflict (id) do nothing;
+
+-- ===== 17차: 게임 모드(개인전·팀전) =====
+alter table public.rooms add column mode text not null default 'solo' check (mode in ('solo', 'team'));
+
+create or replace function public.host_set_mode(p_code text, p_host uuid, p_mode text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  if p_mode is null or p_mode not in ('solo', 'team') then raise exception '알 수 없는 게임 모드입니다.'; end if;
+  update public.rooms set mode = p_mode where code = p_code and status = 'lobby';
+end $$;
+
+create or replace function public.room_state(p_code text, p_token uuid default null, p_host uuid default null) returns json language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; me uuid;
+begin
+  select * into r from public.rooms where code = p_code;
+  if not found then return null; end if;
+  if p_token is not null then
+    update public.players set seen_at = now() where room_code = r.code and token = p_token returning id into me;
+  end if;
+  if me is null and (p_host is null or p_host <> r.host_key) then return null; end if;
+  return json_build_object('status', r.status, 'mode', r.mode, 'you', me,
+    'title', (select school || ' ' || class_name from public.teachers where room_code = r.code),
+    'host_dung', (select dung from public.teachers where room_code = r.code),
+    'host_wear', (select wear from public.teachers where room_code = r.code),
+    'first_pin', (select a.pin_hash is null from public.players p join public.accounts a on a.id = p.account_id where p.id = me),
+    'players', coalesce((
+    select json_agg(json_build_object('id', p.id, 'number', p.number, 'name', p.name, 'ready', p.ready, 'bot', p.is_bot,
+             'dung', a.dung, 'wear', a.wear, 'online', p.is_bot or p.seen_at > now() - interval '10 seconds') order by p.is_bot, p.number, p.joined_at)
+    from public.players p left join public.accounts a on a.id = p.account_id where p.room_code = r.code), '[]'::json));
+end $$;
