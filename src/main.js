@@ -231,10 +231,14 @@ function watchNext() {
   if (!alive.length) return;
   follow(alive[(alive.indexOf(watched) + 1) % alive.length]);
 }
+// 대기실·상점에서는 M 키 대신 단추로 소리를 끄고 켠다.
+const soundButton = document.getElementById('soundButton');
+const toggleSound = () => { soundButton.textContent = audio.toggleMute() ? '🔇 소리 꺼짐' : '🔊 소리 켜짐'; };
+soundButton.onclick = () => { audio.unlock(); toggleSound(); };
 window.addEventListener('keydown', (e) => {
   if (lobby.blocking) return;                               // 입력창에 글을 쓰는 중
   audio.unlock();
-  if (e.code === 'KeyM' && !e.repeat) audio.toggleMute();
+  if (e.code === 'KeyM' && !e.repeat) toggleSound();
   if (e.code === 'Tab') { e.preventDefault(); if (!me || me.ch.hp <= 0) watchNext(); }
   if (e.code === 'Space') {
     e.preventDefault();
@@ -933,7 +937,9 @@ function frame(now) {
   pickups.draw(level, step);
   updateCamera(step);
   updateFloors();
-  audio.setMusic(paused || winner || lobby.blocking ? 0 : level);
+  const menu = document.getElementById('lobby').dataset.view === 'room'
+    ? (document.getElementById('shop').hidden ? 'lobby' : 'shop') : 0;
+  audio.setMusic(lobby.blocking ? menu : paused || winner ? 0 : level);
   updateHud();
   updateEffects(step);
   if (!document.hidden) renderer.render(scene, camera);

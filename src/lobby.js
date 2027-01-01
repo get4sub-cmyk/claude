@@ -374,7 +374,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   $('inviteButton').onclick = invite;
   $('inviteClose').onclick = () => { $('invite').hidden = true; };
   // 홈 화면의 캐릭터들, QR로 들어온 경우 학급코드 채우기
-  document.querySelectorAll('[data-hero]').forEach((img, i) => { img.src = portrait(shirtColor(Number(img.dataset.hero)), i % 2 === 0); });
+  document.querySelectorAll('[data-hero]').forEach((img, i) => { img.src = portrait(shirtColor(Number(img.dataset.hero)), i % 2 === 0, JSON.parse(img.dataset.wear || '{}'), '', 2); });
   const invited = new URLSearchParams(window.location.search).get('code');
   if (invited) $('codeInput').value = invited.slice(0, 6);
 

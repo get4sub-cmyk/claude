@@ -10,13 +10,13 @@ export const shirtColor = (i) => new THREE.Color().setHSL((i * 0.618) % 1, 0.68,
 export const colorFor = (p) => shirtColor(p.bot ? 100 + (parseInt(String(p.name).replace(/\D/g, ''), 10) || 0) : p.number);
 
 // view: 'face'(얼굴 가까이) | 'back'(가방이 보이게) | 전신
-export function portrait(color, throwing = false, wear = {}, view = '') {
-  const key = `${color}:${throwing}:${view}:${Object.values(wear || {}).sort()}`;
+export function portrait(color, throwing = false, wear = {}, view = '', scale = 1) {
+  const key = `${color}:${throwing}:${view}:${scale}:${Object.values(wear || {}).sort()}`;
   if (portraits.has(key)) return portraits.get(key);
-  try { return draw(color, throwing, key, wear, view); } catch { return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
+  try { return draw(color, throwing, key, wear, view, scale); } catch { return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
 }
 
-function draw(color, throwing, key, wear, view) {
+function draw(color, throwing, key, wear, view, scale) {
   if (!studio) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(220, 260);
@@ -29,6 +29,7 @@ function draw(color, throwing, key, wear, view) {
     studio = { renderer, scene, camera };
   }
   const face = view === 'face';
+  studio.renderer.setSize(220 * scale, 260 * scale);
   studio.camera.position.set(0, 1.28, face ? 2.85 : 3.6);
   studio.camera.lookAt(0, face ? 1.23 : 0.91, 0);          // 모자와 귀까지 담는다
   const ch = createCharacter(color, { x: 0, y: 0, z: 0 }, wear);

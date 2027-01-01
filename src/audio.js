@@ -18,6 +18,14 @@ export function createAudio() {
     4: { bpm: 178, wave: 'sawtooth',                            // 4층: 결승전처럼 몰아치게
       bass: [-2, -2, 10, -2, -2, 10, -2, 10, 1, 1, 13, 1, 3, 3, 15, 4],
       lead: [34, 34, 37, 34, 41, null, 39, 37, 34, 34, 37, 39, 41, 44, 46, null] },
+    lobby: { bpm: 136, wave: 'square', full: true,              // 대기실: 눈싸움을 앞둔 신나는 행진 (다장조)
+      bass: [3, 15, 10, 15, 3, 15, 10, 15, -2, 10, 5, 10, -2, 10, 5, 10, 0, 12, 7, 12, 0, 12, 7, 12, -4, 8, 3, 8, -2, 10, 5, 10],
+      lead: [31, null, 31, 34, 39, null, 34, 31, 29, null, 26, 29, 34, null, 29, 26,
+        31, null, 27, 31, 36, null, 31, 27, 32, null, 27, 32, 34, 31, 29, 26] },
+    shop: { bpm: 122, wave: 'triangle', full: true, volume: 0.3,  // 상점: 반짝이는 오르골 (바장조)
+      bass: [-4, 8, 3, 8, -4, 8, 3, 8, -7, 5, 0, 5, -7, 5, 0, 5, 1, 13, 8, 13, 1, 13, 8, 13, 3, 15, 10, 15, 3, 15, 10, 15],
+      lead: [32, 36, 39, 36, 44, null, 39, null, 29, 32, 36, 32, 41, null, 36, null,
+        37, 41, 44, 41, 49, null, 44, null, 39, 43, 46, 43, 39, 41, 43, null] },
   };
   const hz = (n) => 110 * 2 ** (n / 12);
 
@@ -57,8 +65,9 @@ export function createAudio() {
     if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
     while (nextTime < ctx.currentTime + 0.15) {
       const i = step % 16;
-      note('triangle', hz(song.bass[i]), nextTime, beat * 0.9, 0.5);
-      if (song.lead[i] !== null && step % 64 >= 16) note(song.wave, hz(song.lead[i]), nextTime, beat * 0.8, 0.14);
+      note('triangle', hz(song.bass[step % song.bass.length]), nextTime, beat * 0.9, 0.5);
+      const tune = song.lead[step % song.lead.length];
+      if (tune !== null && (song.full || step % 64 >= 16)) note(song.wave, hz(tune), nextTime, beat * 0.8, song.volume || 0.14);
       if (i % 4 === 0) drum(nextTime, 'lowpass', 150, 0.14, 0.9);
       if (i % 8 === 4) drum(nextTime, 'bandpass', 1800, 0.1, 0.5);
       drum(nextTime, 'highpass', 7000, 0.03, i % 2 ? 0.2 : 0.1);
@@ -139,7 +148,7 @@ export function createAudio() {
 
   return {
     unlock,
-    setMusic(level) { if (level !== track) { track = level; step = 0; } },   // 0이면 정지
+    setMusic(name) { if (name !== track) { track = name; step = 0; } },   // 층 번호 | 'lobby' | 'shop' | 0(정지)
     play(name, volume = 1) { if (ctx && !muted && volume > 0.02) sounds[name](volume); },
     toggleMute() {
       muted = !muted;
