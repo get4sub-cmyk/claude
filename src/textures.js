@@ -1,0 +1,88 @@
+// Canvas로 만드는 프로시저럴 텍스처. 면적이 큰 곳에만 쓴다.
+import * as THREE from 'three';
+
+const SIZE = 256;
+const cache = new Map();
+
+function makeCanvas(w, h, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  draw(canvas.getContext('2d'), w, h);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+// 새로고침해도 무늬가 같도록 고정된 난수를 쓴다.
+function seeded(seed) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+const painters = {
+  wood(g, w, h) {
+    const rand = seeded(11);
+    const plank = h / 8;
+    for (let i = 0; i < 8; i++) {
+      const offset = rand() * w;
+      for (const start of [offset - w, offset]) {
+        g.fillStyle = `hsl(30, 48%, ${56 + ((i * 37) % 12)}%)`;
+        g.fillRect(start, i * plank, w, plank);
+        g.fillStyle = 'rgba(70,40,15,.45)';
+        g.fillRect(start, i * plank, 2, plank);
+      }
+      g.fillStyle = 'rgba(70,40,15,.4)';
+      g.fillRect(0, i * plank, w, 2);
+    }
+  },
+  tile(g, w, h) {
+    const n = 4;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        g.fillStyle = (x + y) % 2 ? '#d9ddd6' : '#c3cbc4';
+        g.fillRect((x * w) / n, (y * h) / n, w / n, h / n);
+        g.strokeStyle = '#9aa49d';
+        g.strokeRect((x * w) / n, (y * h) / n, w / n, h / n);
+      }
+    }
+  },
+  wall(g, w, h) {
+    const rand = seeded(23);
+    g.fillStyle = '#f3ead8';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = `rgba(150,130,100,${rand() * 0.12})`;
+      g.fillRect(rand() * w, rand() * h, 2, 2);
+    }
+    g.fillStyle = '#9fc7b5';        // 아래쪽 색 띠
+    g.fillRect(0, h * 0.72, w, h * 0.28);
+  },
+  board(g, w, h) {
+    g.fillStyle = '#2f5d46';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.textAlign = 'center';
+    g.font = 'bold 56px sans-serif';
+    g.fillText('학교 대난투!', w / 2, h * 0.5);
+    g.font = '28px sans-serif';
+    g.fillText('복도에서는 뛰지 않기', w / 2, h * 0.78);
+  },
+};
+
+// repeatX, repeatY만큼 반복하는 텍스처를 돌려준다. 같은 조건이면 재사용한다.
+export function getTexture(name, repeatX = 1, repeatY = 1) {
+  const key = `${name}:${repeatX}:${repeatY}`;
+  if (cache.has(key)) return cache.get(key);
+
+  if (!cache.has(name)) {
+    const [w, h] = name === 'board' ? [512, 192] : [SIZE, SIZE];
+    cache.set(name, makeCanvas(w, h, painters[name]));
+  }
+  const texture = cache.get(name).clone();
+  texture.repeat.set(repeatX, repeatY);
+  texture.needsUpdate = true;
+  cache.set(key, texture);
+  return texture;
+}

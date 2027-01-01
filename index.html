@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>학교 대난투 3D</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f5; font-family: sans-serif; }
+    canvas { display: block; }
+    #hud { position: fixed; left: 12px; top: 12px; padding: 8px 12px; border-radius: 10px;
+           background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
+    #error { position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
+             background: #b3261e; color: #fff; display: none; white-space: pre-wrap; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="hud">1단계 미리보기 · WASD: 화면 이동 · F1: 충돌 상자 보기</div>
+  <div id="error"></div>
+  <script>
+    // 모듈을 불러오지 못해도 원인이 화면에 보이도록 한다.
+    window.addEventListener('error', (e) => {
+      const box = document.getElementById('error');
+      box.style.display = 'block';
+      box.textContent = '오류: ' + (e.message || (e.target && e.target.src) || '파일을 불러오지 못했습니다');
+    }, true);
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
