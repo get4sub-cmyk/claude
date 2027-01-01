@@ -1,6 +1,8 @@
 // 학급방 입장, 선생님 로그인, 관리자 승인, 대기실. 서버 상태는 Supabase 함수로 읽는다.
 import { CONFIG } from './config.js';
 import { createHostNet, createGuestNet } from './net.js';
+import { portrait, shirtColor, colorFor } from './portrait.js';
+import { drawQr } from './qr.js';
 
 async function rpc(name, args = {}) {
   const res = await fetch(`${CONFIG.supabase.url}/rest/v1/rpc/${name}`, {
@@ -35,6 +37,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   let net = null;              // 방에 있는 동안의 직접 연결
   let matched = false;         // 경기 화면인지
   let lobbyCount = 0;
+  let drawn = '';              // 바뀐 것이 있을 때만 다시 그린다
   let view = 'entry';
   let timer = 0;
   let version = 0;             // 화면이 바뀌면 늦게 온 응답은 버린다
@@ -49,6 +52,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     screen.style.display = playing ? 'none' : 'grid';
     banner.style.display = view === 'watch' ? 'block' : 'none';
     for (const id of views) $(id).hidden = id !== view;
+    screen.dataset.view = view;
     if (playing && document.activeElement) document.activeElement.blur();
   }
 
@@ -56,6 +60,8 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     clearTimeout(timer);
     version += 1;
     state = null;
+    drawn = '';
+    $('invite').hidden = true;
     if (net) net.close();
     net = null;
     matched = false;
@@ -135,31 +141,57 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   }
 
   // ---------- 대기실 ----------
+  function slot(p, linked) {
+    const li = document.createElement('li');
+    if (!p) { li.className = 'empty'; li.textContent = '빈자리'; return li; }
+    const ready = p.online && p.ready && linked(p);
+    li.className = `${p.id === state.you ? 'me ' : ''}${ready ? 'ready' : ''}`;
+    const face = document.createElement('img');
+    face.src = portrait(colorFor(p));
+    face.alt = '';
+    const who = document.createElement('b');
+    who.textContent = p.name;
+    const sub = document.createElement('small');
+    sub.textContent = p.bot ? '연습 봇' : `${p.number}번`;
+    const mark = document.createElement('em');
+    mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
+    li.append(face, who, sub, mark);
+    if (host) {
+      const kick = document.createElement('button');
+      kick.textContent = p.bot ? '빼기' : '강퇴';
+      kick.onclick = () => {
+        if (p.bot || window.confirm(`${p.name} 학생을 내보낼까요? (다시 로그인하면 들어올 수 있습니다)`)) act('host_remove', { p_id: p.id });
+      };
+      li.append(kick);
+    }
+    return li;
+  }
+
+  // QR 초대: 배포한 주소가 있어야 다른 기기에서 열 수 있다.
+  function invite() {
+    const base = CONFIG.gameUrl || (window.location.protocol.startsWith('http') ? window.location.origin + window.location.pathname : '');
+    const code = host ? host.code : student.code;
+    const url = base && `${base}?code=${code}`;
+    const drawnQr = !!url && drawQr($('qr'), url);
+    $('qr').hidden = !drawnQr;
+    $('inviteCode').textContent = code;
+    $('inviteText').textContent = drawnQr ? url
+      : '아직 게임 인터넷 주소가 없어 QR코드를 만들 수 없습니다. 게임을 배포하면 여기에 나타납니다.';
+    $('invite').hidden = false;
+  }
+
   function draw() {
     const players = state.players;
     const playing = state.status === 'playing';
-    $('roomTitle').textContent = host ? host.title : state.title || '';
+    $('roomTitle').textContent = state.title || (host && host.title) || '';
     $('roomCode').textContent = host ? host.code : student.code;
     $('roomCount').textContent = `${players.length}/25명 · 준비 ${players.filter((p) => p.ready).length}명`;
-    $('roster').replaceChildren(...players.map((p) => {
-      const li = document.createElement('li');
-      if (p.id === state.you) li.className = 'me';
-      const who = document.createElement('span');
-      who.textContent = p.bot ? `🤖 ${p.name}` : `${p.number}번 ${p.name}`;
-      const mark = document.createElement('em');
-      const linked = !host || p.bot || (net && net.connected(p.id));
-      mark.textContent = !p.online ? '연결 끊김' : !linked ? '연결 중…' : p.ready ? '준비' : '대기';
-      mark.className = p.online && linked && p.ready ? 'ok' : '';
-      li.append(who, mark);
-      if (host) {
-        const remove = document.createElement('button');
-        remove.textContent = '✕';
-        remove.title = '내보내기';
-        remove.onclick = () => act('host_remove', { p_id: p.id });
-        li.append(remove);
-      }
-      return li;
-    }));
+    const linked = (p) => !host || p.bot || !!(net && net.connected(p.id));
+    const signature = JSON.stringify([players, state.you, !!host, playing, players.map(linked)]);
+    if (signature !== drawn) {
+      drawn = signature;
+      $('roster').replaceChildren(...Array.from({ length: 25 }, (_, i) => slot(players[i], linked)));
+    }
     const me = players.find((p) => p.id === state.you);
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
@@ -306,6 +338,13 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     if (host) logout();
     else once(async () => { await rpc('leave_room', auth()); leaveStudent(''); });
   };
+
+  $('inviteButton').onclick = invite;
+  $('inviteClose').onclick = () => { $('invite').hidden = true; };
+  // 홈 화면의 캐릭터들, QR로 들어온 경우 학급코드 채우기
+  document.querySelectorAll('[data-hero]').forEach((img, i) => { img.src = portrait(shirtColor(Number(img.dataset.hero)), i % 2 === 0); });
+  const invited = new URLSearchParams(window.location.search).get('code');
+  if (invited) $('codeInput').value = invited.toUpperCase().slice(0, 6);
 
   show('entry');
   student = saved.get(tabStore, 'brawl-student');        // 학생: 새로고침하면 이어서 입장

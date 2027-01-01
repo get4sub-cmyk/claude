@@ -11,6 +11,7 @@ import { createAudio } from './audio.js';
 import { createIce } from './ice.js';
 import { createGimmicks, inGym } from './gimmicks.js';
 import { createLobby } from './lobby.js';
+import { colorFor } from './portrait.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -446,8 +447,6 @@ function spawnPoints(count) {
   return chosen;
 }
 
-const shirtColor = (i) => new THREE.Color().setHSL((i * 0.618) % 1, 0.68, 0.56).getHex();
-
 // list: [{ id, name, kind, color, spawn }], myIndex: 내 번호(-1이면 관전)
 function buildFighters(list, myIndex) {
   ice.reset();
@@ -504,7 +503,7 @@ function startHost(hostNet, players) {
   role = 'host';
   net = hostNet;
   const spawns = spawnPoints(joined.length);
-  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : 'remote', color: shirtColor(i), spawn: spawns[i] }));
+  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : 'remote', color: colorFor(p), spawn: spawns[i] }));
   buildFighters(roster, -1);
   net.onMessage = receiveInput;
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster });      // 다시 연결된 학생

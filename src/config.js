@@ -1,5 +1,6 @@
 // 수치 모음. 밸런스와 화면 설정은 이 파일만 고친다.
 export const CONFIG = {
+  gameUrl: '',                  // 배포한 게임 주소(QR 초대에 쓴다)
   // 공개용 주소와 키(브라우저에 넣어도 되는 값). 데이터는 supabase/schema.sql의 함수로만 접근한다.
   supabase: { url: 'https://accabenydpyevogjrflh.supabase.co', key: 'sb_publishable_o-lHBVdOBWMf-D8NCtN9ww_Vi4G8K6l' },
   floorHeight: 4.0,

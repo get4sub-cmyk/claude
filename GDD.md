@@ -1,4 +1,4 @@
-# 학교 대난투 3D (가칭) 개발 계획서
+# 학교 대난투 (가칭) 개발 계획서
 
 Three.js · ES Modules · Vanilla JS · 웹 브라우저 · 로컬 AI 봇 대전
 

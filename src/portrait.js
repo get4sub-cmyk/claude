@@ -1,0 +1,41 @@
+// 대기실과 홈 화면에 쓰는 캐릭터 그림. 게임 속 모델을 한 번 찍어 둔다.
+import * as THREE from 'three';
+import { createCharacter } from './entities.js';
+
+const portraits = new Map();
+let studio = null;
+
+// 번호마다 늘 같은 옷 색(대기실과 경기에서 같다).
+export const shirtColor = (i) => new THREE.Color().setHSL((i * 0.618) % 1, 0.68, 0.56).getHex();
+export const colorFor = (p) => shirtColor(p.bot ? 100 + (parseInt(String(p.name).replace(/\D/g, ''), 10) || 0) : p.number);
+
+export function portrait(color, throwing = false) {
+  const key = `${color}:${throwing}`;
+  if (portraits.has(key)) return portraits.get(key);
+  if (!studio) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(220, 260);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 2));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
+    sun.position.set(2, 4, 5);
+    scene.add(sun);
+    const camera = new THREE.PerspectiveCamera(30, 220 / 260, 0.1, 20);
+    camera.position.set(0, 1.2, 3.05);
+    camera.lookAt(0, 0.75, 0);
+    studio = { renderer, scene, camera };
+  }
+  const ch = createCharacter(color, { x: 0, y: 0, z: 0 });
+  ch.model.rotation.y = throwing ? 0.5 : 0.18;
+  if (throwing) {                                           // 눈덩이를 들어 올린 자세
+    ch.hands[1].position.set(0.48, 1.2, 0.05);
+    ch.snowHeld.visible = true;
+    ch.snowHeld.position.set(0.5, 1.4, 0.08);
+  }
+  studio.scene.add(ch.group);
+  studio.renderer.render(studio.scene, studio.camera);
+  const url = studio.renderer.domElement.toDataURL();
+  studio.scene.remove(ch.group);
+  portraits.set(key, url);
+  return url;
+}

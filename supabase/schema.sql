@@ -372,3 +372,21 @@ begin
   update public.signals s set answer = p_answer from public.players p
     where s.player_id = p.id and p.id = p_player and p.room_code = p_code and s.offer = p_offer;
 end $$;
+
+-- ===== 5차: 대기실에 학급 이름 =====
+create or replace function public.room_state(p_code text, p_token uuid default null, p_host uuid default null) returns json language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; me uuid;
+begin
+  select * into r from public.rooms where code = p_code;
+  if not found then return null; end if;
+  if p_token is not null then
+    update public.players set seen_at = now() where room_code = r.code and token = p_token returning id into me;
+  end if;
+  if me is null and (p_host is null or p_host <> r.host_key) then return null; end if;
+  return json_build_object('status', r.status, 'you', me,
+    'title', (select school || ' ' || class_name from public.teachers where room_code = r.code),
+    'players', coalesce((
+    select json_agg(json_build_object('id', id, 'number', number, 'name', name, 'ready', ready, 'bot', is_bot,
+             'online', is_bot or seen_at > now() - interval '10 seconds') order by is_bot, number, joined_at)
+    from public.players where room_code = r.code), '[]'::json));
+end $$;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>학교 대난투 3D</title>
+  <title>학교 대난투</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f5; font-family: sans-serif; }
     canvas { display: block; }
@@ -47,26 +47,71 @@
     #pause { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
              color: #fff; background: rgba(0,0,0,.45); font-size: 22px; }
     #pause b { font-size: 48px; }
-    #lobby { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; overflow: auto; background: rgba(20,40,60,.82); }
-    .card { width: min(420px, 92vw); margin: 16px 0; padding: 22px; border-radius: 18px; background: #fff; color: #222; text-align: center; }
-    .card h1 { margin: 0 0 14px; font-size: 26px; }
-    .card input, .card button { box-sizing: border-box; font: inherit; border-radius: 10px; padding: 10px 12px; }
-    .card input { width: 100%; margin-bottom: 8px; border: 2px solid #ccd6dd; text-align: center; }
-    .card button { border: 0; background: #e6edf2; cursor: pointer; margin: 4px 2px; }
-    .card button.main { background: #f2a93b; font-weight: bold; }
-    .card button:disabled { opacity: .45; cursor: default; }
-    .card label.check { display: block; font-size: 13px; margin: 2px 0 6px; }
-    .card label.check input { width: auto; margin: 0 4px 0 0; }
-    #codeInput { text-transform: uppercase; letter-spacing: 4px; }
-    #roomCode { font-size: 44px; letter-spacing: 8px; font-weight: bold; }
-    .list { list-style: none; margin: 10px 0; padding: 0; max-height: 42vh; overflow: auto; text-align: left; }
-    .list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #eee; }
-    .list li.me { background: #fff4d6; }
-    .list span { flex: 1; }
-    .list em { font-style: normal; color: #888; }
-    .list em.ok { color: #1f9d3a; font-weight: bold; }
-    .list button { padding: 2px 8px; margin: 0; }
-    #lobbyMessage { min-height: 1.3em; color: #b3261e; margin: 8px 0 0; }
+    #lobby { position: fixed; inset: 0; z-index: 5; overflow: hidden; color: #17324d; text-align: center; }
+    #lobby [hidden] { display: none !important; }
+    #backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .snowfall { position: absolute; inset: 0; pointer-events: none; animation: fall 14s linear infinite;
+      background-image: radial-gradient(4px 4px at 20px 30px, #fff 60%, transparent), radial-gradient(3px 3px at 140px 90px, #fff 60%, transparent),
+        radial-gradient(5px 5px at 90px 170px, rgba(255,255,255,.9) 60%, transparent), radial-gradient(2px 2px at 190px 200px, #fff 60%, transparent);
+      background-size: 230px 230px; }
+    @keyframes fall { from { background-position: 0 0; } to { background-position: 230px 920px; } }
+    #screens { position: absolute; inset: 0; overflow: auto; display: flex; }
+    #screens > div { margin: auto; padding: 20px 12px; box-sizing: border-box; }
+    #lobby input, #lobby button { box-sizing: border-box; font: inherit; border-radius: 14px; padding: 12px 16px; }
+    #lobby input { border: 3px solid #fff; background: rgba(255,255,255,.95); text-align: center; box-shadow: 0 4px 0 rgba(23,50,77,.25); }
+    #lobby button { border: 0; background: #fff; color: #17324d; font-weight: bold; cursor: pointer; box-shadow: 0 5px 0 #8fa9c2; margin: 5px; }
+    #lobby button:active { transform: translateY(3px); box-shadow: 0 2px 0 #8fa9c2; }
+    #lobby button.main { background: #ffc93c; box-shadow: 0 5px 0 #c98a12; font-size: 20px; padding-inline: 30px; }
+    #lobby button:disabled { opacity: .5; cursor: default; }
+    .logo { margin: 0 0 6px; font-size: clamp(46px, 9vw, 112px); font-weight: 900; color: #ffd45c; letter-spacing: 2px; line-height: 1.1;
+      -webkit-text-stroke: 10px #17324d; paint-order: stroke fill; text-shadow: 0 10px 0 rgba(23,50,77,.35); }
+    .tagline { display: inline-block; margin: 0 0 22px; padding: 6px 20px; border-radius: 20px; background: rgba(23,50,77,.75); font-size: 20px; font-weight: bold; color: #fff; }
+    .title { margin: 0 0 16px; font-size: 40px; color: #fff; -webkit-text-stroke: 7px #17324d; paint-order: stroke fill; }
+    #joinForm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-bottom: 16px; }
+    #joinForm input { width: 170px; }
+    #codeInput { text-transform: uppercase; letter-spacing: 3px; }
+    .form { width: min(380px, 92vw); margin: 0 auto; }
+    .form input:not([type=checkbox]) { width: 100%; margin-bottom: 10px; }
+    .form label.check { display: block; margin: 2px 0 8px; font-size: 14px; font-weight: bold; color: #fff; text-shadow: 0 1px 3px #17324d; }
+    .form label.check input { box-shadow: none; }
+    .hero { position: absolute; bottom: 2vh; height: 30vh; pointer-events: none; }
+    #lobby:not([data-view=entry]) .hero { display: none; }
+    #pendingText { font-size: 22px; font-weight: bold; color: #fff; text-shadow: 0 2px 4px #17324d; max-width: 640px; }
+    .list { list-style: none; padding: 0; }
+    #teacherList { width: min(760px, 94vw); margin: 0 auto 14px; max-height: 60vh; overflow: auto; text-align: left; background: rgba(255,255,255,.94); border-radius: 16px; }
+    #teacherList li { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #dde6ee; }
+    #teacherList span { flex: 1; }
+    #teacherList em, .list em { font-style: normal; color: #7b8a99; }
+    #teacherList em.ok { color: #1f9d3a; font-weight: bold; }
+    #screens > #room { margin: 0; padding: 12px 16px; width: 100%; height: 100%; display: flex; flex-direction: column; background: rgba(16,38,62,.72); color: #fff; }
+    .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .roomHead > div { text-align: left; }
+    #roomTitle { font-size: 24px; }
+    #roomCode { font-size: 40px; font-weight: 900; letter-spacing: 6px; color: #ffd45c; margin: 0 8px; vertical-align: middle; }
+    #roster { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-auto-rows: minmax(96px, 1fr); gap: 8px; margin: 10px 0; }
+    #roster li { position: relative; display: grid; grid-template-columns: 34% 1fr; grid-template-rows: 1fr auto auto 1fr; column-gap: 6px; min-height: 0;
+      padding: 4px 8px; border-radius: 14px; background: linear-gradient(#eaf6ff, #c7def2); color: #17324d; border: 4px solid transparent; text-align: left; overflow: hidden; }
+    #roster li img { grid-row: 1 / -1; width: 100%; height: 100%; min-height: 0; object-fit: contain; position: absolute; left: 0; top: 0; width: 34%; }
+    #roster li b { grid-column: 2; grid-row: 2; font-size: clamp(12px, 1.15vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #roster li small { grid-column: 2; grid-row: 3; color: #55708a; }
+    #roster li em { position: absolute; right: 6px; top: 4px; font-size: 13px; font-weight: bold; }
+    #roster li.ready { border-color: #3ecf5a; }
+    #roster li.ready em { color: #178a2e; }
+    #roster li.me { background: linear-gradient(#fff7d6, #ffe08a); }
+    #roster li.empty { display: grid; place-items: center; grid-template-columns: 1fr; grid-template-rows: 1fr; background: rgba(255,255,255,.08);
+      border: 2px dashed rgba(255,255,255,.3); color: rgba(255,255,255,.45); }
+    #lobby #roster button { position: absolute; right: 4px; bottom: 4px; margin: 0; padding: 2px 10px; border-radius: 8px; font-size: 12px;
+      background: #ff6b57; color: #fff; box-shadow: 0 2px 0 #a8372a; }
+    #roomHint { font-weight: bold; margin-bottom: 4px; }
+    #invite { position: absolute; inset: 0; z-index: 2; display: flex; background: rgba(10,25,45,.8); }
+    #invite > div { margin: auto; padding: 20px; color: #fff; max-width: 92vw; word-break: break-all; }
+    #qr { width: min(46vh, 80vw); height: min(46vh, 80vw); border-radius: 12px; image-rendering: pixelated; }
+    #inviteCode { font-size: 48px; font-weight: 900; letter-spacing: 8px; color: #ffd45c; }
+    #lobbyMessage { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 3; margin: 0; max-width: 90vw; width: max-content;
+      padding: 8px 16px; border-radius: 12px; background: #b3261e; color: #fff; font-weight: bold; }
+    #lobbyMessage:empty { display: none; }
+    @media (max-width: 760px) { #roster { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero { display: none; } }
     #roomBanner button { margin-top: 6px; padding: 6px 12px; border: 0; border-radius: 8px; cursor: pointer; }
     #roomBanner { position: fixed; right: 12px; bottom: 12px; z-index: 3; display: none; max-width: 220px; padding: 8px 12px;
                   border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; }
@@ -79,23 +124,44 @@
 </head>
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b> <span id="alive"></span></div>
-  <div id="hud">10단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · <span id="soloKeys">T: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · F1: 충돌 상자 보기</div>
-  <div id="lobby">
-    <div class="card">
-      <h1>학교 대난투 3D</h1>
+  <div id="hud">11단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · <span id="soloKeys">T: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · F1: 충돌 상자 보기</div>
+  <div id="lobby" data-view="entry">
+    <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c9e"/><stop offset=".6" stop-color="#8fb4e0"/><stop offset="1" stop-color="#ffd9b8"/></linearGradient></defs>
+      <rect width="1600" height="900" fill="url(#sky)"/>
+      <circle cx="1350" cy="140" r="58" fill="#fff6cf"/>
+      <path d="M0 620Q250 500 520 610T1100 590T1600 570V900H0Z" fill="#b9d3ee"/>
+      <rect x="390" y="370" width="820" height="300" fill="#d9775a"/>
+      <rect x="376" y="350" width="848" height="28" rx="12" fill="#fff"/>
+      <rect x="716" y="270" width="168" height="400" fill="#c9634a"/>
+      <path d="M698 284 800 190 902 284Z" fill="#7a4a3a"/><path d="M698 284 800 190 902 284" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round"/>
+      <path d="M800 190V130" stroke="#7a4a3a" stroke-width="7"/><path d="M804 132 864 148 804 166Z" fill="#ff5d5d"/>
+      <circle cx="800" cy="330" r="42" fill="#fff" stroke="#7a4a3a" stroke-width="8"/><path d="M800 330V302M800 330 822 340" stroke="#17324d" stroke-width="6" stroke-linecap="round"/>
+      <rect x="420" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="520" y="392" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="620" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="916" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1016" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1116" y="392" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="420" y="476" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="520" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="620" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="916" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1016" y="476" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="1116" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="420" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="520" y="560" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="620" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="916" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1016" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1116" y="560" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/>
+      <path d="M752 670V570Q800 522 848 570V670Z" fill="#6b4a33"/><path d="M800 550V670" stroke="#4a3222" stroke-width="5"/>
+      <g transform="translate(150 640) scale(1.3)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g><g transform="translate(300 670) scale(0.9)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g><g transform="translate(1330 650) scale(1.2)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g><g transform="translate(1480 685) scale(0.85)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g>
+      <path d="M0 690Q380 640 800 672T1600 660V900H0Z" fill="#fff"/>
+      <path d="M0 790Q420 745 900 790T1600 775V900H0Z" fill="#e6f1fb"/>
+    </svg>
+    <div class="snowfall"></div>
+    <img class="hero" data-hero="7" alt="" style="left: 4vw">
+    <img class="hero" data-hero="3" alt="" style="right: 4vw; transform: scaleX(-1)">
+    <div id="screens">
       <div id="entry">
+        <h1 class="logo">학교 대난투</h1>
+        <p class="tagline">눈 내리는 학교에서 벌어지는 눈싸움 한 판!</p><br>
         <form id="joinForm" autocomplete="off">
           <input id="codeInput" maxlength="6" placeholder="학급코드" required>
           <input id="numberInput" type="number" min="1" max="99" placeholder="번호" required>
           <input id="nameInput" maxlength="10" placeholder="닉네임" required>
           <button class="main" type="submit">입장하기</button>
         </form>
-        <hr>
-        <button id="teacherButton">선생님</button>
-        <button id="soloButton">혼자 연습</button>
+        <button id="teacherButton">👩‍🏫 선생님</button>
+        <button id="soloButton">⛄ 혼자 연습</button>
       </div>
       <div id="loginView" hidden>
-        <form id="loginForm">
+        <h2 class="title">선생님 로그인</h2>
+        <form id="loginForm" class="form">
           <input id="loginId" autocomplete="username" placeholder="아이디" required>
           <input id="loginPassword" type="password" autocomplete="current-password" placeholder="비밀번호" required>
           <label class="check"><input id="keepLogin" type="checkbox" checked> 자동 로그인 (함께 쓰는 컴퓨터에서는 끄세요)</label>
@@ -105,7 +171,8 @@
         <button data-home>처음으로</button>
       </div>
       <div id="signupView" hidden>
-        <form id="signupForm" autocomplete="off">
+        <h2 class="title">교사 계정 만들기</h2>
+        <form id="signupForm" class="form" autocomplete="off">
           <input id="schoolInput" maxlength="30" placeholder="학교 이름" required>
           <input id="classInput" maxlength="20" placeholder="반 이름 (예: 3학년 2반)" required>
           <input id="newId" maxlength="20" autocomplete="username" placeholder="아이디 (영문·숫자 4자 이상)" required>
@@ -125,20 +192,31 @@
         <button data-logout>로그아웃</button>
       </div>
       <div id="room" hidden>
-        <b id="roomTitle"></b>
-        <div>학급코드</div>
-        <div id="roomCode"></div>
-        <div id="roomCount"></div>
+        <div class="roomHead">
+          <div><b id="roomTitle"></b><br>방장: 선생님 · <span id="roomCount"></span></div>
+          <div>학급코드 <span id="roomCode"></span><button id="inviteButton">📱 QR 초대</button></div>
+        </div>
         <ul id="roster" class="list"></ul>
-        <div id="roomHint"></div>
-        <button id="readyButton" class="main">준비</button>
-        <button id="botButton">🤖 봇 추가</button>
-        <button id="startButton" class="main">게임 시작</button>
-        <button id="backButton" class="main">대기실로 돌아가기</button>
-        <button id="leaveButton">나가기</button>
+        <div>
+          <div id="roomHint"></div>
+          <button id="readyButton" class="main">준비</button>
+          <button id="botButton">🤖 봇 추가</button>
+          <button id="startButton" class="main">게임 시작</button>
+          <button id="backButton" class="main">대기실로 돌아가기</button>
+          <button id="leaveButton">나가기</button>
+        </div>
       </div>
-      <p id="lobbyMessage"></p>
     </div>
+    <div id="invite" hidden>
+      <div>
+        <h2 class="title">친구 초대</h2>
+        <canvas id="qr"></canvas>
+        <div id="inviteCode"></div>
+        <p id="inviteText"></p>
+        <button id="inviteClose">닫기</button>
+      </div>
+    </div>
+    <p id="lobbyMessage"></p>
   </div>
   <div id="roomBanner">관전 중 · 클릭 또는 Tab: 다음 학생<br><button id="endButton">대기실로 돌아가기</button></div>
   <div id="error"></div>
@@ -164,6 +242,7 @@
 import * as THREE from 'three';
 // 수치 모음. 밸런스와 화면 설정은 이 파일만 고친다.
 const CONFIG = {
+  gameUrl: '',                  // 배포한 게임 주소(QR 초대에 쓴다)
   // 공개용 주소와 키(브라우저에 넣어도 되는 값). 데이터는 supabase/schema.sql의 함수로만 접근한다.
   supabase: { url: 'https://accabenydpyevogjrflh.supabase.co', key: 'sb_publishable_o-lHBVdOBWMf-D8NCtN9ww_Vi4G8K6l' },
   floorHeight: 4.0,
@@ -1710,6 +1789,152 @@ function drawCharacter(ch, ground, dt) {
     ch.shadow.scale.setScalar(Math.max(0.4, 1 - (ch.pos.y - ground) * 0.3));
   }
 }
+// 대기실과 홈 화면에 쓰는 캐릭터 그림. 게임 속 모델을 한 번 찍어 둔다.
+
+const portraits = new Map();
+let studio = null;
+
+// 번호마다 늘 같은 옷 색(대기실과 경기에서 같다).
+const shirtColor = (i) => new THREE.Color().setHSL((i * 0.618) % 1, 0.68, 0.56).getHex();
+const colorFor = (p) => shirtColor(p.bot ? 100 + (parseInt(String(p.name).replace(/\D/g, ''), 10) || 0) : p.number);
+
+function portrait(color, throwing = false) {
+  const key = `${color}:${throwing}`;
+  if (portraits.has(key)) return portraits.get(key);
+  if (!studio) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(220, 260);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 2));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
+    sun.position.set(2, 4, 5);
+    scene.add(sun);
+    const camera = new THREE.PerspectiveCamera(30, 220 / 260, 0.1, 20);
+    camera.position.set(0, 1.2, 3.05);
+    camera.lookAt(0, 0.75, 0);
+    studio = { renderer, scene, camera };
+  }
+  const ch = createCharacter(color, { x: 0, y: 0, z: 0 });
+  ch.model.rotation.y = throwing ? 0.5 : 0.18;
+  if (throwing) {                                           // 눈덩이를 들어 올린 자세
+    ch.hands[1].position.set(0.48, 1.2, 0.05);
+    ch.snowHeld.visible = true;
+    ch.snowHeld.position.set(0.5, 1.4, 0.08);
+  }
+  studio.scene.add(ch.group);
+  studio.renderer.render(studio.scene, studio.camera);
+  const url = studio.renderer.domElement.toDataURL();
+  studio.scene.remove(ch.group);
+  portraits.set(key, url);
+  return url;
+}
+// QR코드 만들기(바이트 모드, 오류 정정 M, 버전 1~6: 106바이트까지). 초대 주소용.
+const QR_SPEC = [null, [16, 10, 1], [28, 16, 1], [44, 26, 1], [64, 18, 2], [86, 24, 2], [108, 16, 4]];   // [데이터, 블록당 정정, 블록 수]
+
+function gfMul(a, b) {
+  let r = 0;
+  for (let i = 7; i >= 0; i--) {
+    r = (r << 1) ^ ((r >>> 7) * 0x11d);
+    r ^= ((b >>> i) & 1) * a;
+  }
+  return r;
+}
+
+function reedSolomon(data, length) {
+  const divisor = new Array(length).fill(0);
+  divisor[length - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < length; i++) {
+    for (let j = 0; j < length; j++) divisor[j] = gfMul(divisor[j], root) ^ (divisor[j + 1] || 0);
+    root = gfMul(root, 2);
+  }
+  const rest = new Array(length).fill(0);
+  for (const byte of data) {
+    const factor = byte ^ rest.shift();
+    rest.push(0);
+    divisor.forEach((c, i) => { rest[i] ^= gfMul(c, factor); });
+  }
+  return rest;
+}
+
+// 결과: true(검은 칸)의 정사각 배열. 너무 길면 null.
+function qrMatrix(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  const version = QR_SPEC.findIndex((s) => s && bytes.length + 2 <= s[0]);
+  if (version < 0) return null;
+  const [capacity, ecLength, blocks] = QR_SPEC[version];
+  const bits = [];
+  const put = (value, count) => { for (let i = count - 1; i >= 0; i--) bits.push((value >>> i) & 1); };
+  put(4, 4);
+  put(bytes.length, 8);
+  bytes.forEach((b) => put(b, 8));
+  put(0, Math.min(4, capacity * 8 - bits.length));
+  put(0, (8 - (bits.length % 8)) % 8);
+  for (let pad = 0xec; bits.length < capacity * 8; pad ^= 0xec ^ 0x11) put(pad, 8);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  const size = capacity / blocks;
+  const parts = Array.from({ length: blocks }, (_, i) => data.slice(i * size, (i + 1) * size));
+  const checks = parts.map((part) => reedSolomon(part, ecLength));
+  const words = [];
+  for (let i = 0; i < size; i++) parts.forEach((p) => words.push(p[i]));
+  for (let i = 0; i < ecLength; i++) checks.forEach((c) => words.push(c[i]));
+
+  const n = version * 4 + 17;
+  const grid = Array.from({ length: n }, () => new Array(n).fill(false));
+  const fixed = Array.from({ length: n }, () => new Array(n).fill(false));
+  const set = (x, y, dark) => { grid[y][x] = !!dark; fixed[y][x] = true; };
+  for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) {                // 위치 찾기 무늬
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy;
+        if (x >= 0 && x < n && y >= 0 && y < n) set(x, y, d !== 2 && d !== 4);
+      }
+    }
+  }
+  if (version > 1) {                                                        // 정렬 무늬
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(n - 7 + dx, n - 7 + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }
+  let rem = 0;                                                              // 형식 정보(M, 마스크 0)
+  for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  const format = rem ^ 0x5412;
+  const bit = (i) => (format >>> i) & 1;
+  for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+  set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+  for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+  for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+  for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+  set(8, n - 8, 1);
+
+  let k = 0;
+  for (let right = n - 1; right >= 1; right -= 2) {                         // 오른쪽부터 지그재그로 채운다
+    if (right === 6) right = 5;
+    for (let v = 0; v < n; v++) {
+      for (let j = 0; j < 2; j++) {
+        const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - v : v;
+        if (fixed[y][x]) continue;
+        const dark = k < words.length * 8 && (words[k >>> 3] >>> (7 - (k & 7))) & 1;
+        k += 1;
+        grid[y][x] = !!(dark ^ ((x + y) % 2 === 0));
+      }
+    }
+  }
+  return grid;
+}
+
+function drawQr(canvas, text) {
+  const grid = qrMatrix(text);
+  if (!grid) return false;
+  const scale = 8, quiet = 4;
+  canvas.width = canvas.height = (grid.length + quiet * 2) * scale;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = '#000';
+  grid.forEach((row, y) => row.forEach((dark, x) => { if (dark) g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale); }));
+  return true;
+}
 // 효과음: 파일 없이 Web Audio로 만든다. 브라우저 정책상 첫 클릭이나 키 입력 뒤부터 소리가 난다.
 function createAudio() {
   let ctx = null, master = null, noiseBuffer = null;
@@ -2721,6 +2946,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   let net = null;              // 방에 있는 동안의 직접 연결
   let matched = false;         // 경기 화면인지
   let lobbyCount = 0;
+  let drawn = '';              // 바뀐 것이 있을 때만 다시 그린다
   let view = 'entry';
   let timer = 0;
   let version = 0;             // 화면이 바뀌면 늦게 온 응답은 버린다
@@ -2735,6 +2961,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     screen.style.display = playing ? 'none' : 'grid';
     banner.style.display = view === 'watch' ? 'block' : 'none';
     for (const id of views) $(id).hidden = id !== view;
+    screen.dataset.view = view;
     if (playing && document.activeElement) document.activeElement.blur();
   }
 
@@ -2742,6 +2969,8 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     clearTimeout(timer);
     version += 1;
     state = null;
+    drawn = '';
+    $('invite').hidden = true;
     if (net) net.close();
     net = null;
     matched = false;
@@ -2821,31 +3050,57 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   }
 
   // ---------- 대기실 ----------
+  function slot(p, linked) {
+    const li = document.createElement('li');
+    if (!p) { li.className = 'empty'; li.textContent = '빈자리'; return li; }
+    const ready = p.online && p.ready && linked(p);
+    li.className = `${p.id === state.you ? 'me ' : ''}${ready ? 'ready' : ''}`;
+    const face = document.createElement('img');
+    face.src = portrait(colorFor(p));
+    face.alt = '';
+    const who = document.createElement('b');
+    who.textContent = p.name;
+    const sub = document.createElement('small');
+    sub.textContent = p.bot ? '연습 봇' : `${p.number}번`;
+    const mark = document.createElement('em');
+    mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
+    li.append(face, who, sub, mark);
+    if (host) {
+      const kick = document.createElement('button');
+      kick.textContent = p.bot ? '빼기' : '강퇴';
+      kick.onclick = () => {
+        if (p.bot || window.confirm(`${p.name} 학생을 내보낼까요? (다시 로그인하면 들어올 수 있습니다)`)) act('host_remove', { p_id: p.id });
+      };
+      li.append(kick);
+    }
+    return li;
+  }
+
+  // QR 초대: 배포한 주소가 있어야 다른 기기에서 열 수 있다.
+  function invite() {
+    const base = CONFIG.gameUrl || (window.location.protocol.startsWith('http') ? window.location.origin + window.location.pathname : '');
+    const code = host ? host.code : student.code;
+    const url = base && `${base}?code=${code}`;
+    const drawnQr = !!url && drawQr($('qr'), url);
+    $('qr').hidden = !drawnQr;
+    $('inviteCode').textContent = code;
+    $('inviteText').textContent = drawnQr ? url
+      : '아직 게임 인터넷 주소가 없어 QR코드를 만들 수 없습니다. 게임을 배포하면 여기에 나타납니다.';
+    $('invite').hidden = false;
+  }
+
   function draw() {
     const players = state.players;
     const playing = state.status === 'playing';
-    $('roomTitle').textContent = host ? host.title : state.title || '';
+    $('roomTitle').textContent = state.title || (host && host.title) || '';
     $('roomCode').textContent = host ? host.code : student.code;
     $('roomCount').textContent = `${players.length}/25명 · 준비 ${players.filter((p) => p.ready).length}명`;
-    $('roster').replaceChildren(...players.map((p) => {
-      const li = document.createElement('li');
-      if (p.id === state.you) li.className = 'me';
-      const who = document.createElement('span');
-      who.textContent = p.bot ? `🤖 ${p.name}` : `${p.number}번 ${p.name}`;
-      const mark = document.createElement('em');
-      const linked = !host || p.bot || (net && net.connected(p.id));
-      mark.textContent = !p.online ? '연결 끊김' : !linked ? '연결 중…' : p.ready ? '준비' : '대기';
-      mark.className = p.online && linked && p.ready ? 'ok' : '';
-      li.append(who, mark);
-      if (host) {
-        const remove = document.createElement('button');
-        remove.textContent = '✕';
-        remove.title = '내보내기';
-        remove.onclick = () => act('host_remove', { p_id: p.id });
-        li.append(remove);
-      }
-      return li;
-    }));
+    const linked = (p) => !host || p.bot || !!(net && net.connected(p.id));
+    const signature = JSON.stringify([players, state.you, !!host, playing, players.map(linked)]);
+    if (signature !== drawn) {
+      drawn = signature;
+      $('roster').replaceChildren(...Array.from({ length: 25 }, (_, i) => slot(players[i], linked)));
+    }
     const me = players.find((p) => p.id === state.you);
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
@@ -2992,6 +3247,13 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     if (host) logout();
     else once(async () => { await rpc('leave_room', auth()); leaveStudent(''); });
   };
+
+  $('inviteButton').onclick = invite;
+  $('inviteClose').onclick = () => { $('invite').hidden = true; };
+  // 홈 화면의 캐릭터들, QR로 들어온 경우 학급코드 채우기
+  document.querySelectorAll('[data-hero]').forEach((img, i) => { img.src = portrait(shirtColor(Number(img.dataset.hero)), i % 2 === 0); });
+  const invited = new URLSearchParams(window.location.search).get('code');
+  if (invited) $('codeInput').value = invited.toUpperCase().slice(0, 6);
 
   show('entry');
   student = saved.get(tabStore, 'brawl-student');        // 학생: 새로고침하면 이어서 입장
@@ -3436,8 +3698,6 @@ function spawnPoints(count) {
   return chosen;
 }
 
-const shirtColor = (i) => new THREE.Color().setHSL((i * 0.618) % 1, 0.68, 0.56).getHex();
-
 // list: [{ id, name, kind, color, spawn }], myIndex: 내 번호(-1이면 관전)
 function buildFighters(list, myIndex) {
   ice.reset();
@@ -3494,7 +3754,7 @@ function startHost(hostNet, players) {
   role = 'host';
   net = hostNet;
   const spawns = spawnPoints(joined.length);
-  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : 'remote', color: shirtColor(i), spawn: spawns[i] }));
+  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : 'remote', color: colorFor(p), spawn: spawns[i] }));
   buildFighters(roster, -1);
   net.onMessage = receiveInput;
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster });      // 다시 연결된 학생
