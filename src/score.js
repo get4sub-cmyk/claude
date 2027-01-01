@@ -4,6 +4,9 @@ const accuracy = (p) => (p.throws ? p.hits / p.throws : 0);
 // 1) 생존 2) 얼린 횟수 3) 타격 횟수 4) 명중률
 const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
 
+// 서버에 남기는 업적 이름
+export const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit' };
+
 export function rankPlayers(players, random = Math.random) {
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
   const sorted = [...players];

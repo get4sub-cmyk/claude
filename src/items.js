@@ -1,5 +1,13 @@
 // 상점 물건의 모양. 이름과 값은 서버(shop_items)가 정한다. 겉모습만 바꾸고 게임에는 영향이 없다.
 export const ITEM_LOOKS = {
+  skin_white: { skin: 0xfff0e6 },
+  skin_choco: { skin: 0x8a5636, darkSkin: true },
+  skin_gray: { skin: 0xb4b8c2 },
+  skin_yellow: { skin: 0xffd84d },
+  skin_black: { skin: 0x4d3a33, darkSkin: true },
+  skin_green: { skin: 0x9bd67a },
+  skin_blue: { skin: 0x8fc4f5 },
+  skin_pink: { skin: 0xffb3c7 },
   hat_beanie: { hat: 'beanie' },
   hat_cap: { hat: 'cap' },
   hat_cat: { hat: 'cat' },

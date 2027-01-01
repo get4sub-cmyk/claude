@@ -116,13 +116,16 @@
     .panel { position: absolute; inset: 0; z-index: 3; overflow: auto; padding: 12px 16px; background: rgba(16,38,62,.97); color: #fff; }
     .panelHead { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; }
     .panelHead .title { margin: 0; }
-    #shopMe { height: 110px; }
+    #shopMe, #closetMe { height: 110px; }
     #shopMoney { color: #ffd45c; font-size: 26px; }
     .panel .note { min-height: 1.3em; margin: 6px 0; font-weight: bold; color: #ffd45c; }
     .shopTabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 10px; }
     #lobby .shopTabs button { padding: 7px 13px; font-size: 15px; }
     #lobby .shopTabs button.on { background: #ffd45c; }
     .hint { margin: 0 0 8px; color: #bfeaff; }
+    #awardList li { width: 170px; padding: 14px 8px; gap: 4px; }
+    #awardList strong { font-size: 30px; color: #ffd45c; }
+    #awardList small { color: #bfeaff; word-break: keep-all; margin: 0; }
     .goods { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
     .goods li { display: flex; flex-direction: column; align-items: center; width: 132px; padding: 8px 4px; border-radius: 14px; background: rgba(255,255,255,.12); }
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
@@ -285,6 +288,8 @@
         </div>
         <nav class="roomTabs">
           <button id="shopButton">🛍️ 상점</button>
+          <button id="closetButton">🎒 내 옷장</button>
+          <button id="awardsButton">🏅 내 업적</button>
           <button id="pinButton">🔒 내 비밀번호</button>
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
@@ -306,6 +311,17 @@
       <div class="panelHead"><h2 class="title">🛍️ 상점</h2><img id="shopMe" alt="내 모습"><b>내 덩이 <span id="shopMoney"></span></b><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
       <div id="shopShelf"></div>
+    </div>
+    <div id="closet" class="panel" hidden>
+      <div class="panelHead"><h2 class="title">🎒 내 옷장</h2><img id="closetMe" alt="내 모습"><button data-close>대기실로</button></div>
+      <p class="note" aria-live="polite"></p>
+      <div id="closetShelf"></div>
+    </div>
+    <div id="awardsPanel" class="panel" hidden>
+      <div class="panelHead"><h2 class="title">🏅 내 업적</h2><button data-close>대기실로</button></div>
+      <p class="note" aria-live="polite"></p>
+      <ul id="awardList" class="goods"></ul>
+      <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요.</p>
     </div>
     <div id="pinPanel" class="panel" hidden>
       <div class="panelHead"><h2 class="title">🔒 비밀번호 바꾸기</h2><button data-close>대기실로</button></div>
@@ -1892,6 +1908,14 @@ function stepBody(body, colliders, dt) {
 }
 // 상점 물건의 모양. 이름과 값은 서버(shop_items)가 정한다. 겉모습만 바꾸고 게임에는 영향이 없다.
 const ITEM_LOOKS = {
+  skin_white: { skin: 0xfff0e6 },
+  skin_choco: { skin: 0x8a5636, darkSkin: true },
+  skin_gray: { skin: 0xb4b8c2 },
+  skin_yellow: { skin: 0xffd84d },
+  skin_black: { skin: 0x4d3a33, darkSkin: true },
+  skin_green: { skin: 0x9bd67a },
+  skin_blue: { skin: 0x8fc4f5 },
+  skin_pink: { skin: 0xffb3c7 },
   hat_beanie: { hat: 'beanie' },
   hat_cap: { hat: 'cap' },
   hat_cat: { hat: 'cat' },
@@ -2352,6 +2376,9 @@ function dress(add, look) {
     else add(wBall, 0x4a3222, 0.76, 0.46, 0.74, 0, 1.22, -0.04);
     HATS[look.hat]?.(add);
   }
+  if (look.darkSkin) {                                         // 어두운 피부에서도 눈이 보이게
+    for (const s of SIDES) add(wBall, 0xffffff, 0.16, 0.18, 0.05, s * 0.13, 1.055, 0.312);
+  }
   (EYES[look.eyes] || EYES.normal)(add);
   MASKS[look.mask]?.(add);
   GLASSES[look.glasses]?.(add);
@@ -2395,7 +2422,7 @@ const torsos = new Map();                                // 같은 차림은 한
 
 // 몸통·머리·가방처럼 따로 움직이지 않는 부분은 하나로 합친다.
 function torso(shirtColor, look) {
-  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.pajama]);
+  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.pajama, look.skin]);
   if (torsos.has(key)) return torsos.get(key);
   const pieces = [];
   const add = (geometry, color, w, h, d, x, y, z, turn = 0) => {
@@ -2405,7 +2432,7 @@ function torso(shirtColor, look) {
   };
   const bag = look.bag ?? 0xf2a93b, trim = look.trim ?? 0xc97f1d;
   add(bodyGeometry, shirtColor, 1, 1, 1, 0, 0.48, 0);
-  add(ballGeometry, 0xffd9b3, 0.72, 0.68, 0.68, 0, 1.05, 0);              // 머리
+  add(ballGeometry, look.skin ?? 0xffd9b3, 0.72, 0.68, 0.68, 0, 1.05, 0);              // 머리
   for (const s of [-1, 1]) {
     add(ballGeometry, 0xff9a9a, 0.11, 0.07, 0.04, s * 0.22, 0.94, 0.30);  // 볼
     add(boxGeometry, 0x8a5a14, 0.07, 0.4, 0.04, s * 0.17, 0.57, 0.27);    // 어깨끈
@@ -2437,7 +2464,7 @@ function createCharacter(shirtColor, spawn, wear) {
   const suit = pajamaColor(look.pajama);                          // 잠옷은 옷·손·발까지 같은 색
   model.add(new THREE.Mesh(torso(suit ?? look.shirt ?? shirtColor, look), bodyMaterial));
   const feet = [-1, 1].map((s) => part(model, ballGeometry, look.shoes ?? suit ?? 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
-  const hands = [-1, 1].map((s) => part(model, ballGeometry, suit ?? 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
+  const hands = [-1, 1].map((s) => part(model, ballGeometry, suit ?? look.skin ?? 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
 
   for (const foot of look.toe ? feet : []) {                       // 동물 실내화(발 크기에 대한 비율)
     for (const s of [-1, 1]) {
@@ -3784,6 +3811,9 @@ const accuracy = (p) => (p.throws ? p.hits / p.throws : 0);
 // 1) 생존 2) 얼린 횟수 3) 타격 횟수 4) 명중률
 const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
 
+// 서버에 남기는 업적 이름
+const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit' };
+
 function rankPlayers(players, random = Math.random) {
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
   const sorted = [...players];
@@ -3808,13 +3838,14 @@ function rankPlayers(players, random = Math.random) {
   });
 }
 // 경기 결과표
-const AWARDS = [
-  ['🏆 승리상', '1등! 생존 → 얼림 → 타격 → 명중률 순'],
-  ['🍃 회피상', '한 대도 맞지 않고 끝까지 생존'],
-  ['🕊️ 평화상', '한 대도 때리지 않고 끝까지 생존'],
-  ['💪 노력상', '가장 먼저 얼음! 다음 판을 응원해요'],
-  ['🥊 타격상', '친구를 가장 많이 얼림'],
-];
+const AWARD_ABOUT = {
+  '🏆 승리상': '1등! 생존 → 얼림 → 타격 → 명중률 순',
+  '🍃 회피상': '한 대도 맞지 않고 끝까지 생존',
+  '🕊️ 평화상': '한 대도 때리지 않고 끝까지 생존',
+  '💪 노력상': '가장 먼저 얼음! 다음 판을 응원해요',
+  '🥊 타격상': '친구를 가장 많이 얼림',
+};
+const AWARDS = Object.entries(AWARD_ABOUT);
 
 function createResults() {
   const $ = (id) => document.getElementById(id);
@@ -3867,15 +3898,15 @@ function createResults() {
 }
 // 대기실에서 여는 화면: 상점, 내 비밀번호, 학생 관리(선생님)
 
-const SLOT_NAMES = { hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발' };
-const SLOT_VIEWS = { hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발' };
+const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 function createPanels({ rpc, auth, me, changed }) {
   const $ = (id) => document.getElementById(id);
-  const PANELS = ['shop', 'pinPanel', 'students'];
+  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students'];
   let busy = false;
-  let tab = 'hat';             // 상점에서 보고 있는 칸
+  let tab = 'skin';            // 상점에서 보고 있는 칸
 
   const note = (panel, text = '') => { $(panel).querySelector('.note').textContent = text; };
   const close = () => { for (const id of PANELS) $(id).hidden = true; };
@@ -3904,31 +3935,28 @@ function createPanels({ rpc, auth, me, changed }) {
     return el;
   }
 
-  // ---------- 상점 ----------
-  async function drawShop() {
+  // ---------- 상점·옷장 ----------
+  // 서버의 내 물건을 읽고, 입거나 산 뒤 같은 화면을 다시 그린다.
+  async function wardrobe(panel, redraw) {
     const data = await rpc('shop', auth());
     const worn = data.wear || {};
     const color = me().color;
-    $('shopMoney').textContent = `${data.dung}덩이`;
-    $('shopMe').src = portrait(color, false, worn);
-    const act = (name, args) => run('shop', async () => {
+    const act = (name, args) => run(panel, async () => {
       await rpc(name, { ...auth(), ...args });
-      await drawShop();
+      await redraw();
       await changed();
     });
-    const slot = tab;
-    const tabs = tag('nav', undefined, 'shopTabs');
-    tabs.append(...Object.entries(SLOT_NAMES).map(([key, title]) =>
-      button(title, () => { tab = key; run('shop', drawShop); }, key === slot ? 'on' : '')));
-    const list = tag('ul', undefined, 'goods');
-    list.append(...data.items.filter((i) => i.slot === slot).map((item) => {
+    // 물건 한 칸: 입어 본 모습, 이름, 그리고 벗기·입기·구매
+    const card = (item, price) => {
+      const { slot } = item;
       const li = tag('li');
       const face = tag('img');
-      const trial = { ...worn, [slot]: item.id };                           // 입어 본 모습
-      if (slot !== 'pajama' && (slot === 'hat' || slot === 'hair' || slot === 'shirt')) delete trial.pajama;
+      const trial = { ...worn, [slot]: item.id };
+      if (slot === 'hat' || slot === 'hair' || slot === 'shirt') delete trial.pajama;
       face.src = portrait(color, false, trial, SLOT_VIEWS[slot]);
       face.alt = '';
-      li.append(face, tag('b', item.name), tag('small', `${item.price}덩이`));
+      li.append(face, tag('b', item.name));
+      if (price) li.append(tag('small', `${item.price}덩이`));
       if (worn[slot] === item.id) {
         li.className = 'on';
         li.append(button('벗기', () => act('shop_wear', { p_slot: slot, p_item: null })));
@@ -3942,10 +3970,46 @@ function createPanels({ rpc, auth, me, changed }) {
         li.append(buy);
       }
       return li;
-    }));
-    const hint = worn.pajama && (slot === 'hat' || slot === 'hair' || slot === 'shirt')
-      ? [tag('p', '잠옷을 입고 있는 동안에는 모자·머리·옷이 잠옷에 가려져요.', 'hint')] : [];
+    };
+    const hint = worn.pajama ? [tag('p', '잠옷을 입고 있는 동안에는 모자·머리·옷이 잠옷에 가려져요.', 'hint')] : [];
+    return { data, worn, card, hint, look: portrait(color, false, worn) };
+  }
+
+  async function drawShop() {
+    const { data, card, hint, look } = await wardrobe('shop', drawShop);
+    $('shopMoney').textContent = `${data.dung}덩이`;
+    $('shopMe').src = look;
+    const tabs = tag('nav', undefined, 'shopTabs');
+    tabs.append(...Object.entries(SLOT_NAMES).map(([key, title]) =>
+      button(title, () => { tab = key; run('shop', drawShop); }, key === tab ? 'on' : '')));
+    const list = tag('ul', undefined, 'goods');
+    list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
     $('shopShelf').replaceChildren(tabs, ...hint, list);
+  }
+
+  // 산 물건만 모아 갈아입는다.
+  async function drawCloset() {
+    const { data, card, hint, look } = await wardrobe('closet', drawCloset);
+    $('closetMe').src = look;
+    const groups = Object.entries(SLOT_NAMES).flatMap(([slot, title]) => {
+      const mine = data.items.filter((i) => i.slot === slot && data.owned.includes(i.id));
+      if (!mine.length) return [];
+      const list = tag('ul', undefined, 'goods');
+      list.append(...mine.map((item) => card(item, false)));
+      return [tag('h3', title), list];
+    });
+    $('closetShelf').replaceChildren(...hint, ...(groups.length ? groups : [tag('p', '아직 산 물건이 없어요. 상점에서 골라 보세요!', 'hint')]));
+  }
+
+  // ---------- 내 업적 ----------
+  async function drawAwards() {
+    const data = await rpc('shop', auth());
+    $('awardList').replaceChildren(...Object.entries(AWARD_KEYS).map(([title, key]) => {
+      const count = (data.awards || {})[key] || 0;
+      const li = tag('li', undefined, count ? 'on' : '');
+      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title]));
+      return li;
+    }));
   }
 
   // ---------- 선생님: 학생 비밀번호 초기화 ----------
@@ -3969,6 +4033,8 @@ function createPanels({ rpc, auth, me, changed }) {
   }
 
   $('shopButton').onclick = () => { open('shop'); $('shopShelf').replaceChildren(); run('shop', drawShop); };
+  $('closetButton').onclick = () => { open('closet'); $('closetShelf').replaceChildren(); run('closet', drawCloset); };
+  $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); run('awardsPanel', drawAwards); };
   $('studentsButton').onclick = () => { open('students'); $('studentList').replaceChildren(); run('students', drawStudents); };
   $('pinButton').onclick = () => { open('pinPanel'); $('pinForm').reset(); };
   $('pinForm').onsubmit = (e) => {
@@ -4833,7 +4899,7 @@ function finish() {
 async function savePoints(rows, match, attempt, practice) {
   saveNote = '덩이를 적립하는 중…';
   try {
-    const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank })));
+    const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]) })));
     if (match !== matchNumber) return;
     for (const row of rows) if (row.id in totals) row.total = totals[row.id];
     saveNote = practice ? '혼자 한 연습 판은 덩이가 쌓이지 않아요.' : '덩이가 계정에 적립되었습니다.';

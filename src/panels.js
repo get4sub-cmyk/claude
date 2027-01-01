@@ -1,15 +1,17 @@
 // 대기실에서 여는 화면: 상점, 내 비밀번호, 학생 관리(선생님)
 import { portrait } from './portrait.js';
+import { AWARD_KEYS } from './score.js';
+import { AWARD_ABOUT } from './results.js';
 
-const SLOT_NAMES = { hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발' };
-const SLOT_VIEWS = { hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발' };
+const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 export function createPanels({ rpc, auth, me, changed }) {
   const $ = (id) => document.getElementById(id);
-  const PANELS = ['shop', 'pinPanel', 'students'];
+  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students'];
   let busy = false;
-  let tab = 'hat';             // 상점에서 보고 있는 칸
+  let tab = 'skin';            // 상점에서 보고 있는 칸
 
   const note = (panel, text = '') => { $(panel).querySelector('.note').textContent = text; };
   const close = () => { for (const id of PANELS) $(id).hidden = true; };
@@ -38,31 +40,28 @@ export function createPanels({ rpc, auth, me, changed }) {
     return el;
   }
 
-  // ---------- 상점 ----------
-  async function drawShop() {
+  // ---------- 상점·옷장 ----------
+  // 서버의 내 물건을 읽고, 입거나 산 뒤 같은 화면을 다시 그린다.
+  async function wardrobe(panel, redraw) {
     const data = await rpc('shop', auth());
     const worn = data.wear || {};
     const color = me().color;
-    $('shopMoney').textContent = `${data.dung}덩이`;
-    $('shopMe').src = portrait(color, false, worn);
-    const act = (name, args) => run('shop', async () => {
+    const act = (name, args) => run(panel, async () => {
       await rpc(name, { ...auth(), ...args });
-      await drawShop();
+      await redraw();
       await changed();
     });
-    const slot = tab;
-    const tabs = tag('nav', undefined, 'shopTabs');
-    tabs.append(...Object.entries(SLOT_NAMES).map(([key, title]) =>
-      button(title, () => { tab = key; run('shop', drawShop); }, key === slot ? 'on' : '')));
-    const list = tag('ul', undefined, 'goods');
-    list.append(...data.items.filter((i) => i.slot === slot).map((item) => {
+    // 물건 한 칸: 입어 본 모습, 이름, 그리고 벗기·입기·구매
+    const card = (item, price) => {
+      const { slot } = item;
       const li = tag('li');
       const face = tag('img');
-      const trial = { ...worn, [slot]: item.id };                           // 입어 본 모습
-      if (slot !== 'pajama' && (slot === 'hat' || slot === 'hair' || slot === 'shirt')) delete trial.pajama;
+      const trial = { ...worn, [slot]: item.id };
+      if (slot === 'hat' || slot === 'hair' || slot === 'shirt') delete trial.pajama;
       face.src = portrait(color, false, trial, SLOT_VIEWS[slot]);
       face.alt = '';
-      li.append(face, tag('b', item.name), tag('small', `${item.price}덩이`));
+      li.append(face, tag('b', item.name));
+      if (price) li.append(tag('small', `${item.price}덩이`));
       if (worn[slot] === item.id) {
         li.className = 'on';
         li.append(button('벗기', () => act('shop_wear', { p_slot: slot, p_item: null })));
@@ -76,10 +75,46 @@ export function createPanels({ rpc, auth, me, changed }) {
         li.append(buy);
       }
       return li;
-    }));
-    const hint = worn.pajama && (slot === 'hat' || slot === 'hair' || slot === 'shirt')
-      ? [tag('p', '잠옷을 입고 있는 동안에는 모자·머리·옷이 잠옷에 가려져요.', 'hint')] : [];
+    };
+    const hint = worn.pajama ? [tag('p', '잠옷을 입고 있는 동안에는 모자·머리·옷이 잠옷에 가려져요.', 'hint')] : [];
+    return { data, worn, card, hint, look: portrait(color, false, worn) };
+  }
+
+  async function drawShop() {
+    const { data, card, hint, look } = await wardrobe('shop', drawShop);
+    $('shopMoney').textContent = `${data.dung}덩이`;
+    $('shopMe').src = look;
+    const tabs = tag('nav', undefined, 'shopTabs');
+    tabs.append(...Object.entries(SLOT_NAMES).map(([key, title]) =>
+      button(title, () => { tab = key; run('shop', drawShop); }, key === tab ? 'on' : '')));
+    const list = tag('ul', undefined, 'goods');
+    list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
     $('shopShelf').replaceChildren(tabs, ...hint, list);
+  }
+
+  // 산 물건만 모아 갈아입는다.
+  async function drawCloset() {
+    const { data, card, hint, look } = await wardrobe('closet', drawCloset);
+    $('closetMe').src = look;
+    const groups = Object.entries(SLOT_NAMES).flatMap(([slot, title]) => {
+      const mine = data.items.filter((i) => i.slot === slot && data.owned.includes(i.id));
+      if (!mine.length) return [];
+      const list = tag('ul', undefined, 'goods');
+      list.append(...mine.map((item) => card(item, false)));
+      return [tag('h3', title), list];
+    });
+    $('closetShelf').replaceChildren(...hint, ...(groups.length ? groups : [tag('p', '아직 산 물건이 없어요. 상점에서 골라 보세요!', 'hint')]));
+  }
+
+  // ---------- 내 업적 ----------
+  async function drawAwards() {
+    const data = await rpc('shop', auth());
+    $('awardList').replaceChildren(...Object.entries(AWARD_KEYS).map(([title, key]) => {
+      const count = (data.awards || {})[key] || 0;
+      const li = tag('li', undefined, count ? 'on' : '');
+      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title]));
+      return li;
+    }));
   }
 
   // ---------- 선생님: 학생 비밀번호 초기화 ----------
@@ -103,6 +138,8 @@ export function createPanels({ rpc, auth, me, changed }) {
   }
 
   $('shopButton').onclick = () => { open('shop'); $('shopShelf').replaceChildren(); run('shop', drawShop); };
+  $('closetButton').onclick = () => { open('closet'); $('closetShelf').replaceChildren(); run('closet', drawCloset); };
+  $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); run('awardsPanel', drawAwards); };
   $('studentsButton').onclick = () => { open('students'); $('studentList').replaceChildren(); run('students', drawStudents); };
   $('pinButton').onclick = () => { open('pinPanel'); $('pinForm').reset(); };
   $('pinForm').onsubmit = (e) => {

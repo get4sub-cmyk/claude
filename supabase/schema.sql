@@ -795,3 +795,154 @@ begin
   update public.rooms set scored = true where code = p_code;
   return totals::json;
 end $$;
+
+-- ===== 11차: 가방 값 4배, 피부색, 업적 기록 =====
+alter table public.accounts add column awards jsonb not null default '{}';
+alter table public.teachers add column awards jsonb not null default '{}';
+
+alter table public.shop_items drop constraint shop_items_slot_check;
+alter table public.shop_items add constraint shop_items_slot_check check (slot in ('skin', 'hat', 'hair', 'eyes', 'glasses', 'mask', 'shirt', 'pajama', 'bag', 'shoes'));
+insert into public.shop_items (sort, id, slot, name, price) values
+  (1, 'skin_white', 'skin', '하얀 피부', 20),
+  (2, 'skin_choco', 'skin', '초콜릿 피부', 20),
+  (3, 'skin_gray', 'skin', '회색 피부', 20),
+  (4, 'skin_yellow', 'skin', '노란 피부', 20),
+  (5, 'skin_black', 'skin', '검은 피부', 20),
+  (6, 'skin_green', 'skin', '초록 피부', 20),
+  (7, 'skin_blue', 'skin', '파란 피부', 20),
+  (8, 'skin_pink', 'skin', '분홍 피부', 20),
+  (9, 'hat_beanie', 'hat', '빨간 털모자', 40),
+  (10, 'hat_cap', 'hat', '파란 야구모자', 40),
+  (11, 'hat_cat', 'hat', '고양이 귀', 60),
+  (12, 'hat_rabbit', 'hat', '토끼 귀', 75),
+  (13, 'hat_santa', 'hat', '산타 모자', 75),
+  (14, 'hat_crown', 'hat', '황금 왕관', 200),
+  (15, 'hat_ribbon', 'hat', '분홍 리본', 40),
+  (16, 'hat_flower', 'hat', '꽃핀', 40),
+  (17, 'hat_party', 'hat', '고깔모자', 50),
+  (18, 'hat_muffs', 'hat', '귀마개', 55),
+  (19, 'hat_straw', 'hat', '밀짚모자', 60),
+  (20, 'hat_phones', 'hat', '헤드폰', 80),
+  (21, 'hat_wizard', 'hat', '마법사 모자', 120),
+  (22, 'hair_bob', 'hair', '까만 단발', 50),
+  (23, 'hair_twin', 'hair', '갈색 양갈래', 60),
+  (24, 'hair_pony', 'hair', '금발 포니테일', 60),
+  (25, 'hair_bun', 'hair', '똥머리', 50),
+  (26, 'hair_spiky', 'hair', '파란 뾰족머리', 80),
+  (27, 'hair_curly', 'hair', '빨간 뽀글머리', 80),
+  (28, 'hair_long', 'hair', '분홍 긴 머리', 100),
+  (29, 'hair_mohawk', 'hair', '보라 모히칸', 90),
+  (30, 'hair_silver', 'hair', '은발 단발', 90),
+  (31, 'hair_mint', 'hair', '민트 양갈래', 90),
+  (32, 'eyes_big', 'eyes', '반짝 눈', 40),
+  (33, 'eyes_blue', 'eyes', '파란 눈', 40),
+  (34, 'eyes_smile', 'eyes', '웃는 눈', 30),
+  (35, 'eyes_wink', 'eyes', '윙크', 40),
+  (36, 'eyes_sleepy', 'eyes', '졸린 눈', 30),
+  (37, 'eyes_brave', 'eyes', '용감한 눈', 40),
+  (38, 'eyes_star', 'eyes', '별 눈', 75),
+  (39, 'eyes_heart', 'eyes', '하트 눈', 75),
+  (40, 'glasses_round', 'glasses', '동그란 안경', 40),
+  (41, 'glasses_square', 'glasses', '네모 안경', 40),
+  (42, 'glasses_sun', 'glasses', '선글라스', 60),
+  (43, 'glasses_heart', 'glasses', '하트 안경', 80),
+  (44, 'glasses_star', 'glasses', '별 안경', 80),
+  (45, 'glasses_goggles', 'glasses', '스키 고글', 100),
+  (46, 'mask_white', 'mask', '하얀 마스크', 30),
+  (47, 'mask_black', 'mask', '검정 마스크', 30),
+  (48, 'mask_mustache', 'mask', '콧수염', 40),
+  (49, 'mask_cat', 'mask', '고양이 수염', 45),
+  (50, 'mask_bear', 'mask', '곰돌이 코', 45),
+  (51, 'mask_rudolph', 'mask', '루돌프 코', 60),
+  (52, 'mask_ninja', 'mask', '닌자 복면', 75),
+  (53, 'shirt_sky', 'shirt', '하늘색 옷', 25),
+  (54, 'shirt_pink', 'shirt', '분홍색 옷', 25),
+  (55, 'shirt_mint', 'shirt', '민트색 옷', 25),
+  (56, 'shirt_navy', 'shirt', '남색 옷', 40),
+  (57, 'shirt_gold', 'shirt', '황금 옷', 150),
+  (58, 'shirt_red', 'shirt', '빨간 옷', 25),
+  (59, 'shirt_black', 'shirt', '검정 옷', 40),
+  (60, 'shirt_white', 'shirt', '하얀 옷', 25),
+  (61, 'shirt_stripe', 'shirt', '가로 줄무늬 옷', 50),
+  (62, 'shirt_pin', 'shirt', '세로 줄무늬 옷', 50),
+  (63, 'shirt_dots', 'shirt', '물방울 옷', 55),
+  (64, 'shirt_check', 'shirt', '체크 옷', 60),
+  (65, 'shirt_stars', 'shirt', '별무늬 옷', 70),
+  (66, 'shirt_hearts', 'shirt', '하트무늬 옷', 70),
+  (67, 'shirt_snow', 'shirt', '눈송이 스웨터', 75),
+  (68, 'shirt_rainbow', 'shirt', '무지개 옷', 80),
+  (69, 'pajama_bear', 'pajama', '곰 잠옷', 150),
+  (70, 'pajama_rabbit', 'pajama', '토끼 잠옷', 150),
+  (71, 'pajama_frog', 'pajama', '개구리 잠옷', 160),
+  (72, 'pajama_chick', 'pajama', '병아리 잠옷', 160),
+  (73, 'pajama_pig', 'pajama', '돼지 잠옷', 160),
+  (74, 'pajama_penguin', 'pajama', '펭귄 잠옷', 180),
+  (75, 'pajama_panda', 'pajama', '판다 잠옷', 180),
+  (76, 'pajama_tiger', 'pajama', '호랑이 잠옷', 200),
+  (77, 'pajama_dino', 'pajama', '공룡 잠옷', 200),
+  (78, 'bag_red', 'bag', '빨간 가방', 100),
+  (79, 'bag_blue', 'bag', '파란 가방', 100),
+  (80, 'bag_green', 'bag', '초록 가방', 100),
+  (81, 'bag_purple', 'bag', '보라 가방', 100),
+  (82, 'bag_pink', 'bag', '분홍 가방', 120),
+  (83, 'bag_black', 'bag', '검정 가방', 120),
+  (84, 'bag_carrot', 'bag', '당근 가방', 240),
+  (85, 'bag_star', 'bag', '별 가방', 240),
+  (86, 'bag_bear', 'bag', '곰돌이 가방', 300),
+  (87, 'bag_wing', 'bag', '천사 날개 가방', 400),
+  (88, 'shoes_red', 'shoes', '빨간 신발', 15),
+  (89, 'shoes_white', 'shoes', '하얀 신발', 15),
+  (90, 'shoes_yellow', 'shoes', '노란 장화', 20),
+  (91, 'shoes_gold', 'shoes', '황금 신발', 75),
+  (92, 'shoes_pink', 'shoes', '분홍 신발', 15),
+  (93, 'shoes_blue', 'shoes', '파란 신발', 15),
+  (94, 'shoes_green', 'shoes', '초록 신발', 15),
+  (95, 'shoes_bunny', 'shoes', '토끼 실내화', 50),
+  (96, 'shoes_bear', 'shoes', '곰발 실내화', 50)
+on conflict (id) do update set sort = excluded.sort, slot = excluded.slot, name = excluded.name, price = excluded.price;
+
+-- 업적 횟수 더하기
+create function public.add_awards(p_have jsonb, p_new jsonb) returns jsonb language sql immutable set search_path = '' as $$
+  select p_have || coalesce((select jsonb_object_agg(k, coalesce((p_have->>k)::int, 0) + 1)
+    from (select distinct jsonb_array_elements_text(case when jsonb_typeof(p_new) = 'array' then p_new else '[]'::jsonb end) as k) t
+    where k in ('win', 'dodge', 'peace', 'effort', 'hit')), '{}'::jsonb)
+$$;
+
+create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; humans int; item record; total int; totals jsonb := '{}'; pay int;
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  select count(distinct e->>'id') into humans from jsonb_array_elements(p_ranks) e
+    where e->>'id' = 'teacher' or exists (select 1 from public.players p where p.room_code = p_code and p.id::text = e->>'id' and p.account_id is not null);
+  fresh := fresh and humans >= 2;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank, e->'awards' as awards from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    pay := case when not fresh then 0 when item.rank = 1 then 5 when item.rank = 2 then 4 when item.rank = 3 then 3 else 1 end;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + pay, awards = case when fresh then public.add_awards(awards, item.awards) else awards end
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + pay, awards = case when fresh then public.add_awards(a.awards, item.awards) else a.awards end
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;
+
+create or replace function public.shop(p_code text, p_token uuid default null, p_host uuid default null) returns json language plpgsql security definer set search_path = '' as $$
+declare money int; mine text[]; worn jsonb; won jsonb;
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned, wear, awards into money, mine, worn, won from public.teachers where room_code = p_code;
+  else
+    select dung, owned, wear, awards into money, mine, worn, won from public.accounts where id = public.my_account(p_code, p_token);
+  end if;
+  return json_build_object('dung', money, 'owned', to_json(mine), 'wear', worn, 'awards', won,
+    'items', (select json_agg(json_build_object('id', id, 'slot', slot, 'name', name, 'price', price) order by sort) from public.shop_items));
+end $$;

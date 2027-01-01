@@ -116,13 +116,16 @@
     .panel { position: absolute; inset: 0; z-index: 3; overflow: auto; padding: 12px 16px; background: rgba(16,38,62,.97); color: #fff; }
     .panelHead { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; }
     .panelHead .title { margin: 0; }
-    #shopMe { height: 110px; }
+    #shopMe, #closetMe { height: 110px; }
     #shopMoney { color: #ffd45c; font-size: 26px; }
     .panel .note { min-height: 1.3em; margin: 6px 0; font-weight: bold; color: #ffd45c; }
     .shopTabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 10px; }
     #lobby .shopTabs button { padding: 7px 13px; font-size: 15px; }
     #lobby .shopTabs button.on { background: #ffd45c; }
     .hint { margin: 0 0 8px; color: #bfeaff; }
+    #awardList li { width: 170px; padding: 14px 8px; gap: 4px; }
+    #awardList strong { font-size: 30px; color: #ffd45c; }
+    #awardList small { color: #bfeaff; word-break: keep-all; margin: 0; }
     .goods { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
     .goods li { display: flex; flex-direction: column; align-items: center; width: 132px; padding: 8px 4px; border-radius: 14px; background: rgba(255,255,255,.12); }
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
@@ -285,6 +288,8 @@
         </div>
         <nav class="roomTabs">
           <button id="shopButton">🛍️ 상점</button>
+          <button id="closetButton">🎒 내 옷장</button>
+          <button id="awardsButton">🏅 내 업적</button>
           <button id="pinButton">🔒 내 비밀번호</button>
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
@@ -306,6 +311,17 @@
       <div class="panelHead"><h2 class="title">🛍️ 상점</h2><img id="shopMe" alt="내 모습"><b>내 덩이 <span id="shopMoney"></span></b><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
       <div id="shopShelf"></div>
+    </div>
+    <div id="closet" class="panel" hidden>
+      <div class="panelHead"><h2 class="title">🎒 내 옷장</h2><img id="closetMe" alt="내 모습"><button data-close>대기실로</button></div>
+      <p class="note" aria-live="polite"></p>
+      <div id="closetShelf"></div>
+    </div>
+    <div id="awardsPanel" class="panel" hidden>
+      <div class="panelHead"><h2 class="title">🏅 내 업적</h2><button data-close>대기실로</button></div>
+      <p class="note" aria-live="polite"></p>
+      <ul id="awardList" class="goods"></ul>
+      <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요.</p>
     </div>
     <div id="pinPanel" class="panel" hidden>
       <div class="panelHead"><h2 class="title">🔒 비밀번호 바꾸기</h2><button data-close>대기실로</button></div>

@@ -367,6 +367,9 @@ export function dress(add, look) {
     else add(wBall, 0x4a3222, 0.76, 0.46, 0.74, 0, 1.22, -0.04);
     HATS[look.hat]?.(add);
   }
+  if (look.darkSkin) {                                         // 어두운 피부에서도 눈이 보이게
+    for (const s of SIDES) add(wBall, 0xffffff, 0.16, 0.18, 0.05, s * 0.13, 1.055, 0.312);
+  }
   (EYES[look.eyes] || EYES.normal)(add);
   MASKS[look.mask]?.(add);
   GLASSES[look.glasses]?.(add);

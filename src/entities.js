@@ -19,7 +19,7 @@ const torsos = new Map();                                // 같은 차림은 한
 
 // 몸통·머리·가방처럼 따로 움직이지 않는 부분은 하나로 합친다.
 function torso(shirtColor, look) {
-  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.pajama]);
+  const key = JSON.stringify([shirtColor, look.bag, look.deco, look.hat, look.hair, look.hairColor, look.eyes, look.glasses, look.mask, look.pattern, look.pajama, look.skin]);
   if (torsos.has(key)) return torsos.get(key);
   const pieces = [];
   const add = (geometry, color, w, h, d, x, y, z, turn = 0) => {
@@ -29,7 +29,7 @@ function torso(shirtColor, look) {
   };
   const bag = look.bag ?? 0xf2a93b, trim = look.trim ?? 0xc97f1d;
   add(bodyGeometry, shirtColor, 1, 1, 1, 0, 0.48, 0);
-  add(ballGeometry, 0xffd9b3, 0.72, 0.68, 0.68, 0, 1.05, 0);              // 머리
+  add(ballGeometry, look.skin ?? 0xffd9b3, 0.72, 0.68, 0.68, 0, 1.05, 0);              // 머리
   for (const s of [-1, 1]) {
     add(ballGeometry, 0xff9a9a, 0.11, 0.07, 0.04, s * 0.22, 0.94, 0.30);  // 볼
     add(boxGeometry, 0x8a5a14, 0.07, 0.4, 0.04, s * 0.17, 0.57, 0.27);    // 어깨끈
@@ -61,7 +61,7 @@ export function createCharacter(shirtColor, spawn, wear) {
   const suit = pajamaColor(look.pajama);                          // 잠옷은 옷·손·발까지 같은 색
   model.add(new THREE.Mesh(torso(suit ?? look.shirt ?? shirtColor, look), bodyMaterial));
   const feet = [-1, 1].map((s) => part(model, ballGeometry, look.shoes ?? suit ?? 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
-  const hands = [-1, 1].map((s) => part(model, ballGeometry, suit ?? 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
+  const hands = [-1, 1].map((s) => part(model, ballGeometry, suit ?? look.skin ?? 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
 
   for (const foot of look.toe ? feet : []) {                       // 동물 실내화(발 크기에 대한 비율)
     for (const s of [-1, 1]) {
