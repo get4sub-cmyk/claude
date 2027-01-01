@@ -1,5 +1,11 @@
 // 경기 결과표
-const AWARDS = ['🏆 승리상', '🍃 회피상', '🕊️ 평화상', '⚡ 번개상', '🥊 타격상'];
+const AWARDS = [
+  ['🏆 승리상', '1등! 생존 → 얼림 → 타격 → 명중률 순'],
+  ['🍃 회피상', '한 대도 맞지 않고 끝까지 생존'],
+  ['🕊️ 평화상', '한 대도 때리지 않고 끝까지 생존'],
+  ['💪 노력상', '가장 먼저 얼음! 다음 판을 응원해요'],
+  ['🥊 타격상', '친구를 가장 많이 얼림'],
+];
 
 export function createResults() {
   const $ = (id) => document.getElementById(id);
@@ -17,10 +23,14 @@ export function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
-    $('awards').replaceChildren(...AWARDS.map((award) => {
+    $('awards').replaceChildren(...AWARDS.map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
-      li.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
+      const title = document.createElement('b');
+      title.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
+      const note = document.createElement('small');
+      note.textContent = about;
+      li.append(title, note);
       return li;
     }));
     const head = document.createElement('tr');

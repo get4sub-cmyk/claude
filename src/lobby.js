@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { createHostNet, createGuestNet } from './net.js';
 import { portrait, shirtColor, colorFor } from './portrait.js';
 import { drawQr } from './qr.js';
+import { createPanels } from './panels.js';
 
 async function rpc(name, args = {}) {
   const res = await fetch(`${CONFIG.supabase.url}/rest/v1/rpc/${name}`, {
@@ -43,6 +44,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   let timer = 0;
   let version = 0;             // 화면이 바뀌면 늦게 온 응답은 버린다
   let busy = false;
+  let panels = null;           // 상점·비밀번호·학생 관리
 
   const message = (text = '') => { $('lobbyMessage').textContent = text; };
 
@@ -54,6 +56,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     banner.style.display = view === 'watch' ? 'block' : 'none';
     for (const id of views) $(id).hidden = id !== view;
     screen.dataset.view = view;
+    if (view !== 'room' && panels) panels.close();
     if (playing && document.activeElement) document.activeElement.blur();
   }
 
@@ -63,6 +66,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     state = null;
     drawn = '';
     $('invite').hidden = true;
+    if (panels) panels.close();
     if (net) net.close();
     net = null;
     matched = false;
@@ -149,7 +153,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   // ---------- 대기실 ----------
   // 선생님이 직접 뛰는지는 이 컴퓨터에 기억한다. 서버 명단에는 넣지 않는다.
   const playing = saved.get(keepStore, 'brawl-teacher') || { play: false, name: '선생님' };
-  const teacherEntry = () => ({ id: 'teacher', dung: state.host_dung, number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
+  const teacherEntry = () => ({ id: 'teacher', dung: state.host_dung, wear: state.host_wear || {}, number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
   const savePlaying = () => { saved.set(keepStore, 'brawl-teacher', playing); drawn = ''; if (state) draw(); };
   $('teacherPlay').checked = playing.play;
   $('teacherName').value = playing.name;
@@ -161,7 +165,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     const ready = p.online && p.ready && linked(p);
     li.className = `${p.id === state.you ? 'me ' : ''}${ready ? 'ready' : ''}`;
     const face = document.createElement('img');
-    face.src = portrait(colorFor(p));
+    face.src = portrait(colorFor(p), false, p.wear);
     face.alt = '';
     const who = document.createElement('b');
     who.textContent = p.name;
@@ -211,6 +215,9 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     const me = players.find((p) => p.id === state.you);
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
+    $('studentsButton').hidden = !host;
+    $('pinButton').hidden = !!host;
+    $('pinWarn').hidden = !!host || !state.first_pin;
     $('teacherJoin').hidden = !host || running;
     $('botButton').hidden = !host || running;
     $('startButton').hidden = !host || running;
@@ -287,7 +294,9 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
         p_code: $('codeInput').value.trim(),
         p_number: Number($('numberInput').value) || null,
         p_name: $('nameInput').value,
+        p_pin: $('pinInput').value,
       });
+      $('pinInput').value = '';
       stop();
       host = null;
       student = { code: joined.code, token: joined.token };
@@ -394,6 +403,14 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
       await openAccount();
     });
   };
+
+  panels = createPanels({
+    rpc,
+    auth,
+    // 상점의 입어 보기에 쓰는 내 옷 색
+    me: () => ({ color: colorFor(host ? { number: 0 } : (state && state.players.find((p) => p.id === state.you)) || { number: 0 }) }),
+    changed: async () => { drawn = ''; await refresh(); },
+  });
 
   // 경기 결과를 서버에 보내 덩이를 적립하고, 참가자별 누적 덩이를 돌려받는다.
   lobby.saveResults = (ranks) => rpc('host_save_result', { ...auth(), p_ranks: ranks });

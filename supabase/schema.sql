@@ -515,3 +515,163 @@ begin
              'dung', a.dung, 'online', p.is_bot or p.seen_at > now() - interval '10 seconds') order by p.is_bot, p.number, p.joined_at)
     from public.players p left join public.accounts a on a.id = p.account_id where p.room_code = r.code), '[]'::json));
 end $$;
+
+-- ===== 9차: 학생 비밀번호 4자리, 상점과 치장품 =====
+alter table public.accounts
+  add column pin_hash text,                          -- null이면 처음 비밀번호 0000
+  add column pin_fails int not null default 0,
+  add column pin_locked_until timestamptz,
+  add column owned text[] not null default '{}',
+  add column wear jsonb not null default '{}';
+alter table public.teachers
+  add column owned text[] not null default '{}',
+  add column wear jsonb not null default '{}';
+
+create table public.shop_items (
+  id text primary key,
+  slot text not null check (slot in ('hat', 'shirt', 'bag', 'shoes')),
+  name text not null,
+  price int not null check (price > 0),
+  sort int not null
+);
+alter table public.shop_items enable row level security;
+revoke all on public.shop_items from anon, authenticated;
+insert into public.shop_items (sort, id, slot, name, price) values
+  (1, 'hat_beanie', 'hat', '빨간 털모자', 8), (2, 'hat_cap', 'hat', '파란 야구모자', 8), (3, 'hat_cat', 'hat', '고양이 귀', 12),
+  (4, 'hat_rabbit', 'hat', '토끼 귀', 15), (5, 'hat_santa', 'hat', '산타 모자', 15), (6, 'hat_crown', 'hat', '황금 왕관', 40),
+  (11, 'shirt_sky', 'shirt', '하늘색 옷', 5), (12, 'shirt_pink', 'shirt', '분홍색 옷', 5), (13, 'shirt_mint', 'shirt', '민트색 옷', 5),
+  (14, 'shirt_navy', 'shirt', '남색 옷', 8), (15, 'shirt_gold', 'shirt', '황금 옷', 30),
+  (21, 'bag_red', 'bag', '빨간 가방', 5), (22, 'bag_blue', 'bag', '파란 가방', 5), (23, 'bag_green', 'bag', '초록 가방', 5), (24, 'bag_purple', 'bag', '보라 가방', 5),
+  (31, 'shoes_red', 'shoes', '빨간 신발', 3), (32, 'shoes_white', 'shoes', '하얀 신발', 3), (33, 'shoes_yellow', 'shoes', '노란 장화', 4), (34, 'shoes_gold', 'shoes', '황금 신발', 15);
+
+-- 학생 로그인에 숫자 4자리 비밀번호를 더한다. 틀린 횟수를 남겨야 하므로 {error}를 돌려준다.
+drop function public.join_room(text, int, text);
+create function public.join_room(p_code text, p_number int, p_name text, p_pin text default null) returns json language plpgsql security definer set search_path = '' as $$
+declare c text := upper(btrim(p_code)); a public.accounts; ok boolean;
+begin
+  if not exists (select 1 from public.teachers where room_code = c and status = 'approved')
+    then raise exception '학급코드를 다시 확인해 주세요.'; end if;
+  select * into a from public.accounts where room_code = c and number = p_number for update;
+  if a.id is null then
+    if coalesce(p_pin, '0000') <> '0000' then return json_build_object('error', '처음 들어올 때의 비밀번호는 0000입니다.'); end if;
+  else
+    if a.pin_locked_until > now() then return json_build_object('error', '비밀번호를 여러 번 틀렸습니다. 1분 뒤에 하거나 선생님께 알려 주세요.'); end if;
+    ok := case when a.pin_hash is null then coalesce(p_pin, '0000') = '0000'
+               else p_pin is not null and extensions.crypt(p_pin, a.pin_hash) = a.pin_hash end;
+    if not ok then
+      update public.accounts set pin_fails = (pin_fails + 1) % 5,
+        pin_locked_until = case when pin_fails >= 4 then now() + interval '1 minute' end where id = a.id;
+      return json_build_object('error', '비밀번호가 맞지 않습니다. 잊었으면 선생님께 초기화를 부탁하세요.');
+    end if;
+    update public.accounts set pin_fails = 0, pin_locked_until = null where id = a.id;
+  end if;
+  return public.join_room_inner(p_code, p_number, p_name);
+end $$;
+
+-- 이 방에 들어와 있는 학생의 계정
+create function public.my_account(p_code text, p_token uuid) returns uuid language plpgsql security definer set search_path = '' as $$
+declare a uuid;
+begin
+  select account_id into a from public.players where room_code = p_code and token = p_token and not is_bot;
+  if a is null then raise exception '다시 들어와 주세요.'; end if;
+  return a;
+end $$;
+
+create function public.set_pin(p_code text, p_token uuid, p_pin text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(p_pin, '') !~ '^[0-9]{4}$' then raise exception '비밀번호는 숫자 4자리로 정해 주세요.'; end if;
+  if p_pin = '0000' then raise exception '0000이 아닌 번호로 정해 주세요.'; end if;
+  update public.accounts set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf')), pin_fails = 0, pin_locked_until = null
+    where id = public.my_account(p_code, p_token);
+end $$;
+
+create function public.host_accounts(p_code text, p_host uuid) returns json language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  return coalesce((select json_agg(json_build_object('id', id, 'number', number, 'name', name, 'dung', dung, 'changed', pin_hash is not null) order by number)
+    from public.accounts where room_code = p_code), '[]'::json);
+end $$;
+
+create function public.host_reset_pin(p_code text, p_host uuid, p_account uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  update public.accounts set pin_hash = null, pin_fails = 0, pin_locked_until = null where id = p_account and room_code = p_code;
+  if not found then raise exception '학생을 찾지 못했습니다.'; end if;
+end $$;
+
+-- 상점: 학생은 token, 선생님은 host 열쇠로 자기 것만 다룬다.
+create function public.shop(p_code text, p_token uuid default null, p_host uuid default null) returns json language plpgsql security definer set search_path = '' as $$
+declare money int; mine text[]; worn jsonb;
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned, wear into money, mine, worn from public.teachers where room_code = p_code;
+  else
+    select dung, owned, wear into money, mine, worn from public.accounts where id = public.my_account(p_code, p_token);
+  end if;
+  return json_build_object('dung', money, 'owned', to_json(mine), 'wear', worn,
+    'items', (select json_agg(json_build_object('id', id, 'slot', slot, 'name', name, 'price', price) order by sort) from public.shop_items));
+end $$;
+
+create function public.shop_buy(p_code text, p_item text, p_token uuid default null, p_host uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+declare i public.shop_items; a uuid; money int; mine text[];
+begin
+  select * into i from public.shop_items where id = p_item;
+  if not found then raise exception '없는 물건입니다.'; end if;
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned into money, mine from public.teachers where room_code = p_code for update;
+  else
+    a := public.my_account(p_code, p_token);
+    select dung, owned into money, mine from public.accounts where id = a for update;
+  end if;
+  if i.id = any(mine) then raise exception '이미 가진 물건입니다.'; end if;
+  if money < i.price then raise exception '덩이가 모자랍니다.'; end if;
+  if p_host is not null then
+    update public.teachers set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where room_code = p_code;
+  else
+    update public.accounts set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where id = a;
+  end if;
+end $$;
+
+-- p_item이 null이면 그 자리를 벗는다.
+create function public.shop_wear(p_code text, p_slot text, p_item text default null, p_token uuid default null, p_host uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+declare a uuid; mine text[];
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select owned into mine from public.teachers where room_code = p_code;
+  else
+    a := public.my_account(p_code, p_token);
+    select owned into mine from public.accounts where id = a;
+  end if;
+  if p_item is not null and not (p_item = any(mine) and exists (select 1 from public.shop_items where id = p_item and slot = p_slot))
+    then raise exception '가진 물건만 입을 수 있습니다.'; end if;
+  if p_host is not null then
+    update public.teachers set wear = case when p_item is null then wear - p_slot else wear || jsonb_build_object(p_slot, p_item) end where room_code = p_code;
+  else
+    update public.accounts set wear = case when p_item is null then wear - p_slot else wear || jsonb_build_object(p_slot, p_item) end where id = a;
+  end if;
+end $$;
+
+revoke execute on function public.my_account(text, uuid) from public, anon, authenticated;
+
+create or replace function public.room_state(p_code text, p_token uuid default null, p_host uuid default null) returns json language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; me uuid;
+begin
+  select * into r from public.rooms where code = p_code;
+  if not found then return null; end if;
+  if p_token is not null then
+    update public.players set seen_at = now() where room_code = r.code and token = p_token returning id into me;
+  end if;
+  if me is null and (p_host is null or p_host <> r.host_key) then return null; end if;
+  return json_build_object('status', r.status, 'you', me,
+    'title', (select school || ' ' || class_name from public.teachers where room_code = r.code),
+    'host_dung', (select dung from public.teachers where room_code = r.code),
+    'host_wear', (select wear from public.teachers where room_code = r.code),
+    'first_pin', (select a.pin_hash is null from public.players p join public.accounts a on a.id = p.account_id where p.id = me),
+    'players', coalesce((
+    select json_agg(json_build_object('id', p.id, 'number', p.number, 'name', p.name, 'ready', p.ready, 'bot', p.is_bot,
+             'dung', a.dung, 'wear', a.wear, 'online', p.is_bot or p.seen_at > now() - interval '10 seconds') order by p.is_bot, p.number, p.joined_at)
+    from public.players p left join public.accounts a on a.id = p.account_id where p.room_code = r.code), '[]'::json));
+end $$;

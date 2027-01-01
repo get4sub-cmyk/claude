@@ -549,7 +549,7 @@ function buildFighters(list, myIndex) {
     if (f.bar) f.bar.remove();
   }
   fighters = list.map((entry, i) => {
-    const ch = createCharacter(entry.color, entry.spawn);
+    const ch = createCharacter(entry.color, entry.spawn, entry.wear);
     scene.add(ch.group, ch.shadow);
     let bar = null;
     if (i !== myIndex) {
@@ -604,7 +604,7 @@ function startHost(hostNet, players) {
   role = 'host';
   net = hostNet;
   const spawns = spawnPoints(joined.length);
-  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), spawn: spawns[i] }));
+  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), wear: p.wear || {}, spawn: spawns[i] }));
   buildFighters(roster, roster.findIndex((p) => p.kind === 'local'));
   net.onMessage = receiveInput;
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster });      // 다시 연결된 학생

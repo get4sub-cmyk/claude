@@ -4,19 +4,24 @@ const accuracy = (p) => (p.throws ? p.hits / p.throws : 0);
 // 1) 생존 2) 얼린 횟수 3) 타격 횟수 4) 명중률
 const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
 
-export function rankPlayers(players) {
-  const sorted = [...players].sort(better);
+export function rankPlayers(players, random = Math.random) {
+  // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
+  const sorted = [...players];
+  for (let i = sorted.length - 1; i > 0; i--) {
+    const k = Math.floor(random() * (i + 1));
+    [sorted[i], sorted[k]] = [sorted[k], sorted[i]];
+  }
+  sorted.sort(better);
   const topKills = Math.max(0, ...players.map((p) => p.kills));
   const deaths = players.filter((p) => !p.alive && !p.left).map((p) => p.diedAt);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
-  let rank = 0;
   return sorted.map((p, i) => {
-    if (i === 0 || better(sorted[i - 1], p) !== 0) rank = i + 1;     // 모두 같으면 공동 순위
+    const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
     if (rank === 1) awards.push('🏆 승리상');
     if (p.alive && p.taken === 0) awards.push('🍃 회피상');
     if (p.alive && p.hits === 0) awards.push('🕊️ 평화상');
-    if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('⚡ 번개상');
+    if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
     return { id: p.id, name: p.name, bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : POINTS[rank - 1] || 1, total: null };
