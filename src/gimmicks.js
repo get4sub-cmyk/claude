@@ -58,15 +58,39 @@ export function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = 
   }
   reset();
 
+  function addPuddle(x, z, color, life) {
+    const mesh = new THREE.Mesh(puddleShape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, LAB.floorY + 0.03 + puddles.length * 0.002, z);
+    scene.add(mesh);
+    puddles.push({ mesh, life });
+  }
+
   function breakBeaker(k) {
     if (k.broken > 0) return;
     k.broken = LAB.respawn;
-    const mesh = new THREE.Mesh(puddleShape, new THREE.MeshBasicMaterial({ color: k.color, transparent: true, opacity: 0.6, depthWrite: false }));
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(k.pos.x, LAB.floorY + 0.03 + puddles.length * 0.002, k.pos.z);
-    scene.add(mesh);
-    puddles.push({ mesh, life: LAB.puddleTime });
+    addPuddle(k.pos.x, k.pos.z, k.color, LAB.puddleTime);
     onBreak(k.pos);
+  }
+
+  // 방장의 장치 상태를 보내고 받는다.
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const snapshot = () => ({
+    b: basketballs.map((b) => [round2(b.x), round2(b.z)]),
+    k: beakers.map((k) => (k.broken > 0 ? 1 : 0)),
+    p: puddles.map((p) => [p.mesh.position.x, p.mesh.position.z, p.mesh.material.color.getHex(), round2(p.life)]),
+  });
+  function apply(data) {
+    data.b.forEach(([x, z], i) => Object.assign(basketballs[i], { x, z }));
+    data.k.forEach((broken, i) => { beakers[i].broken = broken; });
+    while (puddles.length > data.p.length) scene.remove(puddles.pop().mesh);
+    data.p.forEach(([x, z, color, life], i) => {
+      if (!puddles[i]) addPuddle(x, z, color, life);
+      puddles[i].mesh.position.x = x;
+      puddles[i].mesh.position.z = z;
+      puddles[i].mesh.material.color.setHex(color);
+      puddles[i].mesh.material.opacity = 0.6 * Math.min(1, life / 1.5);
+    });
   }
 
   // 눈덩이가 부서진 자리 근처의 비커가 깨진다.
@@ -170,5 +194,5 @@ export function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = 
     for (const p of puddles) p.mesh.visible = levelAt(LAB.floorY) === level;
   }
 
-  return { update, draw, reset, impact, beakerAt, onPuddle, basketballs, beakers, puddles };
+  return { update, draw, reset, impact, beakerAt, onPuddle, snapshot, apply, basketballs, beakers, puddles };
 }

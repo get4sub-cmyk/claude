@@ -136,7 +136,17 @@ export function createNav(floors) {
     return [];
   }
 
-  return { findPath };
+  // from에서 걸어갈 수 있는 평평한 자리 전부
+  function reachable(from) {
+    const start = nearest(from);
+    const seen = new Set([start]), queue = [start];
+    for (let q = 0; q < queue.length; q++) {
+      for (const [m] of neighbors(queue[q])) if (!seen.has(m)) { seen.add(m); queue.push(m); }
+    }
+    return queue.filter((n) => !rampCell[n]).map((n) => { const p = center(n); return { x: p.x, y: floors[p.f].baseY, z: p.z }; });
+  }
+
+  return { findPath, reachable };
 }
 
 // 눈덩이가 벽이나 사물에 막히지 않고 갈 수 있는지
@@ -159,7 +169,7 @@ export function createBot(nav, colliders) {
   let s;
   const between = ([a, b]) => a + Math.random() * (b - a);
   function reset() {
-    s = { wait: cfg.startDelay, think: 0, path: [], next: 0.5, side: 1, sideTime: 1, last: null, stuckTime: 0, seen: 0, hp: null, goal: null, goalTime: 0 };
+    s = { wait: cfg.startDelay, think: Math.random() * cfg.think, path: [], next: 0.5, side: 1, sideTime: 1, last: null, stuckTime: 0, seen: 0, hp: null, goal: null, goalTime: 0 };
   }
   reset();
 

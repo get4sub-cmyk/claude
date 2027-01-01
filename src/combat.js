@@ -40,6 +40,7 @@ export function updateWeapon(weapon, dt) {
 export function createCombat(scene, onEvent = () => {}) {
   const balls = [];
   const bits = [];
+  const ghosts = [];
 
   function splash(position, count) {
     for (let i = 0; i < count; i++) {
@@ -80,10 +81,10 @@ export function createCombat(scene, onEvent = () => {}) {
       p.y > ch.pos.y - r && p.y < ch.pos.y + height + r;
   };
 
-  function damage(target, dir) {
+  function damage(target, dir, owner) {
     const c = CONFIG.combat;
     if (target.invulnerable > 0) return;
-    onEvent('hit', target, target.pos);
+    onEvent('hit', target, target.pos, owner);
     target.hp = Math.max(0, target.hp - c.damage);
     target.stun = c.stun;
     target.invulnerable = c.stun + c.invulnerable;
@@ -106,16 +107,19 @@ export function createCombat(scene, onEvent = () => {}) {
         b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
         const target = characters.find((ch) => ch !== b.owner && hitsCharacter(b.mesh.position, ch));
-        if (target) damage(target, b.dir);
+        if (target) damage(target, b.dir, b.owner);
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }
       if (hit || b.left <= 0) {                    // 맞았거나 사거리 끝
-        splash(b.mesh.position, hit ? 18 : 6);
-        onEvent('splash', null, b.mesh.position);
+        onEvent('splash', null, b.mesh.position, hit ? 18 : 6);
         scene.remove(b.mesh);
         balls.splice(i, 1);
       }
     }
+    tick(dt);
+  }
+
+  function tick(dt) {
     for (let i = bits.length - 1; i >= 0; i--) {
       const bit = bits[i];
       bit.life -= dt;
@@ -125,18 +129,31 @@ export function createCombat(scene, onEvent = () => {}) {
     }
   }
 
+  // 학생 화면: 방장이 보낸 위치에 눈덩이를 그린다.
+  function mirror(list) {
+    while (ghosts.length < list.length) {
+      const mesh = createSnowball();
+      mesh.scale.setScalar(1.3);
+      scene.add(mesh);
+      ghosts.push({ mesh });
+    }
+    for (const extra of ghosts.splice(list.length)) scene.remove(extra.mesh);
+    list.forEach((p, i) => ghosts[i].mesh.position.set(p[0], p[1], p[2]));
+  }
+
   function clear() {
-    for (const item of [...balls, ...bits]) scene.remove(item.mesh);
+    for (const item of [...balls, ...bits, ...ghosts]) scene.remove(item.mesh);
+    ghosts.length = 0;
     balls.length = 0;
     bits.length = 0;
   }
 
   // 지금 층에 있는 눈덩이만 보여 준다.
   function showLevel(level) {
-    for (const item of [...balls, ...bits]) {
+    for (const item of [...balls, ...bits, ...ghosts]) {
       item.mesh.visible = Math.floor((item.mesh.position.y + 0.3) / CONFIG.floorHeight) + 1 === level;
     }
   }
 
-  return { balls, fire, update, clear, showLevel };
+  return { balls, fire, update, clear, showLevel, splash, tick, mirror };
 }

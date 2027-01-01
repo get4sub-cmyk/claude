@@ -335,3 +335,40 @@ end $$;
 
 revoke execute on function public.set_admin_password(text, text), public.require_admin(uuid),
   public.create_room(), public.join_room_inner(text, int, text) from public, anon, authenticated;
+
+-- ===== 4차: 실시간 대전 연결 신호(WebRTC) =====
+create table public.signals (
+  player_id uuid primary key references public.players(id) on delete cascade,
+  offer text not null,
+  answer text
+);
+alter table public.signals enable row level security;
+revoke all on public.signals from anon, authenticated;
+
+create function public.send_offer(p_code text, p_token uuid, p_offer text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid;
+begin
+  select id into me from public.players where room_code = p_code and token = p_token;
+  if me is null or char_length(p_offer) > 20000 then raise exception '연결할 수 없습니다.'; end if;
+  insert into public.signals (player_id, offer) values (me, p_offer)
+    on conflict (player_id) do update set offer = excluded.offer, answer = null;
+end $$;
+
+create function public.get_answer(p_code text, p_token uuid) returns text language sql security definer set search_path = '' as $$
+  select s.answer from public.signals s join public.players p on p.id = s.player_id where p.room_code = p_code and p.token = p_token;
+$$;
+
+create function public.host_offers(p_code text, p_host uuid) returns json language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  return coalesce((select json_agg(json_build_object('id', p.id, 'offer', s.offer)) from public.signals s
+    join public.players p on p.id = s.player_id where p.room_code = p_code and s.answer is null), '[]'::json);
+end $$;
+
+create function public.send_answer(p_code text, p_host uuid, p_player uuid, p_offer text, p_answer text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  if char_length(p_answer) > 20000 then raise exception '연결할 수 없습니다.'; end if;
+  update public.signals s set answer = p_answer from public.players p
+    where s.player_id = p.id and p.id = p_player and p.room_code = p_code and s.offer = p_offer;
+end $$;

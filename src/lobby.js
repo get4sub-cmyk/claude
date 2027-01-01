@@ -1,5 +1,6 @@
 // 학급방 입장, 선생님 로그인, 관리자 승인, 대기실. 서버 상태는 Supabase 함수로 읽는다.
 import { CONFIG } from './config.js';
+import { createHostNet, createGuestNet } from './net.js';
 
 async function rpc(name, args = {}) {
   const res = await fetch(`${CONFIG.supabase.url}/rest/v1/rpc/${name}`, {
@@ -22,7 +23,7 @@ const saved = {
 const tabStore = () => window.sessionStorage;      // 이 탭에서만
 const keepStore = () => window.localStorage;       // 자동 로그인
 
-export function createLobby({ onPlay }) {
+export function createLobby({ onSolo, onHost, onGuest, onState }) {
   const $ = (id) => document.getElementById(id);
   const screen = $('lobby'), banner = $('roomBanner');
   const views = ['entry', 'loginView', 'signupView', 'pendingView', 'adminView', 'room'];
@@ -31,6 +32,9 @@ export function createLobby({ onPlay }) {
   let login = null;            // 선생님·관리자 로그인 { token }
   let host = null;             // 승인된 선생님의 방 { code, key, title }
   let state = null;
+  let net = null;              // 방에 있는 동안의 직접 연결
+  let matched = false;         // 경기 화면인지
+  let lobbyCount = 0;
   let view = 'entry';
   let timer = 0;
   let version = 0;             // 화면이 바뀌면 늦게 온 응답은 버린다
@@ -40,10 +44,10 @@ export function createLobby({ onPlay }) {
 
   function show(next) {                     // views 중 하나, 또는 'game' | 'solo'
     view = next;
-    const playing = view === 'game' || view === 'solo';
+    const playing = view === 'game' || view === 'watch' || view === 'solo';
     lobby.blocking = !playing;
     screen.style.display = playing ? 'none' : 'grid';
-    banner.style.display = view === 'game' ? 'block' : 'none';
+    banner.style.display = view === 'watch' ? 'block' : 'none';
     for (const id of views) $(id).hidden = id !== view;
     if (playing && document.activeElement) document.activeElement.blur();
   }
@@ -52,6 +56,9 @@ export function createLobby({ onPlay }) {
     clearTimeout(timer);
     version += 1;
     state = null;
+    if (net) net.close();
+    net = null;
+    matched = false;
   }
   function go(next, text) { stop(); show(next); message(text); }
   const later = (work, ms) => { clearTimeout(timer); timer = setTimeout(work, ms); };
@@ -140,8 +147,9 @@ export function createLobby({ onPlay }) {
       const who = document.createElement('span');
       who.textContent = p.bot ? `🤖 ${p.name}` : `${p.number}번 ${p.name}`;
       const mark = document.createElement('em');
-      mark.textContent = !p.online ? '연결 끊김' : p.ready ? '준비' : '대기';
-      mark.className = p.online && p.ready ? 'ok' : '';
+      const linked = !host || p.bot || (net && net.connected(p.id));
+      mark.textContent = !p.online ? '연결 끊김' : !linked ? '연결 중…' : p.ready ? '준비' : '대기';
+      mark.className = p.online && linked && p.ready ? 'ok' : '';
       li.append(who, mark);
       if (host) {
         const remove = document.createElement('button');
@@ -157,15 +165,35 @@ export function createLobby({ onPlay }) {
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
     $('botButton').hidden = !host || playing;
     $('startButton').hidden = !host || playing;
-    $('startButton').disabled = players.length < 2 || players.some((p) => !p.ready);
+    $('startButton').disabled = players.length < 2 || players.some((p) => !p.ready || !(p.bot || (net && net.connected(p.id))));
     $('backButton').hidden = !host || !playing;
     $('leaveButton').textContent = host ? '로그아웃' : '나가기';
     $('roomHint').textContent = host
       ? (playing ? '게임이 진행 중입니다.' : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
-      : '준비를 누르고 선생님이 시작하기를 기다리세요.';
+      : net && net.connected() ? '연결됨. 준비를 누르고 선생님이 시작하기를 기다리세요.' : '선생님 컴퓨터와 연결하는 중입니다…';
   }
 
   const auth = () => (host ? { p_code: host.code, p_host: host.key } : { p_code: student.code, p_token: student.token });
+
+  function connect() {
+    if (host) {
+      if (!net) net = createHostNet(rpc, auth());
+      net.poll().catch((error) => message(error.message));
+      return;
+    }
+    if (!net) {
+      net = createGuestNet(rpc, auth());
+      const mine = net;
+      net.onMessage = (data) => {
+        if (mine !== net) return;
+        if (data.type === 'start') { matched = true; show('game'); onGuest(mine, data); }
+        else if (data.type === 'end') { matched = false; refresh(); }        // 새 상태를 읽은 뒤 대기실 표시
+        else if (matched) onState(data);
+      };
+      net.onLost = () => { if (mine === net && matched) { matched = false; show('room'); message('연결이 끊겨 다시 연결합니다.'); } };
+    }
+    net.connect().catch((error) => message(error.message));
+  }
 
   async function refresh() {
     clearTimeout(timer);
@@ -178,17 +206,18 @@ export function createLobby({ onPlay }) {
         else leaveStudent('방에서 나왔습니다.');
         return;
       }
-      const wasPlaying = state && state.status === 'playing';
       state = next;
+      connect();
       message();
       draw();
-      if (!host && state.status === 'playing') {
-        if (!wasPlaying) { show('game'); onPlay(); }
-      } else show('room');
+      // 늦게 도착한 옛 응답에 튕기지 않게, 두 번 연속 '대기'일 때만 경기 화면을 닫는다.
+      lobbyCount = matched && state.status === 'lobby' ? lobbyCount + 1 : 0;
+      if (lobbyCount >= 2) matched = false;
+      if (!matched) show('room');
     } catch (error) {
       if (mine === version) message(error.message);
     }
-    if (mine === version) later(refresh, 2000);
+    if (mine === version) later(refresh, 1500);
   }
 
   // 단추를 연달아 눌러도 한 번만 보낸다.
@@ -252,14 +281,27 @@ export function createLobby({ onPlay }) {
     go('entry');
   });
   for (const button of document.querySelectorAll('[data-logout]')) button.onclick = logout;
-  $('soloButton').onclick = () => { go('solo'); onPlay(); };
+  $('soloButton').onclick = () => { go('solo'); onSolo(); };
   $('readyButton').onclick = () => {
     const me = state.players.find((p) => p.id === state.you);
     act('set_ready', { p_ready: !(me && me.ready) });
   };
   $('botButton').onclick = () => act('host_add_bot');
-  $('startButton').onclick = () => act('host_start');
-  $('backButton').onclick = () => act('host_lobby');
+  $('startButton').onclick = () => once(async () => {
+    await rpc('host_start', auth());
+    if (!onHost(net, state.players)) { await rpc('host_lobby', auth()); throw new Error('연결된 참가자가 2명 이상이어야 합니다.'); }
+    matched = true;
+    show('watch');
+    await refresh();
+  });
+  const endMatch = () => once(async () => {
+    await rpc('host_lobby', auth());            // 서버를 먼저 바꾼 뒤 학생에게 알린다
+    if (net) net.broadcast({ type: 'end' });
+    matched = false;
+    await refresh();
+  });
+  $('backButton').onclick = endMatch;
+  $('endButton').onclick = endMatch;
   $('leaveButton').onclick = () => {
     if (host) logout();
     else once(async () => { await rpc('leave_room', auth()); leaveStudent(''); });
