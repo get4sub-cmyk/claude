@@ -319,7 +319,10 @@ function updateFloors() {
   combat.showLevel(level);
   if (level === shownLevel) return;
   shownLevel = level;
-  floors.forEach((f) => { f.group.visible = f.number === level; });
+  floors.forEach((f) => {
+    f.group.visible = f.number === level;
+    f.stairs.visible = f.number === level || f.number === level - 1;
+  });
   renderer.shadowMap.needsUpdate = true;
   label.textContent = `${level}층`;
 }

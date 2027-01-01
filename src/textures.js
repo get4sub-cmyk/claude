@@ -126,6 +126,11 @@ const painters = {
   classBoard(g, w, h) { sign(g, w, h, '#2f5d46', '2학년 1반', '서로 돕는 우리', '#ffffff'); },
   computerBoard(g, w, h) { sign(g, w, h, '#37306b', '컴퓨터실', '음식물 반입 금지', '#ffffff'); },
   artBoard(g, w, h) { sign(g, w, h, '#3b3b52', '미술실', '물감은 제자리에', '#ffd166'); },
+  broadcastBoard(g, w, h) { sign(g, w, h, '#6b2f3a', '방송실', 'ON AIR', '#ffffff'); },
+  englishBoard(g, w, h) { sign(g, w, h, '#1f5c63', '영어실', 'Hello, friends!', '#ffffff'); },
+  class3Board(g, w, h) { sign(g, w, h, '#2f5d46', '3학년 1반', '스스로 하는 우리', '#ffffff'); },
+  hallBoard(g, w, h) { sign(g, w, h, '#37306b', '다목적실', '마음껏 뛰어놀자', '#ffd166'); },
+  class4Board(g, w, h) { sign(g, w, h, '#2f5d46', '4학년 1반', '함께 크는 우리', '#ffffff'); },
   libraryBoard(g, w, h) { sign(g, w, h, '#5a3d2b', '도서실', '쉿! 조용히', '#ffffff'); },
   board(g, w, h) {
     g.fillStyle = '#2f5d46';

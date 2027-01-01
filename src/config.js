@@ -12,7 +12,7 @@ export const CONFIG = {
   bot: {
     startDelay: 1.5, speed: 0.75,                            // 시작 대기(초), 플레이어 대비 속도
     think: 0.35,                                             // 길을 다시 찾는 간격
-    keepNear: 4, shootRange: 6.5,                             // 유지하려는 거리, 던지는 거리
+    keepNear: 4, shootRange: 6,                             // 유지하려는 거리, 던지는 거리
     interval: [1.0, 1.8], aimError: 0.1,
     sight: 13, memory: 6, wander: 8,                         // 시야 거리, 놓친 뒤 쫓는 시간(초), 배회 범위                     // 던지는 간격(초), 조준 오차(라디안)
   },
@@ -21,7 +21,7 @@ export const CONFIG = {
     magazine: 3, reload: 1.2, cooldown: 0.4,                  // 탄창, 1발 재장전(초), 던지는 간격
     throwTime: 0.36, release: 0.12, stopTime: 0.18,                          // 던지는 동작 길이, 손에서 떠나는 시점
     chest: 0.8, levelAim: 0.3, snapRadius: 0.8,              // 겨누는 높이, 수평으로 치는 높이 차, 상대 인식 범위
-    ballSpeed: 18, ballRange: 7.7, ballRadius: 0.22, muzzle: 0.95,
+    ballSpeed: 18, ballRange: 7, ballRadius: 0.22, muzzle: 0.95,
     knockback: 9, lift: 4, airLift: 4, friction: 5,
     stun: 0.45, invulnerable: 0.6,
   },

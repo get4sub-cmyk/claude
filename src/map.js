@@ -513,12 +513,11 @@ function addProp(floor, p) {
 }
 
 export function buildMap(scene) {
-  const stairs = new THREE.Group();                     // 층을 숨겨도 계단은 남는다
-  scene.add(stairs);
   return FLOORS.map((data) => {
-    const floor = { number: data.floor, baseY: data.baseY, group: new THREE.Group(), colliders: [] };
+    const floor = { number: data.floor, baseY: data.baseY, group: new THREE.Group(), colliders: [], stairs: new THREE.Group() };
+    scene.add(floor.stairs);                            // 계단은 층 묶음과 따로 켜고 끈다
     data.slabs.forEach((s) => addSlab(floor, s));
-    (data.ramps || []).forEach((r) => addRamp(floor, r, stairs));
+    (data.ramps || []).forEach((r) => addRamp(floor, r, floor.stairs));
     floor.walls = data.walls;
     data.walls.forEach((w) => addWall(floor, w));
     data.rugs.forEach((r) => addRug(floor, r));

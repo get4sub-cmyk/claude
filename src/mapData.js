@@ -262,17 +262,17 @@ FLOORS[0].windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, 3.4, 6.8, 
 FLOORS[1].windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, -2.2, 3.4, 6])];
 
 // ---- 왼쪽 계단실: 오른쪽과 마주보는 두 번째 계단
-function westWing(floor) {
+function westWing(floor, open = false) {
   floor.slabs.push({ x: -24, z: 5, w: 8, d: 6, tex: 'tile' });        // 복도 연장
   floor.walls.push(
     { x1: -28, z1: -12, x2: -20, z2: -12, h: 3.2 },
     { x1: -28, z1: -12, x2: -28, z2: 8,   h: 2.0 },
-    { x1: -28, z1: 8,   x2: -20, z2: 8,   h: 0.5 },
     { x1: -20, z1: -12, x2: -20, z2: 2,   h: 1.4 },
   );
+  if (!open) floor.walls.push({ x1: -28, z1: 8, x2: -20, z2: 8, h: 0.5 });   // open: 남쪽 계단실로 이어짐
 }
 westWing(FLOORS[0]);
-westWing(FLOORS[1]);
+westWing(FLOORS[1], true);
 FLOORS[0].walls.push({ x1: -24, z1: -12, x2: -24, z2: 2, h: 1.4 });   // 계단 옆 벽
 FLOORS[0].ramps.push({ x: -26, z: -4.5, w: 4, d: 9, fromY: 0, toY: 4 });
 FLOORS[0].slabs.push({ x: -24, z: -5, w: 8, d: 14, tex: 'tile' });
@@ -283,3 +283,138 @@ FLOORS[1].slabs.push(
 );
 FLOORS[1].walls.push({ x1: -24, z1: -9, x2: -24, z2: 2, h: 1.0 });    // 계단 난간
 FLOORS[1].props.push({ type: 'plant', x: -20.8, z: -11.2 });
+
+// ---- 3층, 4층. 북쪽 교실의 구조는 3층이 1층과, 4층이 2층과 같다.
+const NORTH_DOORS_ODD = [[-27.4, -24.6], [-23.85, -20.15], [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [11.6, 14.4], [16.6, 19.4]];
+const NORTH_DOORS_EVEN = [[-23.85, -20.15], [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [7.8, 10.6], [12.15, 15.85]];
+const desksAt = (xs, zs) => xs.flatMap((x) => zs.flatMap((z) => [{ type: 'desk', x, z }, { type: 'chair', x, z: z + 0.85 }]));
+const types = (list) => list.map(([type, x, z]) => ({ type, x, z }));
+
+// 3층: 3-1 교실, 방송실 / 영어실, 3-2 교실, 상담실
+const third = {
+  floor: 3, baseY: 8, ramps: [],
+  slabs: [
+    { x: -11, z: -5, w: 18, d: 14, tex: 'wood' },
+    { x: 7,   z: -5, w: 18, d: 14, tex: 'tile' },
+    { x: 18,  z: -5, w: 4,  d: 14, tex: 'tile' },
+    { x: 0,   z: 5,  w: 40, d: 6,  tex: 'tile' },
+  ],
+  walls: [
+    { x1: -20, z1: -12, x2: -2, z2: -12, h: 3.2, tex: 'wallWarm' },
+    { x1: -2,  z1: -12, x2: 16, z2: -12, h: 3.2 },
+    { x1: 16,  z1: -12, x2: 20, z2: -12, h: 3.2 },
+    { x1: -2,  z1: -12, x2: -2, z2: 2,   h: 1.4 },
+    { x1: 16,  z1: -12, x2: 16, z2: 2,   h: 1.4 },
+    ...wallWithDoors(2, -28, 20, 1.5, NORTH_DOORS_ODD),
+  ],
+  boards: [{ x: -11, z: -11.8, w: 8, tex: 'class3Board' }, { x: 7, z: -11.8, w: 7, tex: 'broadcastBoard' }],
+  clocks: [{ x: -5.3, z: -11.8 }], notices: [{ x: -17, z: -11.8 }], rugs: [{ x: 7, z: -3, r: 1.8, color: 0xb59ad6 }],
+  props: [
+    ...desksAt([-16, -12.5, -9, -5.5], [-6.5, -3.5, -0.5]), ...types([
+      ['teacher', -11, -9.8], ['coatRack', -19.3, -9], ['bookshelf', -19.5, -5], ['cleaning', -19.2, -11.45], ['plant', -19.3, 1.2],
+      ['computer', 1, -11.4], ['computer', 13.5, -11.4], ['sofa', 10, -3], ['desk', 5, -3], ['desk', 6.4, -3], ['chair', 5, -2.1],
+      ['chair', 6.4, -2.1], ['screen', 1.5, -5], ['cart', 12, -7], ['cabinet', 15.4, -6], ['plant', -1.2, 1.2],
+      ['shoeRack', -10.5, 1.6], ['shoeRack', 6.5, 1.6], ['water', -9, 7.4], ['bench', 7, 7.4], ['cone', -8, 5.6], ['trophy', 13, 7.4],
+    ]),
+  ],
+};
+
+// 4층: 다목적실, 4-1 교실 / 음악 연습실, 창고, 휴게실
+const fourth = {
+  floor: 4, baseY: 12,
+  slabs: [
+    { x: -11, z: -5,    w: 18, d: 14, tex: 'parquet' },
+    { x: 5,   z: -5,    w: 14, d: 14, tex: 'wood' },
+    { x: 14,  z: -5,    w: 4,  d: 14, tex: 'tile' },
+    { x: 18,  z: -10.5, w: 4,  d: 3,  tex: 'tile' },
+    { x: 0,   z: 5,     w: 40, d: 6,  tex: 'tile' },
+  ],
+  walls: [
+    { x1: -20, z1: -12, x2: -2, z2: -12, h: 3.2 },
+    { x1: -2,  z1: -12, x2: 12, z2: -12, h: 3.2, tex: 'wallWarm' },
+    { x1: 12,  z1: -12, x2: 20, z2: -12, h: 3.2 },
+    { x1: 20,  z1: -12, x2: 20, z2: 8,   h: 2.0 },
+    { x1: -2,  z1: -12, x2: -2, z2: 2,   h: 1.4 },
+    { x1: 12,  z1: -12, x2: 12, z2: 2,   h: 1.4 },
+    { x1: 16,  z1: -9,  x2: 16, z2: 2,   h: 1.0 },
+    ...wallWithDoors(2, -28, 20, 1.5, NORTH_DOORS_EVEN),
+  ],
+  boards: [{ x: -11, z: -11.8, w: 8, tex: 'hallBoard' }, { x: 5, z: -11.8, w: 6, tex: 'class4Board' }],
+  clocks: [{ x: -5.3, z: -11.8 }], notices: [{ x: -17, z: -11.8 }], rugs: [{ x: -11, z: -4, r: 2.4, color: 0xf0c36a }],
+  props: [
+    ...desksAt([0.5, 4, 7.5, 10.5], [-6, -3, 0]), ...types([
+      ['balls', -18, -8], ['balls', -4, -2], ['blocks', -15, -6], ['blocks', -7, -2], ['cushion', -12, -3], ['cushion', -10, -5],
+      ['bench', -18, -3], ['drum', -4, -9], ['cone', -14, -2], ['cone', -8, -7], ['toyBox', -18.5, 0.5], ['teacher', 5, -9.8],
+      ['locker', -19.4, -6], ['plant', 11, 1.2], ['plant', -27.2, 2.8], ['trophy', -12, 7.4], ['bench', -6, 7.4], ['sink', 5, 7.35],
+      ['water', 13, 7.4], ['locker', -27.55, 5], ['locker', 19.55, 5],
+    ]),
+  ],
+};
+FLOORS.push(third, fourth);
+
+const SOUTH_DOORS_UPPER = [[-17, -14.2], [-5.5, -2.7], [1, 3.8], [8.6, 11.4], [14, 16.8]];
+southWing(third, ['tile', 'wood', 'parquet'], SOUTH_DOORS_UPPER).push(
+  at('standBoard', -9.8, 9, { tex: 'englishBoard' }), at('teacher', -11, 11.3),
+  ...grid([-16, -12.5, -9, -5.5], [14, 17.5], deskSet), at('bookshelf', -19.5, 16), at('plant', -19.2, 21.2),
+  ...grid([1.2, 5, 8.8], [13, 16.5, 20], deskSet), at('coatRack', 11.3, 20), at('cleaning', -1.2, 9),
+  at('sofa', 14, 11), at('sofa', 18, 19), at('bookshelf', 19.4, 12), at('fishTank', 19.4, 16), at('plant', 12.8, 21.2),
+);
+southWing(fourth, ['wood', 'parquet', 'tile'], SOUTH_DOORS_UPPER).push(
+  at('organ', -17.5, 11.5), at('organ', -5, 11.5), at('drum', -18.5, 16), at('drum', -18.5, 18),
+  ...grid([-14, -11, -8], [15, 18], (x, z) => [at('chair', x, z)]),
+  ...grid([1.5, 6], [12, 18], (x, z) => [at('cabinet', x, z), at('cart', x + 2, z)]), at('cleaning', 11, 21.2), at('balls', 5, 15),
+  at('bed', 18.8, 12), at('sofa', 13.5, 11), at('sofa', 16, 20), at('plant', 19.2, 21.2),
+);
+
+// ---- 계단실 배치. 북쪽은 1↔2층, 3↔4층 / 남쪽은 2↔3층. 모든 층에서 양쪽에 계단이 있다.
+westWing(third, true);
+westWing(fourth);
+third.walls.push({ x1: -24, z1: -12, x2: -24, z2: 2, h: 1.4 });
+third.slabs.push({ x: -24, z: -5, w: 8, d: 14, tex: 'tile' });
+third.ramps.push({ x: 18, z: -4.5, w: 4, d: 9, fromY: 0, toY: 4 }, { x: -26, z: -4.5, w: 4, d: 9, fromY: 0, toY: 4 });
+third.props.push({ type: 'plant', x: -20.8, z: -11.2 }, { type: 'cabinet', x: -20.75, z: -5 });
+fourth.slabs.push({ x: -22, z: -5, w: 4, d: 14, tex: 'tile' }, { x: -26, z: -10.5, w: 4, d: 3, tex: 'tile' });
+fourth.walls.push({ x1: -24, z1: -9, x2: -24, z2: 2, h: 1.0 });
+
+// 남쪽 계단실. side: -1 왼쪽, 1 오른쪽. up이면 여기서 올라가고, 아니면 아래에서 올라와 닿는다.
+function southAnnex(floor, side, up) {
+  const X = (a, b) => (side < 0 ? [-b, -a] : [a, b]);          // 오른쪽 기준 x 범위를 좌우로 뒤집는다
+  const wall = (a, b, z, h) => { const [x1, x2] = X(a, b); return { x1, z1: z, x2, z2: z, h }; };
+  const doors = [X(20.15, 23.85), ...(up ? [] : [X(24.6, 27.4)])].sort((p, q) => p[0] - q[0]);
+  const [from, to] = X(20, 28);
+  floor.walls.push(
+    ...wallWithDoors(8, from, to, 0.9, doors),
+    wall(20, 28, 22, 0.5),
+    { x1: side * 24, z1: 8, x2: side * 24, z2: 19, h: 1.4 },
+  );
+  if (side > 0) {                                             // 오른쪽은 복도를 늘리고 바깥벽을 세운다
+    floor.walls.push(wall(20, 28, 2, 1.5), { x1: 28, z1: 2, x2: 28, z2: 22, h: 2.0 });
+    floor.slabs.push({ x: 24, z: 5, w: 8, d: 6, tex: 'tile' });
+  } else {
+    floor.walls.push({ x1: -28, z1: 8, x2: -28, z2: 22, h: 2.0 });
+  }
+  if (up) {
+    floor.slabs.push({ x: side * 24, z: 15, w: 8, d: 14, tex: 'tile' });
+    (floor.ramps ||= []).push({ x: side * 26, z: 14.5, w: 4, d: 9, fromY: 0, toY: 4 });
+  } else {
+    floor.slabs.push(
+      { x: side * 22, z: 15,   w: 4, d: 14, tex: 'tile' },      // 통로
+      { x: side * 26, z: 9,    w: 4, d: 2,  tex: 'tile' },      // 계단참
+      { x: side * 26, z: 20.5, w: 4, d: 3,  tex: 'tile' },
+    );
+    floor.walls.push(wall(24, 28, 19, 1.0));                    // 계단 구멍 난간
+  }
+  floor.props.push({ type: 'plant', x: side * 20.8, z: 21.2 });
+}
+
+for (const floor of [FLOORS[1], third]) {                       // 2층·3층 오른쪽은 복도가 이어진다
+  floor.walls.forEach((w) => { if (w.x1 === 20 && w.x2 === 20 && w.z1 === -12) w.z2 = 2; });
+  floor.props = floor.props.filter((p) => !(p.type === 'locker' && p.x === 19.55));
+}
+third.walls.push({ x1: 20, z1: -12, x2: 20, z2: 2, h: 2.0 });
+for (const side of [-1, 1]) {
+  southAnnex(FLOORS[1], side, true);
+  southAnnex(third, side, false);
+}
+third.windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, 3.4, 6.8, 10.2])];
+fourth.windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, -2.2, 3.4, 6])];

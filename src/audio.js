@@ -12,6 +12,12 @@ export function createAudio() {
     2: { bpm: 166, wave: 'sawtooth',                            // 2층: 더 빠르고 긴박하게
       bass: [5, 17, 5, 17, 1, 13, 1, 13, 3, 15, 3, 15, 0, 12, 4, 16],
       lead: [29, 32, 36, 32, 25, 29, 32, 29, 27, 31, 34, 31, 28, 31, 36, 40] },
+    3: { bpm: 152, wave: 'square',                              // 3층: 장난스러운 소동
+      bass: [3, 10, 15, 10, 8, 15, 20, 15, 5, 12, 17, 12, 10, 17, 14, 10],
+      lead: [27, 31, null, 34, 32, null, 31, 29, null, 29, 32, 36, 34, 31, 29, null] },
+    4: { bpm: 178, wave: 'sawtooth',                            // 4층: 결승전처럼 몰아치게
+      bass: [-2, -2, 10, -2, -2, 10, -2, 10, 1, 1, 13, 1, 3, 3, 15, 4],
+      lead: [34, 34, 37, 34, 41, null, 39, 37, 34, 34, 37, 39, 41, 44, 46, null] },
   };
   const hz = (n) => 110 * 2 ** (n / 12);
 
@@ -73,7 +79,7 @@ export function createAudio() {
       const data = noiseBuffer.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       music = ctx.createGain();
-      music.gain.value = 0.16;                                   // 효과음이 묻히지 않게 작게
+      music.gain.value = 0.21;                                   // 효과음이 묻히지 않게 작게
       music.connect(ctx.destination);
       setInterval(schedule, 40);
     }
@@ -134,7 +140,7 @@ export function createAudio() {
     play(name, volume = 1) { if (ctx && !muted && volume > 0.02) sounds[name](volume); },
     toggleMute() {
       muted = !muted;
-      if (music) music.gain.value = muted ? 0 : 0.16;
+      if (music) music.gain.value = muted ? 0 : 0.21;
       return muted;
     },
   };
