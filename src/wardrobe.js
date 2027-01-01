@@ -284,6 +284,47 @@ const MASKS = {
     add(wBand, 0x232a3f, 0.72, 0.23, 0.7, 0, 0.875, 0);
     add(wBox, 0x232a3f, 0.1, 0.06, 0.18, 0.12, 0.93, -0.4, [0.5, 0.4, 0]);
   },
+  robot(add) {
+    add(wBox, 0xaeb8c6, 0.42, 0.18, 0.08, 0, 0.91, 0.31);
+    for (const y of [0.885, 0.93]) add(wBox, 0x39424f, 0.18, 0.018, 0.012, 0, y, 0.355);
+    for (const s of SIDES) {
+      add(wBall, 0x3dffa0, 0.06, 0.06, 0.04, s * 0.15, 0.925, 0.355);
+      add(wTube, 0x6d7888, 0.12, 0.07, 0.12, s * 0.27, 0.93, 0.24, Math.PI / 2);
+    }
+  },
+  fang(add) {
+    add(wBall, 0x4f9a4a, 0.42, 0.22, 0.16, 0, 0.915, 0.285);
+    for (const x of [-0.13, -0.065, 0, 0.065, 0.13]) {
+      add(wCone, 0xffffff, 0.055, 0.075, 0.03, x, 0.935, 0.37, Math.PI);
+      if (x) add(wCone, 0xffffff, 0.045, 0.055, 0.03, x * 0.75, 0.865, 0.362);
+    }
+    for (const s of SIDES) add(wBall, DARK, 0.03, 0.025, 0.02, s * 0.05, 0.985, 0.35);
+  },
+  shark(add) {
+    add(wBall, 0x7f93a8, 0.46, 0.24, 0.15, 0, 0.915, 0.285);
+    add(wBall, 0x5a1620, 0.31, 0.12, 0.05, 0, 0.91, 0.355);
+    for (const x of [-0.11, -0.055, 0, 0.055, 0.11]) {
+      add(wCone, 0xffffff, 0.048, 0.055, 0.02, x, 0.945, 0.385, Math.PI);
+      add(wCone, 0xffffff, 0.04, 0.045, 0.02, x * 0.85, 0.876, 0.382);
+    }
+  },
+  hero(add) {
+    for (const s of SIDES) {
+      add(wBall, 0xd92f3c, 0.27, 0.22, 0.05, s * 0.135, 1.062, 0.31);
+      add(wBall, 0xffffff, 0.15, 0.17, 0.04, s * 0.13, 1.052, 0.32);
+      add(wCone, 0xd92f3c, 0.11, 0.17, 0.05, s * 0.25, 1.15, 0.27, -s * 1.0);
+      add(wBox, 0xd92f3c, 0.022, 0.055, 0.24, s * 0.31, 1.07, 0.22, [0, s * 0.55, 0]);
+    }
+    add(wBall, 0xd92f3c, 0.09, 0.07, 0.05, 0, 1.07, 0.33);
+  },
+  diving(add) {
+    for (const s of SIDES) add(wBox, 0x1f2a36, 0.022, 0.055, 0.28, s * 0.32, 1.06, 0.24, [0, s * 0.55, 0]);
+    for (const y of [1.17, 0.95]) add(wBox, 0x14b8c8, 0.5, 0.045, 0.06, 0, y, 0.37);
+    for (const x of [-0.25, 0, 0.25]) add(wBox, 0x14b8c8, 0.045, x ? 0.24 : 0.1, 0.06, x, x ? 1.06 : 1.14, 0.37);
+    add(wTube, 0xffb020, 0.065, 0.5, 0.065, 0.41, 1.2, 0.08);
+    add(wTube, 0xe5484d, 0.085, 0.09, 0.085, 0.41, 1.48, 0.08);
+    add(wBox, 0xffb020, 0.17, 0.055, 0.055, 0.33, 0.95, 0.24, [0, 0.9, 0]);
+  },
 };
 
 const ballCap = (add, color, brim) => {
@@ -441,6 +482,59 @@ const PAJAMAS = {
     }
     beadEyes(add);
     for (const x of [-0.14, -0.05, 0.05, 0.14]) add(wCone, 0xffffff, 0.07, 0.09, 0.05, x, 1.28, 0.355, Math.PI);
+  } },
+  shark: { color: 0x5b7fa6, belly: 0xf2f6fa, extra(add) {
+    add(wCone, 0x47698f, 0.1, 0.42, 0.34, 0, 1.62, -0.08, [-0.35, 0, 0]);
+    beadEyes(add);
+    for (const x of [-0.2, -0.12, -0.04, 0.04, 0.12, 0.2]) add(wCone, 0xffffff, 0.075, 0.1, 0.04, x, 1.285 - x * x * 0.9, 0.36 - x * x * 0.6, Math.PI);
+    for (const s of SIDES) add(wCone, 0x47698f, 0.1, 0.3, 0.16, s * 0.34, 0.5, -0.06, -s * 2.0);
+  } },
+  lion: { color: 0xe8a83a, belly: 0xffe6b0, extra(add) {
+    for (let i = 0; i < 18; i++) {                              // 얼굴 둘레의 갈기
+      const a = (i / 18) * Math.PI * 2;
+      add(wBall, i % 2 ? 0xb5651d : 0x96501a, 0.25, 0.25, 0.17, Math.sin(a) * 0.4, 1.08 + Math.cos(a) * 0.39, 0.13);
+    }
+    roundEars(add, 0xe8a83a, 0x96501a);
+    add(wBall, 0xb5651d, 0.19, 0.19, 0.19, 0, 0.22, -0.41);
+  } },
+  wolf: { color: 0x7d8594, belly: 0xe9ecf1, extra(add) {
+    for (const s of SIDES) {
+      add(wCone, 0x5c6370, 0.24, 0.36, 0.15, s * 0.23, 1.52, 0, -s * 0.28);
+      add(wCone, 0xf2d3d8, 0.11, 0.21, 0.05, s * 0.23, 1.49, 0.08, -s * 0.28);
+    }
+    beadEyes(add);
+    add(wBall, DARK, 0.09, 0.065, 0.05, 0, 1.34, 0.39);
+    add(wBall, 0x5c6370, 0.23, 0.46, 0.23, 0.3, 0.32, -0.34, -0.9);
+    add(wBall, 0xf2f4f8, 0.15, 0.17, 0.15, 0.46, 0.45, -0.34);
+  } },
+  dragon: { color: 0xc0392b, belly: 0xffd98a, extra(add) {
+    for (const s of SIDES) {
+      add(wCone, 0xffd23f, 0.13, 0.32, 0.13, s * 0.22, 1.54, -0.04, -s * 0.45);
+      for (const [x, y, w, h, turn] of [[0.46, 0.72, 0.34, 0.13, 0.65], [0.5, 0.6, 0.34, 0.11, 0.25], [0.45, 0.5, 0.26, 0.1, -0.15]]) {
+        add(wBall, 0x7a1f2b, w, h, 0.05, s * x, y, -0.3, s * turn);
+      }
+    }
+    beadEyes(add);
+    for (const [y, z, turn] of [[1.49, 0.06, 0.1], [1.43, -0.22, -0.7], [1.24, -0.39, -1.3]]) add(wCone, 0xffd23f, 0.1, 0.18, 0.15, 0, y, z, [turn, 0, 0]);
+  } },
+  croc: { color: 0x3d6b35, belly: 0xd9e59a, extra(add) {
+    add(wBall, 0x4a7f40, 0.34, 0.14, 0.36, 0, 1.36, 0.42);
+    for (const s of SIDES) {
+      add(wBall, 0x4a7f40, 0.17, 0.17, 0.15, s * 0.17, 1.47, 0.17);
+      add(wBall, 0xffd23f, 0.09, 0.09, 0.05, s * 0.17, 1.48, 0.24);
+      add(wBall, DARK, 0.03, 0.07, 0.02, s * 0.17, 1.48, 0.268);
+      add(wBall, DARK, 0.04, 0.03, 0.04, s * 0.06, 1.43, 0.54);
+      for (const z of [0.36, 0.45, 0.54]) add(wCone, 0xffffff, 0.045, 0.07, 0.035, s * (0.15 - (z - 0.36) * 0.4), 1.29, z, Math.PI);
+    }
+    for (const [y, z] of [[1.5, -0.08], [1.4, -0.28], [1.24, -0.39]]) for (const x of [-0.08, 0.08]) add(wCone, 0x2a4d24, 0.08, 0.13, 0.09, x, y, z, [-0.7, 0, 0]);
+  } },
+  eagle: { color: 0x6e4a2a, belly: 0xf4efe6, extra(add) {
+    add(wBall, 0xffffff, 0.66, 0.24, 0.5, 0, 1.38, 0.01);            // 흰 머리깃
+    beadEyes(add);
+    add(wCone, 0xffc400, 0.17, 0.24, 0.14, 0, 1.33, 0.44, [Math.PI / 2 + 0.55, 0, 0]);
+    for (const s of SIDES) {
+      [[0.42, 0.58, 0.16, 0.36], [0.5, 0.52, 0.12, 0.32], [0.56, 0.46, 0.09, 0.24]].forEach(([x, y, w, h]) => add(wBall, 0x52361e, w, h, 0.09, s * x, y, -0.12, s * 0.55));
+    }
   } },
 };
 

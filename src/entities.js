@@ -54,6 +54,42 @@ function part(parent, geometry, color, w, h, d, x, y, z) {
   return mesh;
 }
 
+// 신발 장식. 좌표는 발 크기에 대한 비율이라 앞이 z +0.5, 위가 y +0.5 이다.
+function shoeDeco(foot, kind) {
+  const ball = (color, w, h, d, x, y, z) => part(foot, ballGeometry, color, w, h, d, x, y, z);
+  const box = (color, w, h, d, x, y, z, turn = 0) => { part(foot, boxGeometry, color, w, h, d, x, y, z).rotation.y = turn; };
+  if (kind === 'bolt') {
+    box(0xffd60a, 0.16, 0.08, 0.34, 0.07, 0.5, -0.08, 0.5);
+    box(0xffd60a, 0.34, 0.08, 0.13, 0, 0.51, 0.08, 0.15);
+    box(0xffd60a, 0.14, 0.08, 0.34, -0.07, 0.49, 0.24, 0.5);
+    return;
+  }
+  if (kind === 'flame') {
+    for (const [x, z, s] of [[0, 0.3, 1], [-0.22, 0.14, 0.75], [0.22, 0.14, 0.75]]) {
+      ball(0xff7a00, 0.22 * s, 0.2, 0.5 * s, x, 0.44, z);
+      ball(0xffd60a, 0.11 * s, 0.22, 0.3 * s, x, 0.46, z + 0.06);
+    }
+  }
+  for (const s of [-1, 1]) {
+    if (kind === 'bunny') ball(0xffc2d6, 0.24, 0.9, 0.2, s * 0.22, 0.55, 0.22);
+    else if (kind === 'bear') ball(0x6b4526, 0.34, 0.42, 0.22, s * 0.28, 0.42, 0.3);
+    else if (kind === 'flame') ball(0xff7a00, 0.16, 0.34, 0.6, s * 0.46, 0.08, -0.1);
+    else if (kind === 'rocket') {
+      ball(0xe5484d, 0.16, 0.7, 0.34, s * 0.5, 0.2, -0.22);
+      ball(0x39424f, 0.3, 0.44, 0.2, s * 0.2, 0.05, -0.52);
+      ball(0xffb020, 0.18, 0.28, 0.34, s * 0.2, 0.05, -0.74);
+    } else if (kind === 'shark') {
+      ball(0x17171d, 0.16, 0.24, 0.12, s * 0.28, 0.4, 0.22);
+    }
+  }
+  if (kind === 'dino') for (const x of [-0.28, 0, 0.28]) ball(0xffffff, 0.17, 0.26, 0.24, x, 0.02, 0.52);
+  if (kind === 'shark') {
+    box(0x47698f, 0.1, 0.6, 0.3, 0, 0.6, -0.12);
+    box(0x5a1620, 0.66, 0.16, 0.08, 0, -0.02, 0.48);
+    for (const x of [-0.24, -0.08, 0.08, 0.24]) ball(0xffffff, 0.11, 0.18, 0.1, x, 0.08, 0.52);
+  }
+}
+
 // 모델의 앞쪽은 +z
 export function createCharacter(shirtColor, spawn, wear) {
   const look = lookOf(wear);
@@ -66,12 +102,7 @@ export function createCharacter(shirtColor, spawn, wear) {
   const feet = [-1, 1].map((s) => part(model, ballGeometry, look.shoes ?? suit ?? 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
   const hands = [-1, 1].map((s) => part(model, ballGeometry, suit ?? look.skin ?? 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
 
-  for (const foot of look.toe ? feet : []) {                       // 동물 실내화(발 크기에 대한 비율)
-    for (const s of [-1, 1]) {
-      if (look.toe === 'bunny') part(foot, ballGeometry, 0xffc2d6, 0.24, 0.9, 0.2, s * 0.22, 0.55, 0.22);
-      else part(foot, ballGeometry, 0x6b4526, 0.34, 0.42, 0.22, s * 0.28, 0.42, 0.3);
-    }
-  }
+  for (const foot of look.toe ? feet : []) shoeDeco(foot, look.toe);
 
   // 가방 위의 눈덩이는 남은 탄 수만큼 보인다.
   const stock = [-0.18, 0, 0.18].map((x, i) =>
