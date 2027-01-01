@@ -34,6 +34,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   let login = null;            // 선생님·관리자 로그인 { token }
   let host = null;             // 승인된 선생님의 방 { code, key, title }
   let state = null;
+  let roster = [];             // 대기실 명단(참여하는 선생님 포함)
   let net = null;              // 방에 있는 동안의 직접 연결
   let matched = false;         // 경기 화면인지
   let lobbyCount = 0;
@@ -146,6 +147,14 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   }
 
   // ---------- 대기실 ----------
+  // 선생님이 직접 뛰는지는 이 컴퓨터에 기억한다. 서버 명단에는 넣지 않는다.
+  const playing = saved.get(keepStore, 'brawl-teacher') || { play: false, name: '선생님' };
+  const teacherEntry = () => ({ id: 'teacher', number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
+  const savePlaying = () => { saved.set(keepStore, 'brawl-teacher', playing); drawn = ''; if (state) draw(); };
+  $('teacherPlay').checked = playing.play;
+  $('teacherName').value = playing.name;
+  $('teacherPlay').onchange = (e) => { playing.play = e.target.checked; savePlaying(); };
+  $('teacherName').oninput = (e) => { playing.name = e.target.value; savePlaying(); };
   function slot(p, linked) {
     const li = document.createElement('li');
     if (!p) { li.className = 'empty'; li.textContent = '빈자리'; return li; }
@@ -157,11 +166,11 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     const who = document.createElement('b');
     who.textContent = p.name;
     const sub = document.createElement('small');
-    sub.textContent = p.bot ? '연습 봇' : `${p.number}번`;
+    sub.textContent = p.teacher ? '선생님' : p.bot ? '연습 봇' : `${p.number}번`;
     const mark = document.createElement('em');
     mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
     li.append(face, who, sub, mark);
-    if (host) {
+    if (host && !p.teacher) {
       const kick = document.createElement('button');
       kick.textContent = p.bot ? '빼기' : '강퇴';
       kick.onclick = () => {
@@ -186,13 +195,15 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   }
 
   function draw() {
-    const players = state.players;
-    const playing = state.status === 'playing';
+    const joins = !!host && playing.play;
+    roster = joins ? [teacherEntry(), ...state.players] : state.players;
+    const players = roster;
+    const running = state.status === 'playing';
     $('roomTitle').textContent = state.title || (host && host.title) || '';
     $('roomCode').textContent = host ? host.code : student.code;
     $('roomCount').textContent = `${players.length}/25명 · 준비 ${players.filter((p) => p.ready).length}명`;
-    const linked = (p) => !host || p.bot || !!(net && net.connected(p.id));
-    const signature = JSON.stringify([players, state.you, !!host, playing, players.map(linked)]);
+    const linked = (p) => !host || p.bot || p.teacher || !!(net && net.connected(p.id));
+    const signature = JSON.stringify([players, state.you, !!host, running, players.map(linked)]);
     if (signature !== drawn) {
       drawn = signature;
       $('roster').replaceChildren(...Array.from({ length: 25 }, (_, i) => slot(players[i], linked)));
@@ -200,13 +211,15 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     const me = players.find((p) => p.id === state.you);
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
-    $('botButton').hidden = !host || playing;
-    $('startButton').hidden = !host || playing;
-    $('startButton').disabled = players.length < 2 || players.some((p) => !p.ready || !(p.bot || (net && net.connected(p.id))));
-    $('backButton').hidden = !host || !playing;
+    $('teacherJoin').hidden = !host || running;
+    $('botButton').hidden = !host || running;
+    $('startButton').hidden = !host || running;
+    $('startButton').disabled = players.length < 2 || players.length > 25 || players.some((p) => !p.ready || !(p.bot || p.teacher || (net && net.connected(p.id))));
+    $('backButton').hidden = !host || !running;
     $('leaveButton').textContent = host ? '로그아웃' : '나가기';
     $('roomHint').textContent = host
-      ? (playing ? '게임이 진행 중입니다.' : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
+      ? (running ? '게임이 진행 중입니다.' : players.length > 25 ? '25명을 넘었습니다. 한 명을 빼거나 선생님 참여를 꺼 주세요.'
+        : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
       : net && net.connected() ? '연결됨. 준비를 누르고 선생님이 시작하기를 기다리세요.' : '선생님 컴퓨터와 연결하는 중입니다…';
   }
 
@@ -327,8 +340,9 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   $('botButton').onclick = () => act('host_add_bot');
   $('startButton').onclick = () => once(async () => {
     await rpc('host_start', auth());
-    if (!onHost(net, state.players)) { await rpc('host_lobby', auth()); throw new Error('연결된 참가자가 2명 이상이어야 합니다.'); }
+    if (!onHost(net, roster)) { await rpc('host_lobby', auth()); throw new Error('연결된 참가자가 2명 이상이어야 합니다.'); }
     matched = true;
+    $('bannerText').textContent = playing.play ? '게임 참여 중 · 탈락하면 클릭해서 관전' : '관전 중 · 클릭 또는 Tab: 다음 학생';
     show('watch');
     await refresh();
   });

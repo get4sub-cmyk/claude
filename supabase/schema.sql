@@ -451,3 +451,12 @@ begin
   update public.teachers set room_code = p_code where id = t.id;
   delete from public.rooms where code = t.room_code;
 end $$;
+
+-- ===== 7차: 선생님 참여(선생님 + 학생 1명으로도 시작) =====
+create or replace function public.host_start(p_code text, p_host uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  if (select count(*) from public.players where room_code = p_code) < 1 then raise exception '참가자가 없습니다.'; end if;
+  if exists (select 1 from public.players where room_code = p_code and not ready) then raise exception '아직 준비하지 않은 학생이 있습니다.'; end if;
+  update public.rooms set status = 'playing' where code = p_code;
+end $$;

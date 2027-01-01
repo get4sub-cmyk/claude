@@ -543,15 +543,15 @@ function startSolo() {
 }
 const restart = startSolo;
 
-// 선생님: 연결된 학생과 봇으로 경기를 연다.
+// 선생님: 연결된 학생과 봇으로 경기를 연다. 선생님이 참여하면 이 화면에서 직접 조종한다.
 function startHost(hostNet, players) {
-  const joined = players.filter((p) => p.bot || hostNet.connected(p.id));
+  const joined = players.filter((p) => p.bot || p.teacher || hostNet.connected(p.id));
   if (joined.length < 2) return false;
   role = 'host';
   net = hostNet;
   const spawns = spawnPoints(joined.length);
-  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : 'remote', color: colorFor(p), spawn: spawns[i] }));
-  buildFighters(roster, -1);
+  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), spawn: spawns[i] }));
+  buildFighters(roster, roster.findIndex((p) => p.kind === 'local'));
   net.onMessage = receiveInput;
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster });      // 다시 연결된 학생
   net.onClose = (id) => {                                   // 나간 학생은 탈락

@@ -17,7 +17,7 @@
                border: 2px solid rgba(255,255,255,.35); pointer-events: none; }
     body.touch #minimap { width: 160px; }
     body.touch.solo #minimap { top: 74px; }
-    #hud { position: fixed; left: 12px; top: 108px; max-width: calc(100% - 40px); padding: 8px 12px; border-radius: 10px;
+    #hud { position: fixed; left: 12px; top: 108px; max-width: calc(100% - 276px); padding: 8px 12px; border-radius: 10px;
            background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
     #error { z-index: 9; position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
              background: #b3261e; color: #fff; display: none; white-space: pre-wrap; }
@@ -113,6 +113,10 @@
     #lobby #roster button { position: absolute; right: 4px; bottom: 4px; margin: 0; padding: 2px 10px; border-radius: 8px; font-size: 12px;
       background: #ff6b57; color: #fff; box-shadow: 0 2px 0 #a8372a; }
     #roomHint { font-weight: bold; margin-bottom: 4px; }
+    #teacherJoin { display: inline-block; margin-right: 10px; font-weight: bold; }
+    #teacherJoin input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; box-shadow: none; }
+    #lobby #teacherName { width: 130px; margin-left: 8px; padding: 8px 10px; }
+    body.player #roomBanner { top: 160px; bottom: auto; }     /* 조이스틱·체력창과 겹치지 않게 */
     #invite { position: absolute; inset: 0; z-index: 2; display: flex; background: rgba(10,25,45,.8); }
     #invite > div { margin: auto; padding: 20px; color: #fff; max-width: 92vw; word-break: break-all; }
     #qr { width: min(46vh, 80vw); height: min(46vh, 80vw); border-radius: 12px; image-rendering: pixelated; }
@@ -239,6 +243,8 @@
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
+          <label id="teacherJoin"><input id="teacherPlay" type="checkbox"> 선생님도 함께 플레이
+            <input id="teacherName" maxlength="8" placeholder="닉네임" aria-label="선생님 닉네임"></label>
           <button id="readyButton" class="main">준비</button>
           <button id="botButton">🤖 봇 추가</button>
           <button id="startButton" class="main">게임 시작</button>
@@ -258,7 +264,7 @@
     </div>
     <p id="lobbyMessage"></p>
   </div>
-  <div id="roomBanner">관전 중 · 클릭 또는 Tab: 다음 학생<br><button id="endButton">대기실로 돌아가기</button></div>
+  <div id="roomBanner"><span id="bannerText"></span><br><button id="endButton">대기실로 돌아가기</button></div>
   <div id="error"></div>
   <div id="status">
     <div><span id="hpName">내 체력</span> <span id="hp">100</span></div>
@@ -3220,6 +3226,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   let login = null;            // 선생님·관리자 로그인 { token }
   let host = null;             // 승인된 선생님의 방 { code, key, title }
   let state = null;
+  let roster = [];             // 대기실 명단(참여하는 선생님 포함)
   let net = null;              // 방에 있는 동안의 직접 연결
   let matched = false;         // 경기 화면인지
   let lobbyCount = 0;
@@ -3332,6 +3339,14 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   }
 
   // ---------- 대기실 ----------
+  // 선생님이 직접 뛰는지는 이 컴퓨터에 기억한다. 서버 명단에는 넣지 않는다.
+  const playing = saved.get(keepStore, 'brawl-teacher') || { play: false, name: '선생님' };
+  const teacherEntry = () => ({ id: 'teacher', number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
+  const savePlaying = () => { saved.set(keepStore, 'brawl-teacher', playing); drawn = ''; if (state) draw(); };
+  $('teacherPlay').checked = playing.play;
+  $('teacherName').value = playing.name;
+  $('teacherPlay').onchange = (e) => { playing.play = e.target.checked; savePlaying(); };
+  $('teacherName').oninput = (e) => { playing.name = e.target.value; savePlaying(); };
   function slot(p, linked) {
     const li = document.createElement('li');
     if (!p) { li.className = 'empty'; li.textContent = '빈자리'; return li; }
@@ -3343,11 +3358,11 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     const who = document.createElement('b');
     who.textContent = p.name;
     const sub = document.createElement('small');
-    sub.textContent = p.bot ? '연습 봇' : `${p.number}번`;
+    sub.textContent = p.teacher ? '선생님' : p.bot ? '연습 봇' : `${p.number}번`;
     const mark = document.createElement('em');
     mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
     li.append(face, who, sub, mark);
-    if (host) {
+    if (host && !p.teacher) {
       const kick = document.createElement('button');
       kick.textContent = p.bot ? '빼기' : '강퇴';
       kick.onclick = () => {
@@ -3372,13 +3387,15 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   }
 
   function draw() {
-    const players = state.players;
-    const playing = state.status === 'playing';
+    const joins = !!host && playing.play;
+    roster = joins ? [teacherEntry(), ...state.players] : state.players;
+    const players = roster;
+    const running = state.status === 'playing';
     $('roomTitle').textContent = state.title || (host && host.title) || '';
     $('roomCode').textContent = host ? host.code : student.code;
     $('roomCount').textContent = `${players.length}/25명 · 준비 ${players.filter((p) => p.ready).length}명`;
-    const linked = (p) => !host || p.bot || !!(net && net.connected(p.id));
-    const signature = JSON.stringify([players, state.you, !!host, playing, players.map(linked)]);
+    const linked = (p) => !host || p.bot || p.teacher || !!(net && net.connected(p.id));
+    const signature = JSON.stringify([players, state.you, !!host, running, players.map(linked)]);
     if (signature !== drawn) {
       drawn = signature;
       $('roster').replaceChildren(...Array.from({ length: 25 }, (_, i) => slot(players[i], linked)));
@@ -3386,13 +3403,15 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     const me = players.find((p) => p.id === state.you);
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
-    $('botButton').hidden = !host || playing;
-    $('startButton').hidden = !host || playing;
-    $('startButton').disabled = players.length < 2 || players.some((p) => !p.ready || !(p.bot || (net && net.connected(p.id))));
-    $('backButton').hidden = !host || !playing;
+    $('teacherJoin').hidden = !host || running;
+    $('botButton').hidden = !host || running;
+    $('startButton').hidden = !host || running;
+    $('startButton').disabled = players.length < 2 || players.length > 25 || players.some((p) => !p.ready || !(p.bot || p.teacher || (net && net.connected(p.id))));
+    $('backButton').hidden = !host || !running;
     $('leaveButton').textContent = host ? '로그아웃' : '나가기';
     $('roomHint').textContent = host
-      ? (playing ? '게임이 진행 중입니다.' : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
+      ? (running ? '게임이 진행 중입니다.' : players.length > 25 ? '25명을 넘었습니다. 한 명을 빼거나 선생님 참여를 꺼 주세요.'
+        : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
       : net && net.connected() ? '연결됨. 준비를 누르고 선생님이 시작하기를 기다리세요.' : '선생님 컴퓨터와 연결하는 중입니다…';
   }
 
@@ -3513,8 +3532,9 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   $('botButton').onclick = () => act('host_add_bot');
   $('startButton').onclick = () => once(async () => {
     await rpc('host_start', auth());
-    if (!onHost(net, state.players)) { await rpc('host_lobby', auth()); throw new Error('연결된 참가자가 2명 이상이어야 합니다.'); }
+    if (!onHost(net, roster)) { await rpc('host_lobby', auth()); throw new Error('연결된 참가자가 2명 이상이어야 합니다.'); }
     matched = true;
+    $('bannerText').textContent = playing.play ? '게임 참여 중 · 탈락하면 클릭해서 관전' : '관전 중 · 클릭 또는 Tab: 다음 학생';
     show('watch');
     await refresh();
   });
@@ -4104,15 +4124,15 @@ function startSolo() {
 }
 const restart = startSolo;
 
-// 선생님: 연결된 학생과 봇으로 경기를 연다.
+// 선생님: 연결된 학생과 봇으로 경기를 연다. 선생님이 참여하면 이 화면에서 직접 조종한다.
 function startHost(hostNet, players) {
-  const joined = players.filter((p) => p.bot || hostNet.connected(p.id));
+  const joined = players.filter((p) => p.bot || p.teacher || hostNet.connected(p.id));
   if (joined.length < 2) return false;
   role = 'host';
   net = hostNet;
   const spawns = spawnPoints(joined.length);
-  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : 'remote', color: colorFor(p), spawn: spawns[i] }));
-  buildFighters(roster, -1);
+  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), spawn: spawns[i] }));
+  buildFighters(roster, roster.findIndex((p) => p.kind === 'local'));
   net.onMessage = receiveInput;
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster });      // 다시 연결된 학생
   net.onClose = (id) => {                                   // 나간 학생은 탈락
