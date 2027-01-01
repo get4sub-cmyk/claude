@@ -1074,3 +1074,47 @@ begin
     update public.accounts set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where id = a;
   end if;
 end $$;
+
+-- ===== 15차: 선생님은 99999덩이로 시작, 상 조건 없이 구매 (기존 계정에도 적용) =====
+alter table public.teachers alter column dung set default 99999;
+update public.teachers set dung = 99999 where dung < 99999;
+
+create or replace function public.shop(p_code text, p_token uuid default null, p_host uuid default null)
+returns json language plpgsql security definer set search_path = '' as $$
+declare money int; mine text[]; worn jsonb; won jsonb;
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned, wear, awards into money, mine, worn, won from public.teachers where room_code = p_code;
+  else
+    select dung, owned, wear, awards into money, mine, worn, won from public.accounts where id = public.my_account(p_code, p_token);
+  end if;
+  return json_build_object('dung', money, 'owned', to_json(mine), 'wear', worn, 'awards', won,
+    'items', (select json_agg(json_build_object('id', id, 'slot', slot, 'name', name, 'price', price, 
+      'need', case when p_host is null then need_award end, 'count', case when p_host is null then need_count end) order by sort) from public.shop_items));
+end $$;
+
+create or replace function public.shop_buy(p_code text, p_item text, p_token uuid default null, p_host uuid default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare i public.shop_items; a uuid; money int; mine text[]; won jsonb;
+begin
+  select * into i from public.shop_items where id = p_item;
+  if not found then raise exception '없는 물건입니다.'; end if;
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned into money, mine from public.teachers where room_code = p_code for update;
+  else
+    a := public.my_account(p_code, p_token);
+    select dung, owned, awards into money, mine, won from public.accounts where id = a for update;
+  end if;
+  if i.id = any(mine) then raise exception '이미 가진 물건입니다.'; end if;
+  if p_host is null and i.need_award is not null and coalesce((won->>i.need_award)::int, 0) < i.need_count then
+    raise exception '% %번을 받아야 살 수 있습니다.', case i.need_award when 'hit' then '타격상' when 'win' then '승리상' else '상' end, i.need_count;
+  end if;
+  if money < i.price then raise exception '덩이가 모자랍니다.'; end if;
+  if p_host is not null then
+    update public.teachers set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where room_code = p_code;
+  else
+    update public.accounts set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where id = a;
+  end if;
+end $$;

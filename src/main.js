@@ -513,6 +513,7 @@ function update(dt) {
   clicked = false;
   jumpQueued = false;
   itemQueued = false;
+  const characters = fighters.map((f) => f.ch);
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
     if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent, characters);
@@ -527,7 +528,6 @@ function update(dt) {
     updateCharacter(f.ch, order.x, order.z, order.jump, dt, pace);
   });
   fighters.forEach((f) => updateThrow(f, dt));
-  const characters = fighters.map((f) => f.ch);
   gimmicks.update(dt, characters, combat.balls);
   if (!winner) pickups.update(dt / CONFIG.gameSpeed, fighters, itemEvent);
   combat.update(dt, colliders, winner ? [] : characters);

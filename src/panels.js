@@ -96,7 +96,8 @@ export function createPanels({ rpc, auth, me, changed }) {
       button(title, () => { tab = key; run('shop', drawShop); }, key === tab ? 'on' : '')));
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
-    const need = { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.' }[tab];
+    const gated = data.items.some((i) => i.slot === tab && i.need);   // 선생님은 조건이 없다
+    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.' }[tab];
     $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 

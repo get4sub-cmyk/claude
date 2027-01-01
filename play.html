@@ -4490,7 +4490,8 @@ function createPanels({ rpc, auth, me, changed }) {
       button(title, () => { tab = key; run('shop', drawShop); }, key === tab ? 'on' : '')));
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
-    const need = { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.' }[tab];
+    const gated = data.items.some((i) => i.slot === tab && i.need);   // 선생님은 조건이 없다
+    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.' }[tab];
     $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 
@@ -5489,6 +5490,7 @@ function update(dt) {
   clicked = false;
   jumpQueued = false;
   itemQueued = false;
+  const characters = fighters.map((f) => f.ch);
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
     if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent, characters);
@@ -5503,7 +5505,6 @@ function update(dt) {
     updateCharacter(f.ch, order.x, order.z, order.jump, dt, pace);
   });
   fighters.forEach((f) => updateThrow(f, dt));
-  const characters = fighters.map((f) => f.ch);
   gimmicks.update(dt, characters, combat.balls);
   if (!winner) pickups.update(dt / CONFIG.gameSpeed, fighters, itemEvent);
   combat.update(dt, colliders, winner ? [] : characters);
