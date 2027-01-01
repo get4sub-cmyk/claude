@@ -200,3 +200,138 @@ begin
     where not exists (select 1 from public.players where room_code = p_code and is_bot and name = '봇 ' || i);
   insert into public.players (room_code, name, ready, is_bot) values (p_code, '봇 ' || k, true, true);
 end $$;
+
+-- ===== 3차: 교사 계정과 관리자 승인 =====
+create extension if not exists pgcrypto with schema extensions;
+
+create table public.admins (
+  login_id text primary key,
+  pass_hash text not null,
+  fails int not null default 0,
+  locked_until timestamptz
+);
+create table public.teachers (
+  id uuid primary key default gen_random_uuid(),
+  login_id text not null unique,
+  pass_hash text not null,
+  school text not null,
+  class_name text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  room_code text unique references public.rooms(code),
+  fails int not null default 0,
+  locked_until timestamptz,
+  created_at timestamptz not null default now()
+);
+create table public.sessions (
+  token uuid primary key default gen_random_uuid(),
+  teacher_id uuid references public.teachers(id) on delete cascade,
+  admin_id text references public.admins(login_id) on delete cascade,
+  expires_at timestamptz not null
+);
+alter table public.admins enable row level security;
+alter table public.teachers enable row level security;
+alter table public.sessions enable row level security;
+revoke all on public.admins, public.teachers, public.sessions from anon, authenticated;
+
+-- 관리자 비밀번호는 제작자가 Supabase SQL Editor에서 직접 정한다(저장소에 적지 않는다).
+create function public.set_admin_password(p_id text, p_password text) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  if char_length(coalesce(p_password, '')) < 4 then raise exception '비밀번호는 4자 이상이어야 합니다.'; end if;
+  insert into public.admins (login_id, pass_hash) values (lower(btrim(p_id)), extensions.crypt(p_password, extensions.gen_salt('bf')))
+    on conflict (login_id) do update set pass_hash = excluded.pass_hash, fails = 0, locked_until = null;
+  delete from public.sessions where admin_id = lower(btrim(p_id));
+  return '관리자 비밀번호를 설정했습니다.';
+end $$;
+
+create function public.teacher_signup(p_school text, p_class text, p_id text, p_password text) returns void language plpgsql security definer set search_path = '' as $$
+declare s text := btrim(coalesce(p_school, '')); c text := btrim(coalesce(p_class, '')); i text := lower(btrim(coalesce(p_id, '')));
+begin
+  if char_length(s) < 2 or char_length(s) > 30 then raise exception '학교 이름은 2~30글자로 적어 주세요.'; end if;
+  if char_length(c) < 1 or char_length(c) > 20 then raise exception '반 이름은 1~20글자로 적어 주세요.'; end if;
+  if i !~ '^[a-z0-9_]{4,20}$' then raise exception '아이디는 영문, 숫자, _ 4~20자입니다.'; end if;
+  if char_length(coalesce(p_password, '')) < 6 or octet_length(p_password) > 72 then raise exception '비밀번호는 6자 이상 72자 이하입니다.'; end if;
+  if i in ('admin', 'get4sub') or exists (select 1 from public.admins where login_id = i) or exists (select 1 from public.teachers where login_id = i)
+    then raise exception '이미 사용 중인 아이디입니다.'; end if;
+  if (select count(*) from public.teachers where status = 'pending') >= 100 then raise exception '승인 대기가 많습니다. 관리자에게 알려 주세요.'; end if;
+  insert into public.teachers (login_id, pass_hash, school, class_name) values (i, extensions.crypt(p_password, extensions.gen_salt('bf')), s, c);
+end $$;
+
+-- 틀린 횟수를 남겨야 하므로 예외 대신 {error}를 돌려준다. 5번 틀리면 5분 잠근다.
+create function public.login(p_id text, p_password text) returns json language plpgsql security definer set search_path = '' as $$
+declare i text := lower(btrim(coalesce(p_id, ''))); a public.admins; t public.teachers; hash text; until timestamptz; k uuid;
+  wrong constant json := json_build_object('error', '아이디 또는 비밀번호가 맞지 않습니다.');
+begin
+  delete from public.sessions where expires_at < now();
+  select * into a from public.admins where login_id = i for update;
+  if a.login_id is null then select * into t from public.teachers where login_id = i for update; end if;
+  hash := coalesce(a.pass_hash, t.pass_hash);
+  until := coalesce(a.locked_until, t.locked_until);
+  if hash is null then return wrong; end if;
+  if until > now() then return json_build_object('error', '여러 번 틀려 잠겼습니다. 5분 뒤에 다시 해 주세요.'); end if;
+  if extensions.crypt(coalesce(p_password, ''), hash) <> hash then
+    update public.admins set fails = (fails + 1) % 5, locked_until = case when fails >= 4 then now() + interval '5 minutes' end where login_id = a.login_id;
+    update public.teachers set fails = (fails + 1) % 5, locked_until = case when fails >= 4 then now() + interval '5 minutes' end where id = t.id;
+    return wrong;
+  end if;
+  update public.admins set fails = 0, locked_until = null where login_id = a.login_id;
+  update public.teachers set fails = 0, locked_until = null where id = t.id;
+  insert into public.sessions (teacher_id, admin_id, expires_at)
+    values (t.id, a.login_id, now() + case when a.login_id is null then interval '90 days' else interval '12 hours' end) returning token into k;
+  return json_build_object('token', k, 'role', case when a.login_id is null then 'teacher' else 'admin' end);
+end $$;
+
+create function public.me(p_token uuid) returns json language plpgsql security definer set search_path = '' as $$
+declare s public.sessions; t public.teachers;
+begin
+  select * into s from public.sessions where token = p_token and expires_at > now();
+  if not found then return null; end if;
+  if s.admin_id is not null then return json_build_object('role', 'admin'); end if;
+  select * into t from public.teachers where id = s.teacher_id;
+  return json_build_object('role', 'teacher', 'status', t.status, 'school', t.school, 'class_name', t.class_name,
+    'code', case when t.status = 'approved' then t.room_code end,
+    'host_key', case when t.status = 'approved' then (select host_key from public.rooms where code = t.room_code) end);
+end $$;
+
+create function public.logout(p_token uuid) returns void language sql security definer set search_path = '' as $$
+  delete from public.sessions where token = p_token;
+$$;
+
+create function public.require_admin(p_token uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.sessions where token = p_token and admin_id is not null and expires_at > now();
+  if not found then raise exception '관리자만 할 수 있습니다.'; end if;
+end $$;
+
+create function public.admin_list(p_token uuid) returns json language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin(p_token);
+  return coalesce((select json_agg(json_build_object('id', id, 'login_id', login_id, 'school', school, 'class_name', class_name,
+    'status', status, 'code', room_code) order by status <> 'pending', created_at) from public.teachers), '[]'::json);
+end $$;
+
+create function public.admin_set(p_token uuid, p_teacher uuid, p_status text) returns void language plpgsql security definer set search_path = '' as $$
+declare t public.teachers; c text;
+begin
+  perform public.require_admin(p_token);
+  select * into t from public.teachers where id = p_teacher for update;
+  if not found or p_status not in ('approved', 'rejected') then raise exception '대상을 찾지 못했습니다.'; end if;
+  c := t.room_code;
+  if p_status = 'approved' and c is null then c := public.create_room()->>'code'; end if;
+  update public.teachers set status = p_status, room_code = c where id = t.id;
+  if p_status = 'rejected' and c is not null then     -- 승인 취소: 방장 권한을 바꾸고 대기실을 비운다(계정은 남는다).
+    update public.rooms set host_key = gen_random_uuid(), status = 'lobby' where code = c;
+    delete from public.players where room_code = c;
+  end if;
+end $$;
+
+-- 학급코드는 승인된 선생님의 것만 들어갈 수 있다.
+alter function public.join_room(text, int, text) rename to join_room_inner;
+create function public.join_room(p_code text, p_number int, p_name text) returns json language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.teachers where room_code = upper(btrim(p_code)) and status = 'approved')
+    then raise exception '학급코드를 다시 확인해 주세요.'; end if;
+  return public.join_room_inner(p_code, p_number, p_name);
+end $$;
+
+revoke execute on function public.set_admin_password(text, text), public.require_admin(uuid),
+  public.create_room(), public.join_room_inner(text, int, text) from public, anon, authenticated;

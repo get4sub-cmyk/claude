@@ -55,15 +55,17 @@
     .card button { border: 0; background: #e6edf2; cursor: pointer; margin: 4px 2px; }
     .card button.main { background: #f2a93b; font-weight: bold; }
     .card button:disabled { opacity: .45; cursor: default; }
+    .card label.check { display: block; font-size: 13px; margin: 2px 0 6px; }
+    .card label.check input { width: auto; margin: 0 4px 0 0; }
     #codeInput { text-transform: uppercase; letter-spacing: 4px; }
     #roomCode { font-size: 44px; letter-spacing: 8px; font-weight: bold; }
-    #roster { list-style: none; margin: 10px 0; padding: 0; max-height: 42vh; overflow: auto; text-align: left; }
-    #roster li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #eee; }
-    #roster li.me { background: #fff4d6; }
-    #roster span { flex: 1; }
-    #roster em { font-style: normal; color: #888; }
-    #roster em.ok { color: #1f9d3a; font-weight: bold; }
-    #roster button { padding: 2px 8px; margin: 0; }
+    .list { list-style: none; margin: 10px 0; padding: 0; max-height: 42vh; overflow: auto; text-align: left; }
+    .list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #eee; }
+    .list li.me { background: #fff4d6; }
+    .list span { flex: 1; }
+    .list em { font-style: normal; color: #888; }
+    .list em.ok { color: #1f9d3a; font-weight: bold; }
+    .list button { padding: 2px 8px; margin: 0; }
     #lobbyMessage { min-height: 1.3em; color: #b3261e; margin: 8px 0 0; }
     #roomBanner { position: fixed; right: 12px; bottom: 12px; z-index: 1; display: none; max-width: 220px; padding: 8px 12px;
                   border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; }
@@ -87,25 +89,50 @@
           <button class="main" type="submit">입장하기</button>
         </form>
         <hr>
-        <button id="createButton">선생님: 학급방 만들기</button>
-        <button id="resumeButton" hidden>내 방으로 돌아가기</button>
+        <button id="teacherButton">선생님</button>
         <button id="soloButton">혼자 연습</button>
-        <form id="keyForm" autocomplete="off">
-          <input id="keyInput" type="password" placeholder="선생님 열쇠 (다른 컴퓨터에서 열 때)">
-          <button type="submit">열쇠로 내 방 열기</button>
+      </div>
+      <div id="loginView" hidden>
+        <form id="loginForm">
+          <input id="loginId" autocomplete="username" placeholder="아이디" required>
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="비밀번호" required>
+          <label class="check"><input id="keepLogin" type="checkbox" checked> 자동 로그인 (함께 쓰는 컴퓨터에서는 끄세요)</label>
+          <button class="main" type="submit">로그인</button>
         </form>
+        <button id="toSignup">교사 계정 만들기</button>
+        <button data-home>처음으로</button>
+      </div>
+      <div id="signupView" hidden>
+        <form id="signupForm" autocomplete="off">
+          <input id="schoolInput" maxlength="30" placeholder="학교 이름" required>
+          <input id="classInput" maxlength="20" placeholder="반 이름 (예: 3학년 2반)" required>
+          <input id="newId" maxlength="20" autocomplete="username" placeholder="아이디 (영문·숫자 4자 이상)" required>
+          <input id="newPassword" type="password" autocomplete="new-password" placeholder="비밀번호 (6자 이상)" required>
+          <input id="newPassword2" type="password" autocomplete="new-password" placeholder="비밀번호 확인" required>
+          <button class="main" type="submit">가입 신청</button>
+        </form>
+        <button data-home>처음으로</button>
+      </div>
+      <div id="pendingView" hidden>
+        <p id="pendingText"></p>
+        <button data-logout>로그아웃</button>
+      </div>
+      <div id="adminView" hidden>
+        <div>관리자: 교사 계정 승인</div>
+        <ul id="teacherList" class="list"></ul>
+        <button data-logout>로그아웃</button>
       </div>
       <div id="room" hidden>
+        <b id="roomTitle"></b>
         <div>학급코드</div>
         <div id="roomCode"></div>
         <div id="roomCount"></div>
-        <ul id="roster"></ul>
+        <ul id="roster" class="list"></ul>
         <div id="roomHint"></div>
         <button id="readyButton" class="main">준비</button>
         <button id="botButton">🤖 봇 추가</button>
         <button id="startButton" class="main">게임 시작</button>
         <button id="backButton" class="main">대기실로 돌아가기</button>
-        <button id="keyButton">🔑 선생님 열쇠 복사</button>
         <button id="leaveButton">나가기</button>
       </div>
       <p id="lobbyMessage"></p>

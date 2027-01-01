@@ -1,4 +1,4 @@
-// 학급방 입장 화면과 대기실. 명단은 Supabase 함수로 2초마다 읽는다.
+// 학급방 입장, 선생님 로그인, 관리자 승인, 대기실. 서버 상태는 Supabase 함수로 읽는다.
 import { CONFIG } from './config.js';
 
 async function rpc(name, args = {}) {
@@ -10,52 +10,129 @@ async function rpc(name, args = {}) {
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) throw new Error((data && data.message) || '서버에 연결하지 못했습니다.');
+  if (data && data.error) throw new Error(data.error);
   return data;
 }
 
+// 비밀번호는 저장하지 않고 로그인 표(token)만 저장한다.
 const saved = {
   get(store, key) { try { return JSON.parse(store().getItem(key)); } catch { return null; } },
   set(store, key, value) { try { value ? store().setItem(key, JSON.stringify(value)) : store().removeItem(key); } catch { /* 저장 불가 */ } },
 };
-const studentStore = () => window.sessionStorage;    // 탭마다 따로: 한 컴퓨터에서 시험 가능
-const hostStore = () => window.localStorage;         // 선생님은 창을 닫았다 열어도 방 유지
+const tabStore = () => window.sessionStorage;      // 이 탭에서만
+const keepStore = () => window.localStorage;       // 자동 로그인
 
 export function createLobby({ onPlay }) {
   const $ = (id) => document.getElementById(id);
   const screen = $('lobby'), banner = $('roomBanner');
+  const views = ['entry', 'loginView', 'signupView', 'pendingView', 'adminView', 'room'];
   const lobby = { blocking: true };
-  let session = null;          // { code, token } 또는 { code, host }
+  let student = null;          // { code, token }
+  let login = null;            // 선생님·관리자 로그인 { token }
+  let host = null;             // 승인된 선생님의 방 { code, key, title }
   let state = null;
+  let view = 'entry';
   let timer = 0;
+  let version = 0;             // 화면이 바뀌면 늦게 온 응답은 버린다
   let busy = false;
 
   const message = (text = '') => { $('lobbyMessage').textContent = text; };
 
-  function show(view) {                     // 'entry' | 'room' | 'game' | 'solo'
+  function show(next) {                     // views 중 하나, 또는 'game' | 'solo'
+    view = next;
     const playing = view === 'game' || view === 'solo';
     lobby.blocking = !playing;
     screen.style.display = playing ? 'none' : 'grid';
     banner.style.display = view === 'game' ? 'block' : 'none';
-    $('entry').hidden = view !== 'entry';
-    $('room').hidden = view !== 'room';
+    for (const id of views) $(id).hidden = id !== view;
     if (playing && document.activeElement) document.activeElement.blur();
-    $('resumeButton').hidden = !saved.get(hostStore, 'brawl-host');
   }
 
-  function forget(text) {
+  function stop() {
     clearTimeout(timer);
-    if (session) saved.set(session.host ? hostStore : studentStore, session.host ? 'brawl-host' : 'brawl-student', null);
-    $('keyInput').value = '';
-    session = state = null;
-    show('entry');
-    message(text);
+    version += 1;
+    state = null;
+  }
+  function go(next, text) { stop(); show(next); message(text); }
+  const later = (work, ms) => { clearTimeout(timer); timer = setTimeout(work, ms); };
+
+  function savedLogin() { return saved.get(tabStore, 'brawl-login') || saved.get(keepStore, 'brawl-login'); }
+  function forgetLogin() {
+    saved.set(tabStore, 'brawl-login', null);
+    saved.set(keepStore, 'brawl-login', null);
+    login = host = null;
+  }
+  function leaveStudent(text) {
+    saved.set(tabStore, 'brawl-student', null);
+    student = null;
+    go('entry', text);
   }
 
+  // ---------- 선생님·관리자 ----------
+  async function openAccount() {
+    stop();
+    const mine = version;
+    try {
+      const info = await rpc('me', { p_token: login.token });
+      if (mine !== version) return;
+      if (!info) { forgetLogin(); go('loginView', '다시 로그인해 주세요.'); return; }
+      if (info.role === 'admin') { await openAdmin(); return; }
+      if (info.status === 'approved') {
+        host = { code: info.code, key: info.host_key, title: `${info.school} ${info.class_name}` };
+        refresh();
+        return;
+      }
+      host = null;
+      show('pendingView');
+      $('pendingText').textContent = info.status === 'pending'
+        ? `${info.school} ${info.class_name}: 관리자 승인을 기다리고 있습니다. 승인되면 학급코드가 나옵니다.`
+        : `${info.school} ${info.class_name}: 승인되지 않은 계정입니다.`;
+      message();
+      later(openAccount, 5000);
+    } catch (error) {
+      if (mine !== version) return;
+      message(error.message);
+      later(openAccount, 5000);
+    }
+  }
+
+  async function openAdmin() {
+    stop();
+    const mine = version;
+    const list = await rpc('admin_list', { p_token: login.token });
+    if (mine !== version) return;
+    const label = { pending: '승인 대기', approved: '승인됨', rejected: '거절됨' };
+    $('teacherList').replaceChildren(...list.map((t) => {
+      const li = document.createElement('li');
+      const who = document.createElement('span');
+      who.textContent = `${t.school} ${t.class_name} (${t.login_id})${t.code ? ` · ${t.code}` : ''}`;
+      const mark = document.createElement('em');
+      mark.textContent = label[t.status];
+      mark.className = t.status === 'approved' ? 'ok' : '';
+      li.append(who, mark);
+      for (const [status, text] of [['approved', '승인'], ['rejected', t.status === 'approved' ? '승인 취소' : '거절']]) {
+        if (t.status === status) continue;
+        const button = document.createElement('button');
+        button.textContent = text;
+        button.onclick = () => once(async () => {
+          await rpc('admin_set', { p_token: login.token, p_teacher: t.id, p_status: status });
+          await openAdmin();
+        });
+        li.append(button);
+      }
+      return li;
+    }));
+    if (!list.length) $('teacherList').textContent = '가입한 선생님이 아직 없습니다.';
+    show('adminView');
+    later(() => openAdmin().catch((error) => message(error.message)), 10000);
+  }
+
+  // ---------- 대기실 ----------
   function draw() {
-    const host = !!session.host;
     const players = state.players;
     const playing = state.status === 'playing';
-    $('roomCode').textContent = session.code;
+    $('roomTitle').textContent = host ? host.title : state.title || '';
+    $('roomCode').textContent = host ? host.code : student.code;
     $('roomCount').textContent = `${players.length}/25명 · 준비 ${players.filter((p) => p.ready).length}명`;
     $('roster').replaceChildren(...players.map((p) => {
       const li = document.createElement('li');
@@ -76,38 +153,42 @@ export function createLobby({ onPlay }) {
       return li;
     }));
     const me = players.find((p) => p.id === state.you);
-    $('readyButton').hidden = host;
+    $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
     $('botButton').hidden = !host || playing;
     $('startButton').hidden = !host || playing;
     $('startButton').disabled = players.length < 2 || players.some((p) => !p.ready);
     $('backButton').hidden = !host || !playing;
-    $('keyButton').hidden = !host;
+    $('leaveButton').textContent = host ? '로그아웃' : '나가기';
     $('roomHint').textContent = host
       ? (playing ? '게임이 진행 중입니다.' : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
       : '준비를 누르고 선생님이 시작하기를 기다리세요.';
   }
 
+  const auth = () => (host ? { p_code: host.code, p_host: host.key } : { p_code: student.code, p_token: student.token });
+
   async function refresh() {
     clearTimeout(timer);
-    const mine = session;
-    if (!mine) return;
+    const mine = version;
     try {
-      const next = await rpc('room_state', { p_code: mine.code, p_token: mine.token || null, p_host: mine.host || null });
-      if (session !== mine) return;
-      if (!next) { forget(mine.host ? '선생님 열쇠가 맞지 않습니다.' : '방에서 나왔습니다.'); return; }
+      const next = await rpc('room_state', auth());
+      if (mine !== version) return;
+      if (!next) {
+        if (host) openAccount();               // 승인 상태가 바뀜
+        else leaveStudent('방에서 나왔습니다.');
+        return;
+      }
       const wasPlaying = state && state.status === 'playing';
       state = next;
       message();
       draw();
-      if (!mine.host && state.status === 'playing') {
+      if (!host && state.status === 'playing') {
         if (!wasPlaying) { show('game'); onPlay(); }
       } else show('room');
     } catch (error) {
-      if (session === mine) message(error.message);
+      if (mine === version) message(error.message);
     }
-    clearTimeout(timer);
-    if (session === mine) timer = setTimeout(refresh, 2000);
+    if (mine === version) later(refresh, 2000);
   }
 
   // 단추를 연달아 눌러도 한 번만 보낸다.
@@ -118,8 +199,6 @@ export function createLobby({ onPlay }) {
     try { await work(); } catch (error) { message(error.message); }
     busy = false;
   }
-
-  const auth = () => (session.host ? { p_code: session.code, p_host: session.host } : { p_code: session.code, p_token: session.token });
   const act = (name, args = {}) => once(async () => { await rpc(name, { ...auth(), ...args }); await refresh(); });
 
   $('joinForm').onsubmit = (e) => {
@@ -130,18 +209,50 @@ export function createLobby({ onPlay }) {
         p_number: Number($('numberInput').value) || null,
         p_name: $('nameInput').value,
       });
-      session = { code: joined.code, token: joined.token };
-      saved.set(studentStore, 'brawl-student', session);
+      stop();
+      host = null;
+      student = { code: joined.code, token: joined.token };
+      saved.set(tabStore, 'brawl-student', student);
       await refresh();
     });
   };
-  $('createButton').onclick = () => once(async () => {
-    const made = await rpc('create_room');
-    session = { code: made.code, host: made.host_key };
-    saved.set(hostStore, 'brawl-host', session);
-    await refresh();
+  $('teacherButton').onclick = () => {
+    login = savedLogin();
+    if (login) openAccount(); else go('loginView');
+  };
+  $('loginForm').onsubmit = (e) => {
+    e.preventDefault();
+    once(async () => {
+      const result = await rpc('login', { p_id: $('loginId').value, p_password: $('loginPassword').value });
+      $('loginPassword').value = '';
+      forgetLogin();
+      login = { token: result.token };
+      // 관리자는 자동 로그인하지 않는다.
+      saved.set(result.role === 'teacher' && $('keepLogin').checked ? keepStore : tabStore, 'brawl-login', login);
+      await openAccount();
+    });
+  };
+  $('toSignup').onclick = () => go('signupView');
+  $('signupForm').onsubmit = (e) => {
+    e.preventDefault();
+    if ($('newPassword').value !== $('newPassword2').value) { message('비밀번호 두 칸이 서로 다릅니다.'); return; }
+    once(async () => {
+      await rpc('teacher_signup', { p_school: $('schoolInput').value, p_class: $('classInput').value,
+        p_id: $('newId').value, p_password: $('newPassword').value });
+      $('loginId').value = $('newId').value;
+      $('signupForm').reset();
+      go('loginView', '가입했습니다. 로그인해 주세요. 관리자 승인 뒤에 학급코드가 나옵니다.');
+    });
+  };
+  for (const button of document.querySelectorAll('[data-home]')) button.onclick = () => go('entry');
+  const logout = () => once(async () => {
+    stop();
+    await rpc('logout', { p_token: login.token });
+    forgetLogin();
+    go('entry');
   });
-  $('soloButton').onclick = () => { show('solo'); onPlay(); };
+  for (const button of document.querySelectorAll('[data-logout]')) button.onclick = logout;
+  $('soloButton').onclick = () => { go('solo'); onPlay(); };
   $('readyButton').onclick = () => {
     const me = state.players.find((p) => p.id === state.you);
     act('set_ready', { p_ready: !(me && me.ready) });
@@ -149,31 +260,15 @@ export function createLobby({ onPlay }) {
   $('botButton').onclick = () => act('host_add_bot');
   $('startButton').onclick = () => act('host_start');
   $('backButton').onclick = () => act('host_lobby');
-  // 선생님은 화면만 나가고(학급방은 남는다), 학생은 대기실 명단에서 빠진다(계정은 남는다).
-  $('leaveButton').onclick = () => once(async () => {
-    if (!session.host) { await rpc('leave_room', auth()); forget(''); return; }
-    clearTimeout(timer);
-    session = state = null;
-    show('entry');
-  });
-  // 선생님 열쇠: 다른 컴퓨터에서 같은 학급방을 여는 비밀 글자.
-  $('keyButton').onclick = async () => {
-    const key = `${session.code}:${session.host}`;
-    try { await navigator.clipboard.writeText(key); message('선생님 열쇠를 복사했습니다. 학생에게는 보여 주지 마세요.'); }
-    catch { window.prompt('이 선생님 열쇠를 복사해 두세요. 학생에게는 보여 주지 마세요.', key); }
+  $('leaveButton').onclick = () => {
+    if (host) logout();
+    else once(async () => { await rpc('leave_room', auth()); leaveStudent(''); });
   };
-  $('keyForm').onsubmit = (e) => {
-    e.preventDefault();
-    const [code, host] = $('keyInput').value.trim().split(':');
-    if (!code || !/^[0-9a-f-]{36}$/i.test(host || '')) { message('선생님 열쇠를 다시 확인해 주세요.'); return; }
-    session = { code: code.toUpperCase(), host };
-    saved.set(hostStore, 'brawl-host', session);
-    refresh();
-  };
-  $('resumeButton').onclick = () => { session = saved.get(hostStore, 'brawl-host'); if (session) refresh(); };
 
   show('entry');
-  session = saved.get(studentStore, 'brawl-student');     // 새로고침하면 이어서 입장
-  if (session) refresh();
+  student = saved.get(tabStore, 'brawl-student');        // 학생: 새로고침하면 이어서 입장
+  login = savedLogin();                                  // 선생님: 자동 로그인
+  if (student) refresh();
+  else if (login) openAccount();
   return lobby;
 }
