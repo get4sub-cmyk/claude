@@ -4,8 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>눈싸움 대난투</title>
+  <!-- 글씨체: 제목·단추는 주아, 본문은 Noto Sans KR. 못 받으면 기기 글씨체로 보인다. -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f5; font-family: sans-serif; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f5; font-family: var(--body); }
+    :root { --body: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; --display: 'Jua', var(--body);
+      --ink: #17324d; --gold: #ffd45c; --sky: #bfeaff; }
     canvas { display: block; }
     #floorBox { position: fixed; left: 12px; top: 12px; z-index: 1; padding: 6px 18px; border-radius: 12px; background: rgba(0,0,0,.65);
              border: 2px solid #ffd45c; color: #fff; font-size: 15px; }
@@ -82,29 +87,37 @@
              background: rgba(0,0,0,.65); color: #fff; font-size: 26px; font-weight: bold; font-variant-numeric: tabular-nums; }
     #timer.hurry { color: #ff6b57; }
     #result { position: fixed; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; text-align: center;
-              color: #fff; background: rgba(0,0,0,.55); font-size: 15px; }
-    #result .card { overflow: auto; display: flex; flex-direction: column; gap: 8px; width: min(760px, 94vw); max-height: 86vh; padding: 14px 16px;
-                    box-sizing: border-box; border-radius: 16px; background: rgba(16,38,62,.96); }
-    #resultTitle { font-size: 38px; color: #ffd45c; }
-    #awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
-    #awards li { flex: 1 1 130px; padding: 5px 8px; border-radius: 10px; background: rgba(255,255,255,.14); }
-    #awards b { display: block; }
-    #awards small { display: block; font-size: 11px; color: #bfeaff; word-break: keep-all; }
-    #result .scroll { overflow: auto; min-height: 90px; }
-    #ranking { width: 100%; border-collapse: collapse; }
-    #ranking th { position: sticky; top: 0; background: #1d456e; }
-    #ranking th, #ranking td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.15); white-space: nowrap; }
-    #ranking tr.me td { background: rgba(255,212,92,.28); font-weight: bold; }
+              color: #fff; background: rgba(8,22,40,.65); font-size: 16px; font-weight: 500; }
+    #result .card { overflow: auto; display: flex; flex-direction: column; gap: 10px; width: min(820px, 96vw); max-height: 90vh; padding: 16px 18px;
+                    box-sizing: border-box; border-radius: 22px; background: linear-gradient(#1c4470, #102640); border: 3px solid rgba(255,255,255,.22);
+                    box-shadow: 0 18px 40px rgba(0,0,0,.4); }
+    #resultTitle { font: 400 clamp(30px, 6vw, 46px)/1.2 var(--display); color: var(--gold); text-shadow: 0 4px 0 rgba(0,0,0,.35); word-break: keep-all; }
+    #awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    #awards li { flex: 1 1 140px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); }
+    #awards b { display: block; font: 400 18px/1.35 var(--display); word-break: keep-all; }
+    #awards small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--sky); word-break: keep-all; }
+    #result .scroll { overflow: auto; min-height: 120px; border-radius: 12px; background: rgba(0,0,0,.18); }
+    #ranking { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    #ranking th { position: sticky; top: 0; background: #2b5b8c; font: 400 16px var(--display); }
+    #ranking th, #ranking td { padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,.1); white-space: nowrap; }
+    #ranking tr:nth-child(odd) td { background: rgba(255,255,255,.05); }
+    #ranking tr.me td { background: rgba(255,212,92,.32); font-weight: 900; color: #fff6d5; }
+    #saved { font-weight: 700; color: var(--sky); }
     #saved:empty { display: none; }
-    #again { align-self: center; padding: 8px 20px; border: 0; border-radius: 10px; font: inherit; font-weight: bold; cursor: pointer; }
-    html body.over #roomBanner { top: auto; bottom: 8px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; z-index: 4; }
+    #resultHint { font-size: 14px; color: #cfe3f5; }
+    #again { align-self: center; padding: 10px 28px; border: 0; border-radius: 16px; background: #ffc93c; color: var(--ink); font: 400 20px var(--display); cursor: pointer; box-shadow: 0 5px 0 #c98a12; margin-bottom: 5px; }
+    html body.over #roomBanner { top: auto; bottom: 8px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; z-index: 4; max-width: none; white-space: nowrap; background: none; }
     html body.over #roomBanner span, html body.over #roomBanner br { display: none; }
+    html body.over #endButton { min-height: 48px; margin: 0; padding: 8px 24px; border: 0; border-radius: 16px; font: 400 18px var(--display); color: var(--ink); background: linear-gradient(#ffe27a, #ffc93c); box-shadow: 0 4px 0 #c98a12; cursor: pointer; }
     body.over #touch { display: none; }
-    body.over #result .card { max-height: 80vh; margin-bottom: 40px; }
+    body.over #result .card { max-height: 84vh; margin-bottom: 40px; }
+    @media (max-height: 520px) { #result .card { gap: 5px; padding: 8px 12px; } #resultTitle { font-size: 26px; } #awards { flex-wrap: nowrap; }
+      #awards li { flex: 1 1 0; padding: 4px; } #awards b { font-size: 13px; } #awards small { display: none; } }
+    @media (max-width: 560px) { #resultTitle { font-size: 24px; } #ranking { font-size: 13px; } #ranking th { font-size: 13px; } #ranking th, #ranking td { padding: 6px 2px; } }
     #pause { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
              color: #fff; background: rgba(0,0,0,.45); font-size: 22px; }
     #pause b { font-size: 48px; }
-    #lobby { position: fixed; inset: 0; z-index: 5; overflow: hidden; color: #17324d; text-align: center; }
+    #lobby { position: fixed; inset: 0; z-index: 5; overflow: hidden; color: var(--ink); text-align: center; font-weight: 500; }
     #lobby [hidden] { display: none !important; }
     #backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
     .snowfall { position: absolute; inset: 0; pointer-events: none; animation: fall 14s linear infinite;
@@ -114,28 +127,39 @@
     @keyframes fall { from { background-position: 0 0; } to { background-position: 230px 920px; } }
     #screens { position: absolute; inset: 0; overflow: auto; display: flex; }
     #screens > div { margin: auto; padding: 20px 12px; box-sizing: border-box; }
-    #lobby input, #lobby button { box-sizing: border-box; font: inherit; border-radius: 14px; padding: 12px 16px; }
-    #lobby input { border: 3px solid #fff; background: rgba(255,255,255,.95); text-align: center; box-shadow: 0 4px 0 rgba(23,50,77,.25); }
-    #lobby button { border: 0; background: #fff; color: #17324d; font-weight: bold; cursor: pointer; box-shadow: 0 5px 0 #8fa9c2; margin: 5px; }
+    #lobby input, #lobby button { box-sizing: border-box; font: 500 17px var(--body); border-radius: 16px; padding: 12px 18px; }
+    #lobby input { min-height: 52px; color: var(--ink); border: 3px solid #cfe6f8; background: #fff; text-align: center; box-shadow: inset 0 2px 4px rgba(23,50,77,.1); }
+    #lobby input:focus { outline: 0; border-color: #2f9bf0; box-shadow: 0 0 0 4px rgba(47,155,240,.3); }
+    #lobby input::placeholder { color: #7890a6; }
+    #lobby button { min-height: 46px; border: 0; background: #fff; color: var(--ink); font: 400 18px var(--display); cursor: pointer; box-shadow: 0 5px 0 #8fa9c2; margin: 5px; }
+    #lobby button:hover:not(:disabled) { filter: brightness(1.05); }
     #lobby button:active { transform: translateY(3px); box-shadow: 0 2px 0 #8fa9c2; }
-    #lobby button.main { background: #ffc93c; box-shadow: 0 5px 0 #c98a12; font-size: 20px; padding-inline: 30px; }
+    #lobby button:focus-visible { outline: 3px solid #2f9bf0; outline-offset: 2px; }
+    #lobby button.main { min-height: 54px; background: linear-gradient(#ffdc6b, #ffc12e); box-shadow: 0 5px 0 #c98a12; font-size: 23px; padding-inline: 34px; }
     #lobby button:disabled { opacity: .5; cursor: default; }
-    .logo { margin: 0 0 6px; font-size: clamp(46px, 9vw, 112px); font-weight: 900; color: #ffd45c; letter-spacing: 2px; line-height: 1.1;
-      -webkit-text-stroke: 10px #17324d; paint-order: stroke fill; text-shadow: 0 10px 0 rgba(23,50,77,.35); }
-    .tagline { display: inline-block; margin: 0 0 22px; padding: 6px 20px; border-radius: 20px; background: rgba(23,50,77,.75); font-size: 20px; font-weight: bold; color: #fff; }
-    .title { margin: 0 0 16px; font-size: 40px; color: #fff; -webkit-text-stroke: 7px #17324d; paint-order: stroke fill; }
-    #joinForm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-bottom: 16px; }
-    #joinForm input { width: 170px; }
+    .logo { margin: 0 0 8px; font: 400 clamp(46px, 9vw, 116px)/1.15 var(--display); color: var(--gold); letter-spacing: 2px;
+      -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; text-shadow: 0 10px 0 rgba(23,50,77,.35); }
+    .tagline { display: inline-block; margin: 0 0 20px; padding: 7px 22px; border-radius: 24px; background: rgba(23,50,77,.82); font: 400 clamp(16px, 2.4vw, 22px) var(--display); color: #fff; word-break: keep-all; }
+    .title { margin: 0 0 16px; font: 400 clamp(28px, 5vw, 40px)/1.25 var(--display); color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+    #joinForm, .form { background: rgba(255,255,255,.88); border: 3px solid #fff; border-radius: 26px; box-shadow: 0 10px 28px rgba(23,50,77,.25); }
+    #joinForm { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; width: fit-content; max-width: min(900px, 94vw); margin: 0 auto 14px; padding: 14px; }
+    #joinForm input { width: 156px; }
+    #joinForm button { margin: 0 0 5px; }
     #codeInput { letter-spacing: 3px; }
-    .codeState { min-height: 1.4em; margin: -2px 0 8px; font-weight: bold; color: #fff; text-shadow: 0 1px 3px #17324d; }
-    .codeState.taken { color: #ffd45c; }
-    .form { width: min(380px, 92vw); margin: 0 auto; }
+    #screens .codeState { width: fit-content; max-width: 92vw; min-height: 1.5em; margin: 0 auto 8px; padding: 2px 16px; border-radius: 14px; font-size: 15px; font-weight: 700; color: #fff; background: rgba(23,50,77,.8); word-break: keep-all; }
+    #screens .form .codeState { margin: -2px auto 10px; }
+    #screens .codeState:empty { display: none; }
+    #screens .codeState.taken { color: var(--gold); }
+    .form { width: min(420px, 92vw); margin: 0 auto 12px; padding: 18px 20px 12px; box-sizing: border-box; }
     .form input:not([type=checkbox]) { width: 100%; margin-bottom: 10px; }
-    .form label.check { display: block; margin: 2px 0 8px; font-size: 14px; font-weight: bold; color: #fff; text-shadow: 0 1px 3px #17324d; }
-    .form label.check input { box-shadow: none; }
+    .form label.check { display: block; margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); word-break: keep-all; }
+    .form label.check input { min-height: 0; box-shadow: none; width: 18px; height: 18px; vertical-align: middle; }
+    .form button.main { width: 100%; margin: 4px 0 8px; }
+    @media (max-height: 520px) { .logo { font-size: 44px; } .tagline { margin-bottom: 8px; font-size: 15px; } #joinForm { padding: 8px; } #lobby input { min-height: 42px; padding-block: 6px; }
+      .form { padding: 10px 14px 4px; } .form input:not([type=checkbox]) { margin-bottom: 6px; } .title { margin-bottom: 8px; } }
     .hero { position: absolute; bottom: 2vh; height: min(34vh, 22vw); pointer-events: none;
       filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 8px 8px rgba(23,50,77,.35)); }
-    #soundButton { position: absolute; left: 10px; top: 10px; z-index: 6; font-size: 14px !important; padding: 7px 12px !important; }
+    #lobby #soundButton { position: absolute; left: 10px; top: 10px; z-index: 6; min-height: 36px; margin: 0; font-size: 15px; padding: 6px 12px; }
     #room > :first-child > :first-child { margin-top: 40px; }
     #lobby[data-view=entry] #soundButton, #lobby[data-view=loginView] #soundButton, #lobby[data-view=signupView] #soundButton { display: none; }
     #lobby:not([data-view=entry]) .hero { display: none; }
@@ -146,7 +170,7 @@
     #teacherList span { flex: 1; }
     #teacherList em, .list em { font-style: normal; color: #7b8a99; }
     #teacherList em.ok { color: #1f9d3a; font-weight: bold; }
-    #screens > #room { margin: 0; padding: 12px 16px; width: 100%; height: 100%; display: flex; flex-direction: column; background: rgba(16,38,62,.72); color: #fff; }
+    #screens > #room { margin: 0; padding: 12px 18px; width: 100%; height: 100%; display: flex; flex-direction: column; background: rgba(13,33,56,.82); color: #fff; }
     .panel { position: absolute; inset: 0; z-index: 3; overflow: auto; padding: 12px 16px; background: rgba(16,38,62,.97); color: #fff; }
     .panelHead { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; }
     .panelHead .title { margin: 0; }
@@ -171,12 +195,14 @@
     #studentList span { flex: 1; font-weight: bold; }
     #studentList em { font-style: normal; color: #bfeaff; font-size: 13px; }
     #studentList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
-    .roomTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
-    #pinWarn { color: #ffd45c; font-weight: bold; }
-    .modeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; text-align: left; }
-    #lobby .modeRow button { padding: 7px 14px; font-size: 15px; }
-    #lobby .modeRow button.on { background: #ffd45c; box-shadow: 0 5px 0 #c98a12; opacity: 1; }
-    #modeHint { color: #bfeaff; font-weight: bold; margin-left: 6px; }
+    .roomTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+    #lobby .roomTabs button { margin: 0 0 5px; min-height: 42px; padding: 8px 16px; font-size: 17px; background: #e8f4ff; }
+    #pinWarn { color: var(--gold); font-weight: 700; word-break: keep-all; }
+    .modeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; text-align: left; }
+    .modeRow > b { font: 400 19px var(--display); margin-right: 2px; }
+    #lobby .modeRow button { margin: 0 0 5px; min-height: 42px; padding: 8px 18px; font-size: 17px; }
+    #lobby .modeRow button.on { background: linear-gradient(#ffdc6b, #ffc12e); box-shadow: 0 5px 0 #c98a12; outline: 3px solid #fff; opacity: 1; }
+    #modeHint { color: var(--sky); font-size: 15px; font-weight: 700; margin-left: 4px; word-break: keep-all; }
     .tag.red::before, .tag.blue::before { display: block; font-size: 11px; font-weight: bold; color: #fff; border-radius: 6px; width: max-content; margin: 0 auto 1px; padding: 0 6px; }
     .tag.red::before { content: '레드'; background: #e23c3c; }
     .tag.blue::before { content: '블루'; background: #2a74e0; }
@@ -189,28 +215,39 @@
     #teamIntro.blue { background: #2a74e0; }
     #teamIntro[hidden] { display: none; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
-    .roomHead > div { text-align: left; }
-    #roomTitle { font-size: 24px; }
-    #roomCode { font-size: 40px; font-weight: 900; letter-spacing: 6px; color: #ffd45c; margin: 0 8px; vertical-align: middle; }
+    .roomHead > div { text-align: left; font-size: 16px; }
+    .roomHead > div:last-child { display: flex; align-items: center; gap: 10px; font: 400 18px var(--display); }
+    #roomTitle { font: 400 30px var(--display); }
+    #roomCode { padding: 0 8px 0 16px; border-radius: 16px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,212,92,.6);
+      font: 400 44px/1.25 var(--display); letter-spacing: 8px; color: var(--gold); font-variant-numeric: tabular-nums; }
     #roster { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-      grid-auto-rows: minmax(96px, 1fr); gap: 8px; margin: 10px 0; }
+      grid-auto-rows: minmax(100px, 1fr); gap: 10px; margin: 10px 0; padding: 0 2px; }
     #roster li { position: relative; display: grid; grid-template-columns: 34% 1fr; grid-template-rows: 1fr auto auto 1fr; column-gap: 6px; min-height: 0;
-      padding: 4px 8px; border-radius: 14px; background: linear-gradient(#eaf6ff, #c7def2); color: #17324d; border: 4px solid transparent; text-align: left; overflow: hidden; }
+      padding: 4px 8px; border-radius: 18px; background: linear-gradient(#fff, #cfe5f7); color: var(--ink); border: 4px solid transparent; text-align: left; overflow: hidden; }
     #roster li img { grid-row: 1 / -1; width: 100%; height: 100%; min-height: 0; object-fit: contain; position: absolute; left: 0; top: 0; width: 34%; }
-    #roster li b { grid-column: 2; grid-row: 2; font-size: clamp(12px, 1.15vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #roster li small { grid-column: 2; grid-row: 3; color: #55708a; }
-    #roster li em { position: absolute; right: 6px; top: 4px; font-size: 13px; font-weight: bold; }
+    #roster li b { grid-column: 2; grid-row: 2; font: 400 clamp(16px, 1.5vw, 23px)/1.3 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #roster li small { grid-column: 2; grid-row: 3; font-size: 13px; color: #4a6680; }
+    #roster li em { position: absolute; right: 6px; top: 5px; padding: 0 9px; border-radius: 9px; background: rgba(23,50,77,.1); font: normal 400 14px/1.6 var(--display); }
     #roster li.ready { border-color: #3ecf5a; }
-    #roster li.ready em { color: #178a2e; }
+    #roster li.ready em { background: #1f9d3a; color: #fff; }
     #roster li.me { background: linear-gradient(#fff7d6, #ffe08a); }
-    #roster li.empty { display: grid; place-items: center; grid-template-columns: 1fr; grid-template-rows: 1fr; background: rgba(255,255,255,.08);
-      border: 2px dashed rgba(255,255,255,.3); color: rgba(255,255,255,.45); }
-    #lobby #roster button { position: absolute; right: 4px; bottom: 4px; margin: 0; padding: 2px 10px; border-radius: 8px; font-size: 12px;
+    #roster li.empty { display: grid; place-items: center; grid-template-columns: 1fr; grid-template-rows: 1fr; background: rgba(255,255,255,.05);
+      border: 2px dashed rgba(255,255,255,.22); color: rgba(255,255,255,.4); font-size: 14px; }
+    #lobby #roster button { position: absolute; right: 5px; bottom: 5px; min-height: 0; margin: 0; padding: 3px 12px; border-radius: 10px; font-size: 14px;
       background: #ff6b57; color: #fff; box-shadow: 0 2px 0 #a8372a; }
-    #roomHint { font-weight: bold; margin-bottom: 4px; }
-    #teacherJoin { display: inline-block; margin-right: 10px; font-weight: bold; }
-    #teacherJoin input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; box-shadow: none; }
-    #lobby #teacherName { width: 130px; margin-left: 8px; padding: 8px 10px; }
+    #lobby input[type=checkbox] { min-height: 0; padding: 0; border: 0; box-shadow: none; }
+    .roomHead > div:last-child, #inviteButton { white-space: nowrap; }
+    @media (max-width: 560px) { .roomHead > div:last-child { gap: 6px; font-size: 15px; } #roomCode { font-size: 30px; letter-spacing: 4px; padding: 0 6px 0 10px; } #inviteButton { font-size: 14px; padding-inline: 10px; } }
+    #roomHint { font-weight: 700; margin-bottom: 4px; word-break: keep-all; }
+    #teacherJoin { display: inline-block; margin-right: 10px; font-weight: 700; }
+    #teacherJoin input[type=checkbox] { min-height: 0; width: 22px; height: 22px; vertical-align: middle; box-shadow: none; }
+    #lobby #teacherName { width: 140px; min-height: 44px; margin-left: 8px; padding: 6px 10px; }
+    #lobby #leaveButton { background: rgba(255,255,255,.14); color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.45) inset; }
+    @media (max-height: 520px) {                              /* 가로로 든 휴대폰: 대기실 전체를 밀어 본다 */
+      #screens > #room { overflow: auto; padding-block: 6px; } #roomTitle { font-size: 20px; } #roomCode { font-size: 30px; }
+      #room > :first-child > :first-child { margin-top: 38px; } .roomTabs { margin-top: 2px; }
+      #roster { flex: none; overflow: visible; grid-auto-rows: 84px; } #room > :last-child { position: sticky; bottom: -6px; padding: 4px 0; background: #10263e; }
+      #roomHint { font-size: 13px; } #lobby #room button.main { min-height: 42px; font-size: 19px; } }
     body.player #roomBanner { top: 210px; bottom: auto; left: 12px; right: auto; }     /* 아이템 칸·조이스틱·체력창과 겹치지 않게 */
     body.player.touch #roomBanner { top: 120px; }
     #invite { position: absolute; inset: 0; z-index: 2; display: flex; background: rgba(10,25,45,.8); }
@@ -446,6 +483,7 @@
   <script>
     // 모듈을 불러오지 못해도 원인이 화면에 보이도록 한다.
     window.addEventListener('error', (e) => {
+      if (e.target && e.target.tagName === 'LINK') return;      // 글씨체를 못 받아도 게임은 그대로 한다
       const box = document.getElementById('error');
       const text = e.message || (e.target && e.target.src) || '파일을 불러오지 못했습니다';
       // 내용이 비어 있는 오류(앱의 파일 미리보기 등에서 생김)는 기록만 하고 화면을 가리지 않는다.
