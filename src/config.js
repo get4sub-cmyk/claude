@@ -26,6 +26,7 @@ export const CONFIG = {
     coatRack:  { w: 0.8, d: 0.8, h: 1.8 },
     umbrellas: { w: 0.5, d: 0.5, h: 0.6 },
     cushion:   { w: 0.8, d: 0.8, h: 0.2 },
+    easel:     { w: 1.0, d: 0.6, h: 1.6 },
   },
 
   color: {

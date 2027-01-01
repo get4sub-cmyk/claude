@@ -21,6 +21,17 @@ function seeded(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
+function sign(g, w, h, back, title, sub, color) {
+  g.fillStyle = back;
+  g.fillRect(0, 0, w, h);
+  g.textAlign = 'center';
+  g.fillStyle = color;
+  g.font = 'bold 60px sans-serif';
+  g.fillText(title, w / 2, h * 0.5);
+  g.font = '28px sans-serif';
+  g.fillText(sub, w / 2, h * 0.79);
+}
+
 const painters = {
   wood(g, w, h) {
     const rand = seeded(11);
@@ -91,6 +102,8 @@ const painters = {
     g.font = '28px sans-serif';
     g.fillText('발표 순서: 3 → 1 → 2', w / 2, h * 0.76);
   },
+  artBoard(g, w, h) { sign(g, w, h, '#3b3b52', '미술실', '물감은 제자리에', '#ffd166'); },
+  libraryBoard(g, w, h) { sign(g, w, h, '#5a3d2b', '도서실', '쉿! 조용히', '#ffffff'); },
   board(g, w, h) {
     g.fillStyle = '#2f5d46';
     g.fillRect(0, 0, w, h);
@@ -109,7 +122,7 @@ export function getTexture(name, repeatX = 1, repeatY = 1) {
   if (cache.has(key)) return cache.get(key);
 
   if (!cache.has(name)) {
-    const [w, h] = name === 'board' || name === 'whiteboard' ? [512, 192] : [SIZE, SIZE];
+    const [w, h] = /board/i.test(name) ? [512, 192] : [SIZE, SIZE];
     cache.set(name, makeCanvas(w, h, painters[name]));
   }
   const texture = cache.get(name).clone();

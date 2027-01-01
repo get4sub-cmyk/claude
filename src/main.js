@@ -86,6 +86,18 @@ function updatePlayer(dt) {
 const focus = new THREE.Vector3().copy(CONFIG.spawn);
 const target = new THREE.Vector3();
 
+// 내가 있는 층보다 위층은 숨긴다. 경계에서 깜빡이지 않게 올라갈 때와 내려갈 때 기준을 다르게 둔다.
+let level = 1;
+const label = document.getElementById('floor');
+function updateFloors() {
+  const h = CONFIG.floorHeight;
+  if (player.pos.y > level * h - 0.4) level += 1;
+  else if (player.pos.y < (level - 1) * h - 0.7) level -= 1;
+  level = THREE.MathUtils.clamp(level, 1, floors.length);
+  floors.forEach((f) => { f.group.visible = f.number <= level; });
+  label.textContent = `${level}층`;
+}
+
 function updateCamera(dt) {
   focus.lerp(player.pos, 1 - Math.exp(-CONFIG.camera.followSpeed * dt));
   offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
@@ -104,6 +116,7 @@ renderer.setAnimationLoop((now) => {
     pending -= CONFIG.fixedStep;
   }
   drawCharacter(player, groundBelow(player.pos, colliders), dt);
+  updateFloors();
   updateCamera(dt);
   renderer.render(scene, camera);
 });

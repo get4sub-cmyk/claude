@@ -38,6 +38,8 @@ export const FLOORS = [
   {
     floor: 1,
     baseY: 0,
+    // 계단: 앞(+z)에서 fromY, 뒤(-z)에서 toY
+    ramps: [{ x: 18, z: -4.5, w: 4, d: 9, fromY: 0, toY: 4 }],
     slabs: [
       { x: -11, z: -5, w: 18, d: 14, tex: 'wood' },  // 1-1 교실
       { x: 7,   z: -5, w: 18, d: 14, tex: 'parquet' },  // 1-2 교실
@@ -98,6 +100,62 @@ export const FLOORS = [
       { type: 'extinguisher', x: 4,   z: 7.55 },
       { type: 'bench',        x: 8,   z: 7.4 },
       { type: 'plant',        x: 15,  z: 7.4 },
+    ],
+  },
+  {
+    floor: 2,
+    baseY: 4,
+    slabs: [
+      { x: -11, z: -5,    w: 18, d: 14, tex: 'tile' },     // 미술실
+      { x: 5,   z: -5,    w: 14, d: 14, tex: 'parquet' },  // 도서실
+      { x: 14,  z: -5,    w: 4,  d: 14, tex: 'tile' },     // 계단 통로
+      { x: 18,  z: -10.5, w: 4,  d: 3,  tex: 'tile' },     // 계단참
+      { x: 0,   z: 5,     w: 40, d: 6,  tex: 'tile' },     // 복도
+    ],
+    walls: [
+      { x1: -20, z1: -12, x2: -2,  z2: -12, h: 3.2, tex: 'wallWarm' },
+      { x1: -2,  z1: -12, x2: 12,  z2: -12, h: 3.2 },
+      { x1: 12,  z1: -12, x2: 20,  z2: -12, h: 3.2 },
+      { x1: -20, z1: -12, x2: -20, z2: 8,   h: 2.0 },
+      { x1: 20,  z1: -12, x2: 20,  z2: 8,   h: 2.0 },
+      { x1: -20, z1: 8,   x2: 20,  z2: 8,   h: 0.5 },
+      { x1: -2,  z1: -12, x2: -2,  z2: 2,   h: 1.4 },
+      { x1: 12,  z1: -12, x2: 12,  z2: 2,   h: 1.4 },
+      { x1: 16,  z1: -9,  x2: 16,  z2: 2,   h: 1.0 },      // 계단 난간
+      ...wallWithDoors(2, -20, 20, 0.9, [
+        [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [7.8, 10.6], [12.15, 15.85],
+      ]),
+    ],
+    boards: [
+      { x: -11, z: -11.8, w: 8, tex: 'artBoard' },
+      { x: 5,   z: -11.8, w: 6, tex: 'libraryBoard' },
+    ],
+    clocks: [{ x: -5.3, z: -11.8 }],
+    notices: [{ x: -17, z: -11.8 }],
+    rugs: [{ x: 5, z: -1, r: 1.8, color: 0x8ac6a0 }],
+    props: [
+      // 미술실: 큰 작업대 4개와 이젤
+      ...[[-15, -6], [-8, -6], [-15, -1.5], [-8, -1.5]].flatMap(([x, z]) => [
+        { type: 'desk', x: x - 0.7, z }, { type: 'desk', x: x + 0.7, z },
+        { type: 'chair', x: x - 0.7, z: z + 0.85 }, { type: 'chair', x: x + 0.7, z: z + 0.85 },
+      ]),
+      { type: 'easel', x: -18.5, z: -8 },
+      { type: 'easel', x: -18.5, z: -4 },
+      { type: 'easel', x: -4,    z: -9.5 },
+      { type: 'teacher', x: -11, z: -9.8 },
+      // 도서실: 책장 줄과 독서 자리
+      ...[0, 4, 8].flatMap((x) => [{ type: 'bookshelf', x, z: -8.5 }, { type: 'bookshelf', x, z: -4.5 }]),
+      { type: 'bookshelf', x: 11.4, z: -6 },
+      { type: 'cushion', x: 4,   z: -1.4 },
+      { type: 'cushion', x: 6,   z: -0.4 },
+      { type: 'desk', x: 0.5, z: -0.5 },
+      { type: 'chair', x: 0.5, z: 0.35 },
+      { type: 'plant', x: 11,  z: 1.2 },
+      // 복도
+      { type: 'locker', x: -19.55, z: 5 },
+      { type: 'bench',  x: -9, z: 7.4 },
+      { type: 'water',  x: 4,  z: 7.4 },
+      { type: 'plant',  x: 19, z: 7.3 },
     ],
   },
 ];

@@ -271,11 +271,38 @@ const propBuilders = {
       box(group, 0.05, 0.16, 0.05, p.x - 0.14 + i * 0.14, y + 1.1, p.z + (i % 2) * 0.12 - 0.06, solid(0x333333));
     });
   },
+  easel(group, p, y, { h }) {
+    const wood = solid(0x9b6b43, 0.8);
+    for (const dx of [-0.35, 0.35]) box(group, 0.08, h, 0.08, p.x + dx, y + h / 2, p.z, wood);
+    box(group, 0.08, h, 0.08, p.x, y + h / 2, p.z - 0.25, wood);
+    box(group, 0.9, 0.75, 0.05, p.x, y + 1.05, p.z + 0.07, solid(0xfffdf5));
+    const rand = randomAt(p);
+    for (let i = 0; i < 4; i++) {
+      box(group, 0.2 + rand() * 0.2, 0.15 + rand() * 0.15, 0.02,
+        p.x - 0.25 + rand() * 0.5, y + 0.85 + rand() * 0.4, p.z + 0.11, solid(pick(rand, BOOK_COLORS)));
+    }
+  },
   cushion(group, p, y, { w, d, h }) {
     box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xf2c14e, 1));
     box(group, w * 0.6, 0.04, d * 0.6, p.x, y + h + 0.02, p.z, solid(0xfff1c9, 1));
   },
 };
+
+// 계단: 보이는 것은 계단, 충돌은 매끈한 경사면
+function addRamp(floor, r) {
+  const steps = 18;
+  const depth = r.d / steps;
+  for (let i = 0; i < steps; i++) {
+    const top = r.fromY + ((r.toY - r.fromY) * (i + 1)) / steps;
+    box(floor.group, r.w - CONFIG.wallThickness, 0.3, depth, r.x, floor.baseY + top - 0.15,
+      r.z + r.d / 2 - depth * (i + 0.5), solid(i % 2 ? 0xb9bfc4 : 0xa7adb3, 0.9));
+  }
+  floor.colliders.push({
+    type: 'ramp', fromY: floor.baseY + r.fromY, toY: floor.baseY + r.toY,
+    min: { x: r.x - r.w / 2, y: floor.baseY + r.fromY, z: r.z - r.d / 2 },
+    max: { x: r.x + r.w / 2, y: floor.baseY + r.toY, z: r.z + r.d / 2 },
+  });
+}
 
 function addProp(floor, p) {
   const size = CONFIG.prop[p.type];
@@ -287,6 +314,7 @@ export function buildMap(scene) {
   return FLOORS.map((data) => {
     const floor = { number: data.floor, baseY: data.baseY, group: new THREE.Group(), colliders: [] };
     data.slabs.forEach((s) => addSlab(floor, s));
+    (data.ramps || []).forEach((r) => addRamp(floor, r));
     data.walls.forEach((w) => addWall(floor, w));
     data.rugs.forEach((r) => addRug(floor, r));
     data.boards.forEach((b) => addBoard(floor, b));

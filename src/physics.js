@@ -14,7 +14,7 @@ function moveAxis(body, colliders, axis, delta) {
   const { pos } = body;
   pos[axis] += delta;
   for (const c of colliders) {
-    if (!overlapsXZ(pos, radius, c)) continue;
+    if (c.type === 'ramp' || !overlapsXZ(pos, radius, c)) continue;
     if (pos.y >= c.max.y - EPS || pos.y + height <= c.min.y + EPS) continue;
     if (body.grounded && c.max.y - pos.y <= stepUp) {   // 낮은 턱은 걸어서 오른다
       pos.y = c.max.y;
@@ -28,9 +28,23 @@ function moveAxis(body, colliders, axis, delta) {
 export function groundBelow(pos, colliders) {
   let top = -Infinity;
   for (const c of colliders) {
-    if (c.max.y <= pos.y + EPS && c.max.y > top && overlapsXZ(pos, CONFIG.character.radius, c)) top = c.max.y;
+    if (c.type === 'ramp') {
+      if (pos.x < c.min.x || pos.x > c.max.x || pos.z < c.min.z || pos.z > c.max.z) continue;
+      const h = c.fromY + ((c.max.z - pos.z) / (c.max.z - c.min.z)) * (c.toY - c.fromY);
+      if (h <= pos.y + CONFIG.character.stepUp && h > top) top = h;
+    } else if (c.max.y <= pos.y + EPS && c.max.y > top && overlapsXZ(pos, CONFIG.character.radius, c)) top = c.max.y;
   }
   return top;
+}
+
+// 위층 바닥을 머리로 뚫고 올라가지 않게 한다.
+function hitCeiling(body, colliders, dt) {
+  const { radius, height } = CONFIG.character;
+  const head = body.pos.y + height;
+  for (const c of colliders) {
+    if (c.type !== 'slab' || c.min.y < head - EPS || c.min.y > head + body.vel.y * dt) continue;
+    if (overlapsXZ(body.pos, radius, c)) body.vel.y = 0;
+  }
 }
 
 export function stepBody(body, colliders, dt) {
@@ -41,10 +55,14 @@ export function stepBody(body, colliders, dt) {
     moveAxis(body, colliders, 'z', body.vel.z * dt / count);
   }
 
+  const wasGrounded = body.grounded;
   body.vel.y -= CONFIG.gravity * dt;
+  if (body.vel.y > 0) hitCeiling(body, colliders, dt);
   const ground = groundBelow(body.pos, colliders);
   const nextY = body.pos.y + body.vel.y * dt;
-  if (body.vel.y <= 0 && nextY <= ground) {
+  // 계단을 내려갈 때 통통 튀지 않도록 낮은 차이는 바닥에 붙인다.
+  const stick = wasGrounded && body.pos.y - ground <= CONFIG.character.stepUp;
+  if (body.vel.y <= 0 && (nextY <= ground || stick)) {
     body.pos.y = ground;
     body.vel.y = 0;
     body.grounded = true;
