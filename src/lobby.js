@@ -28,7 +28,7 @@ const keepStore = () => window.localStorage;       // 자동 로그인
 export function createLobby({ onSolo, onHost, onGuest, onState }) {
   const $ = (id) => document.getElementById(id);
   const screen = $('lobby'), banner = $('roomBanner');
-  const views = ['entry', 'loginView', 'signupView', 'pendingView', 'adminView', 'room'];
+  const views = ['entry', 'loginView', 'signupView', 'codeView', 'pendingView', 'adminView', 'room'];
   const lobby = { blocking: true };
   let student = null;          // { code, token }
   let login = null;            // 선생님·관리자 로그인 { token }
@@ -90,6 +90,11 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
       if (mine !== version) return;
       if (!info) { forgetLogin(); go('loginView', '다시 로그인해 주세요.'); return; }
       if (info.role === 'admin') { await openAdmin(); return; }
+      if (info.status === 'approved' && !/^[0-9]{6}$/.test(info.code || '')) {   // 예전 영문 코드
+        show('codeView');
+        message();
+        return;
+      }
       if (info.status === 'approved') {
         host = { code: info.code, key: info.host_key, title: `${info.school} ${info.class_name}` };
         refresh();
@@ -98,7 +103,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
       host = null;
       show('pendingView');
       $('pendingText').textContent = info.status === 'pending'
-        ? `${info.school} ${info.class_name}: 관리자 승인을 기다리고 있습니다. 승인되면 학급코드가 나옵니다.`
+        ? `${info.school} ${info.class_name}: 관리자 승인을 기다리고 있습니다. 승인되면 학급방이 열립니다.`
         : `${info.school} ${info.class_name}: 승인되지 않은 계정입니다.`;
       message();
       later(openAccount, 5000);
@@ -266,7 +271,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     e.preventDefault();
     once(async () => {
       const joined = await rpc('join_room', {
-        p_code: $('codeInput').value.trim().toUpperCase(),
+        p_code: $('codeInput').value.trim(),
         p_number: Number($('numberInput').value) || null,
         p_name: $('nameInput').value,
       });
@@ -299,10 +304,11 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     if ($('newPassword').value !== $('newPassword2').value) { message('비밀번호 두 칸이 서로 다릅니다.'); return; }
     once(async () => {
       await rpc('teacher_signup', { p_school: $('schoolInput').value, p_class: $('classInput').value,
-        p_id: $('newId').value, p_password: $('newPassword').value });
+        p_id: $('newId').value, p_password: $('newPassword').value, p_code: $('newCode').value });
       $('loginId').value = $('newId').value;
       $('signupForm').reset();
-      go('loginView', '가입했습니다. 로그인해 주세요. 관리자 승인 뒤에 학급코드가 나옵니다.');
+      $('newCodeState').textContent = '';
+      go('loginView', '가입했습니다. 로그인해 주세요. 관리자가 승인하면 학급코드를 쓸 수 있습니다.');
     });
   };
   for (const button of document.querySelectorAll('[data-home]')) button.onclick = () => go('entry');
@@ -344,7 +350,36 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   // 홈 화면의 캐릭터들, QR로 들어온 경우 학급코드 채우기
   document.querySelectorAll('[data-hero]').forEach((img, i) => { img.src = portrait(shirtColor(Number(img.dataset.hero)), i % 2 === 0); });
   const invited = new URLSearchParams(window.location.search).get('code');
-  if (invited) $('codeInput').value = invited.toUpperCase().slice(0, 6);
+  if (invited) $('codeInput').value = invited.slice(0, 6);
+
+  // 학급코드를 치는 동안 중복인지 알려 준다.
+  function checkCode(input, output) {
+    const box = $(input), state = $(output);
+    box.addEventListener('input', async () => {
+      const code = box.value.replace(/\D/g, '').slice(0, 6);
+      box.value = code;
+      state.className = 'codeState';
+      state.textContent = code && code.length < 6 ? '숫자 6자리를 입력해 주세요.' : '';
+      if (code.length < 6) return;
+      try {
+        const free = await rpc('code_available', { p_code: code });
+        if (box.value !== code) return;                      // 그사이에 바뀜
+        state.className = free ? 'codeState' : 'codeState taken';
+        state.textContent = free ? '✅ 사용할 수 있는 코드입니다.' : '⚠️ 중복된 학급코드입니다.';
+      } catch { /* 보낼 때 다시 확인한다 */ }
+    });
+  }
+  checkCode('newCode', 'newCodeState');
+  checkCode('setCode', 'setCodeState');
+  $('codeForm').onsubmit = (e) => {
+    e.preventDefault();
+    once(async () => {
+      await rpc('teacher_set_code', { p_token: login.token, p_code: $('setCode').value });
+      $('codeForm').reset();
+      $('setCodeState').textContent = '';
+      await openAccount();
+    });
+  };
 
   show('entry');
   student = saved.get(tabStore, 'brawl-student');        // 학생: 새로고침하면 이어서 입장

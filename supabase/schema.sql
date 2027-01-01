@@ -390,3 +390,64 @@ begin
              'online', is_bot or seen_at > now() - interval '10 seconds') order by is_bot, number, joined_at)
     from public.players where room_code = r.code), '[]'::json));
 end $$;
+
+-- ===== 6차: 학급코드는 교사가 직접 정하는 숫자 6자리 =====
+create or replace function public.create_room() returns json language plpgsql security definer set search_path = '' as $$
+declare c text; k uuid;
+begin
+  if (select count(*) from public.rooms) >= 1000 then raise exception '더 이상 방을 만들 수 없습니다.'; end if;
+  loop
+    c := lpad(floor(random() * 1000000)::int::text, 6, '0');
+    begin
+      insert into public.rooms (code) values (c) returning host_key into k;
+      exit;
+    exception when unique_violation then
+    end;
+  end loop;
+  return json_build_object('code', c, 'host_key', k);
+end $$;
+
+-- 코드를 정해 방을 만든다. 이미 있으면 중복이라고 알린다.
+create function public.claim_code(p_code text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(p_code, '') !~ '^[0-9]{6}$' then raise exception '학급코드는 숫자 6자리로 정해 주세요.'; end if;
+  if (select count(*) from public.rooms) >= 1000 then raise exception '더 이상 방을 만들 수 없습니다.'; end if;
+  insert into public.rooms (code) values (p_code);
+exception when unique_violation then raise exception '중복된 학급코드입니다. 다른 번호를 정해 주세요.';
+end $$;
+revoke execute on function public.claim_code(text) from public, anon, authenticated;
+
+create function public.code_available(p_code text) returns boolean language sql security definer set search_path = '' as $$
+  select coalesce(p_code, '') ~ '^[0-9]{6}$' and not exists (select 1 from public.rooms where code = p_code);
+$$;
+
+-- p_code를 보내지 않는 예전 화면에서는 승인할 때 자동으로 만든다.
+drop function public.teacher_signup(text, text, text, text);
+create function public.teacher_signup(p_school text, p_class text, p_id text, p_password text, p_code text default null) returns void language plpgsql security definer set search_path = '' as $$
+declare s text := btrim(coalesce(p_school, '')); c text := btrim(coalesce(p_class, '')); i text := lower(btrim(coalesce(p_id, '')));
+begin
+  if char_length(s) < 2 or char_length(s) > 30 then raise exception '학교 이름은 2~30글자로 적어 주세요.'; end if;
+  if char_length(c) < 1 or char_length(c) > 20 then raise exception '반 이름은 1~20글자로 적어 주세요.'; end if;
+  if i !~ '^[a-z0-9_]{4,20}$' then raise exception '아이디는 영문, 숫자, _ 4~20자입니다.'; end if;
+  if char_length(coalesce(p_password, '')) < 6 or octet_length(p_password) > 72 then raise exception '비밀번호는 6자 이상 72자 이하입니다.'; end if;
+  if i in ('admin', 'get4sub') or exists (select 1 from public.admins where login_id = i) or exists (select 1 from public.teachers where login_id = i)
+    then raise exception '이미 사용 중인 아이디입니다.'; end if;
+  if (select count(*) from public.teachers where status = 'pending') >= 100 then raise exception '승인 대기가 많습니다. 관리자에게 알려 주세요.'; end if;
+  if p_code is not null then perform public.claim_code(p_code); end if;
+  insert into public.teachers (login_id, pass_hash, school, class_name, room_code)
+    values (i, extensions.crypt(p_password, extensions.gen_salt('bf')), s, c, p_code);
+end $$;
+
+-- 예전 영문 코드를 쓰는 승인된 선생님이 숫자 코드를 한 번 정한다. 학생 계정은 새 코드로 옮긴다.
+create function public.teacher_set_code(p_token uuid, p_code text) returns void language plpgsql security definer set search_path = '' as $$
+declare t public.teachers;
+begin
+  select t2.* into t from public.sessions s join public.teachers t2 on t2.id = s.teacher_id
+    where s.token = p_token and s.expires_at > now() and t2.status = 'approved' for update of t2;
+  if not found then raise exception '승인된 선생님만 할 수 있습니다.'; end if;
+  if t.room_code ~ '^[0-9]{6}$' then raise exception '학급코드가 이미 정해져 있습니다.'; end if;
+  perform public.claim_code(p_code);
+  update public.accounts set room_code = p_code where room_code = t.room_code;
+  update public.teachers set room_code = p_code where id = t.id;
+  delete from public.rooms where code = t.room_code;
+end $$;
