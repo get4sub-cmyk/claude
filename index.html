@@ -7,9 +7,12 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f5; font-family: sans-serif; }
     canvas { display: block; }
-    #hud { position: fixed; left: 12px; top: 12px; padding: 8px 12px; border-radius: 10px;
+    #floorBox { position: fixed; left: 12px; top: 12px; z-index: 1; padding: 6px 18px; border-radius: 12px; background: rgba(0,0,0,.65);
+             border: 2px solid #ffd45c; color: #fff; font-size: 15px; }
+    #floorBox b { font-size: 34px; color: #ffd45c; margin-left: 6px; vertical-align: middle; }
+    #hud { position: fixed; left: 12px; top: 76px; max-width: calc(100% - 40px); padding: 8px 12px; border-radius: 10px;
            background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
-    #error { position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
+    #error { z-index: 9; position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
              background: #b3261e; color: #fff; display: none; white-space: pre-wrap; }
     #status { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: 260px;
               padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; }
@@ -44,6 +47,26 @@
     #pause { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
              color: #fff; background: rgba(0,0,0,.45); font-size: 22px; }
     #pause b { font-size: 48px; }
+    #lobby { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; overflow: auto; background: rgba(20,40,60,.82); }
+    .card { width: min(420px, 92vw); margin: 16px 0; padding: 22px; border-radius: 18px; background: #fff; color: #222; text-align: center; }
+    .card h1 { margin: 0 0 14px; font-size: 26px; }
+    .card input, .card button { box-sizing: border-box; font: inherit; border-radius: 10px; padding: 10px 12px; }
+    .card input { width: 100%; margin-bottom: 8px; border: 2px solid #ccd6dd; text-align: center; }
+    .card button { border: 0; background: #e6edf2; cursor: pointer; margin: 4px 2px; }
+    .card button.main { background: #f2a93b; font-weight: bold; }
+    .card button:disabled { opacity: .45; cursor: default; }
+    #codeInput { text-transform: uppercase; letter-spacing: 4px; }
+    #roomCode { font-size: 44px; letter-spacing: 8px; font-weight: bold; }
+    #roster { list-style: none; margin: 10px 0; padding: 0; max-height: 42vh; overflow: auto; text-align: left; }
+    #roster li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #eee; }
+    #roster li.me { background: #fff4d6; }
+    #roster span { flex: 1; }
+    #roster em { font-style: normal; color: #888; }
+    #roster em.ok { color: #1f9d3a; font-weight: bold; }
+    #roster button { padding: 2px 8px; margin: 0; }
+    #lobbyMessage { min-height: 1.3em; color: #b3261e; margin: 8px 0 0; }
+    #roomBanner { position: fixed; right: 12px; bottom: 12px; z-index: 1; display: none; max-width: 220px; padding: 8px 12px;
+                  border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; }
     canvas { cursor: none; }
   </style>
   <script type="importmap">
@@ -51,7 +74,39 @@
   </script>
 </head>
 <body>
-  <div id="hud">8단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · M: 소리 끄기 · R: 다시 시작 · Shift: 대시 · F1: 충돌 상자 보기</div>
+  <div id="floorBox">지금 <b id="floor">1층</b></div>
+  <div id="hud">9단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · M: 소리 끄기 · R: 다시 시작 · Shift: 대시 · F1: 충돌 상자 보기</div>
+  <div id="lobby">
+    <div class="card">
+      <h1>학교 대난투 3D</h1>
+      <div id="entry">
+        <form id="joinForm" autocomplete="off">
+          <input id="codeInput" maxlength="6" placeholder="학급코드" required>
+          <input id="numberInput" type="number" min="1" max="99" placeholder="번호" required>
+          <input id="nameInput" maxlength="10" placeholder="이름" required>
+          <button class="main" type="submit">입장하기</button>
+        </form>
+        <hr>
+        <button id="createButton">선생님: 학급방 만들기</button>
+        <button id="resumeButton" hidden>내 방으로 돌아가기</button>
+        <button id="soloButton">혼자 연습</button>
+      </div>
+      <div id="room" hidden>
+        <div>학급코드</div>
+        <div id="roomCode"></div>
+        <div id="roomCount"></div>
+        <ul id="roster"></ul>
+        <div id="roomHint"></div>
+        <button id="readyButton" class="main">준비</button>
+        <button id="botButton">🤖 봇 추가</button>
+        <button id="startButton" class="main">게임 시작</button>
+        <button id="backButton" class="main">대기실로 돌아가기</button>
+        <button id="leaveButton">나가기</button>
+      </div>
+      <p id="lobbyMessage"></p>
+    </div>
+  </div>
+  <div id="roomBanner">지금은 각자 봇과 연습합니다. 친구와 함께 대전하는 기능은 다음 단계입니다.</div>
   <div id="error"></div>
   <div id="status">
     <div>내 체력 <span id="hp">100</span></div>

@@ -7,9 +7,12 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe3f5; font-family: sans-serif; }
     canvas { display: block; }
-    #hud { position: fixed; left: 12px; top: 12px; padding: 8px 12px; border-radius: 10px;
+    #floorBox { position: fixed; left: 12px; top: 12px; z-index: 1; padding: 6px 18px; border-radius: 12px; background: rgba(0,0,0,.65);
+             border: 2px solid #ffd45c; color: #fff; font-size: 15px; }
+    #floorBox b { font-size: 34px; color: #ffd45c; margin-left: 6px; vertical-align: middle; }
+    #hud { position: fixed; left: 12px; top: 76px; max-width: calc(100% - 40px); padding: 8px 12px; border-radius: 10px;
            background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
-    #error { position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
+    #error { z-index: 9; position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
              background: #b3261e; color: #fff; display: none; white-space: pre-wrap; }
     #status { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: 260px;
               padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; }
@@ -44,6 +47,26 @@
     #pause { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
              color: #fff; background: rgba(0,0,0,.45); font-size: 22px; }
     #pause b { font-size: 48px; }
+    #lobby { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; overflow: auto; background: rgba(20,40,60,.82); }
+    .card { width: min(420px, 92vw); margin: 16px 0; padding: 22px; border-radius: 18px; background: #fff; color: #222; text-align: center; }
+    .card h1 { margin: 0 0 14px; font-size: 26px; }
+    .card input, .card button { box-sizing: border-box; font: inherit; border-radius: 10px; padding: 10px 12px; }
+    .card input { width: 100%; margin-bottom: 8px; border: 2px solid #ccd6dd; text-align: center; }
+    .card button { border: 0; background: #e6edf2; cursor: pointer; margin: 4px 2px; }
+    .card button.main { background: #f2a93b; font-weight: bold; }
+    .card button:disabled { opacity: .45; cursor: default; }
+    #codeInput { text-transform: uppercase; letter-spacing: 4px; }
+    #roomCode { font-size: 44px; letter-spacing: 8px; font-weight: bold; }
+    #roster { list-style: none; margin: 10px 0; padding: 0; max-height: 42vh; overflow: auto; text-align: left; }
+    #roster li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #eee; }
+    #roster li.me { background: #fff4d6; }
+    #roster span { flex: 1; }
+    #roster em { font-style: normal; color: #888; }
+    #roster em.ok { color: #1f9d3a; font-weight: bold; }
+    #roster button { padding: 2px 8px; margin: 0; }
+    #lobbyMessage { min-height: 1.3em; color: #b3261e; margin: 8px 0 0; }
+    #roomBanner { position: fixed; right: 12px; bottom: 12px; z-index: 1; display: none; max-width: 220px; padding: 8px 12px;
+                  border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; }
     canvas { cursor: none; }
   </style>
   <script type="importmap">
@@ -51,7 +74,39 @@
   </script>
 </head>
 <body>
-  <div id="hud">8단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · M: 소리 끄기 · R: 다시 시작 · Shift: 대시 · F1: 충돌 상자 보기</div>
+  <div id="floorBox">지금 <b id="floor">1층</b></div>
+  <div id="hud">9단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · M: 소리 끄기 · R: 다시 시작 · Shift: 대시 · F1: 충돌 상자 보기</div>
+  <div id="lobby">
+    <div class="card">
+      <h1>학교 대난투 3D</h1>
+      <div id="entry">
+        <form id="joinForm" autocomplete="off">
+          <input id="codeInput" maxlength="6" placeholder="학급코드" required>
+          <input id="numberInput" type="number" min="1" max="99" placeholder="번호" required>
+          <input id="nameInput" maxlength="10" placeholder="이름" required>
+          <button class="main" type="submit">입장하기</button>
+        </form>
+        <hr>
+        <button id="createButton">선생님: 학급방 만들기</button>
+        <button id="resumeButton" hidden>내 방으로 돌아가기</button>
+        <button id="soloButton">혼자 연습</button>
+      </div>
+      <div id="room" hidden>
+        <div>학급코드</div>
+        <div id="roomCode"></div>
+        <div id="roomCount"></div>
+        <ul id="roster"></ul>
+        <div id="roomHint"></div>
+        <button id="readyButton" class="main">준비</button>
+        <button id="botButton">🤖 봇 추가</button>
+        <button id="startButton" class="main">게임 시작</button>
+        <button id="backButton" class="main">대기실로 돌아가기</button>
+        <button id="leaveButton">나가기</button>
+      </div>
+      <p id="lobbyMessage"></p>
+    </div>
+  </div>
+  <div id="roomBanner">지금은 각자 봇과 연습합니다. 친구와 함께 대전하는 기능은 다음 단계입니다.</div>
   <div id="error"></div>
   <div id="status">
     <div>내 체력 <span id="hp">100</span></div>
@@ -75,6 +130,8 @@
 import * as THREE from 'three';
 // 수치 모음. 밸런스와 화면 설정은 이 파일만 고친다.
 const CONFIG = {
+  // 공개용 주소와 키(브라우저에 넣어도 되는 값). 데이터는 supabase/schema.sql의 함수로만 접근한다.
+  supabase: { url: 'https://accabenydpyevogjrflh.supabase.co', key: 'sb_publishable_o-lHBVdOBWMf-D8NCtN9ww_Vi4G8K6l' },
   floorHeight: 4.0,
   slabThickness: 0.3,
   wallThickness: 0.3,
@@ -2447,6 +2504,168 @@ function createBot(nav, colliders) {
 
   return { update, reset };
 }
+// 학급방 입장 화면과 대기실. 명단은 Supabase 함수로 2초마다 읽는다.
+
+async function rpc(name, args = {}) {
+  const res = await fetch(`${CONFIG.supabase.url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: CONFIG.supabase.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new Error((data && data.message) || '서버에 연결하지 못했습니다.');
+  return data;
+}
+
+const saved = {
+  get(store, key) { try { return JSON.parse(store().getItem(key)); } catch { return null; } },
+  set(store, key, value) { try { value ? store().setItem(key, JSON.stringify(value)) : store().removeItem(key); } catch { /* 저장 불가 */ } },
+};
+const studentStore = () => window.sessionStorage;    // 탭마다 따로: 한 컴퓨터에서 시험 가능
+const hostStore = () => window.localStorage;         // 선생님은 창을 닫았다 열어도 방 유지
+
+function createLobby({ onPlay }) {
+  const $ = (id) => document.getElementById(id);
+  const screen = $('lobby'), banner = $('roomBanner');
+  const lobby = { blocking: true };
+  let session = null;          // { code, token } 또는 { code, host }
+  let state = null;
+  let timer = 0;
+  let busy = false;
+
+  const message = (text = '') => { $('lobbyMessage').textContent = text; };
+
+  function show(view) {                     // 'entry' | 'room' | 'game' | 'solo'
+    const playing = view === 'game' || view === 'solo';
+    lobby.blocking = !playing;
+    screen.style.display = playing ? 'none' : 'grid';
+    banner.style.display = view === 'game' ? 'block' : 'none';
+    $('entry').hidden = view !== 'entry';
+    $('room').hidden = view !== 'room';
+    if (playing && document.activeElement) document.activeElement.blur();
+  }
+
+  function forget(text) {
+    clearTimeout(timer);
+    if (session) saved.set(session.host ? hostStore : studentStore, session.host ? 'brawl-host' : 'brawl-student', null);
+    session = state = null;
+    show('entry');
+    message(text);
+  }
+
+  function draw() {
+    const host = !!session.host;
+    const players = state.players;
+    const playing = state.status === 'playing';
+    $('roomCode').textContent = session.code;
+    $('roomCount').textContent = `${players.length}명 · 준비 ${players.filter((p) => p.ready).length}명`;
+    $('roster').replaceChildren(...players.map((p) => {
+      const li = document.createElement('li');
+      if (p.id === state.you) li.className = 'me';
+      const who = document.createElement('span');
+      who.textContent = p.bot ? `🤖 ${p.name}` : `${p.number}번 ${p.name}`;
+      const mark = document.createElement('em');
+      mark.textContent = !p.online ? '연결 끊김' : p.ready ? '준비' : '대기';
+      mark.className = p.online && p.ready ? 'ok' : '';
+      li.append(who, mark);
+      if (host) {
+        const remove = document.createElement('button');
+        remove.textContent = '✕';
+        remove.title = '내보내기';
+        remove.onclick = () => act('host_remove', { p_id: p.id });
+        li.append(remove);
+      }
+      return li;
+    }));
+    const me = players.find((p) => p.id === state.you);
+    $('readyButton').hidden = host;
+    $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
+    $('botButton').hidden = !host || playing;
+    $('startButton').hidden = !host || playing;
+    $('startButton').disabled = players.length < 2 || players.some((p) => !p.ready);
+    $('backButton').hidden = !host || !playing;
+    $('leaveButton').textContent = host ? '방 닫기' : '나가기';
+    $('roomHint').textContent = host
+      ? (playing ? '게임이 진행 중입니다.' : '학급코드를 알려 주세요. 모두 준비하면 시작할 수 있습니다.')
+      : '준비를 누르고 선생님이 시작하기를 기다리세요.';
+  }
+
+  async function refresh() {
+    clearTimeout(timer);
+    const mine = session;
+    if (!mine) return;
+    try {
+      const next = await rpc('room_state', { p_code: mine.code, p_token: mine.token || null, p_host: mine.host || null });
+      if (session !== mine) return;
+      if (!next) { forget('방이 닫혔거나 방에서 나왔습니다.'); return; }
+      const wasPlaying = state && state.status === 'playing';
+      state = next;
+      message();
+      draw();
+      if (!mine.host && state.status === 'playing') {
+        if (!wasPlaying) { show('game'); onPlay(); }
+      } else show('room');
+    } catch (error) {
+      if (session === mine) message(error.message);
+    }
+    clearTimeout(timer);
+    if (session === mine) timer = setTimeout(refresh, 2000);
+  }
+
+  // 단추를 연달아 눌러도 한 번만 보낸다.
+  async function once(work) {
+    if (busy) return;
+    busy = true;
+    message();
+    try { await work(); } catch (error) { message(error.message); }
+    busy = false;
+  }
+
+  const auth = () => (session.host ? { p_code: session.code, p_host: session.host } : { p_code: session.code, p_token: session.token });
+  const act = (name, args = {}) => once(async () => { await rpc(name, { ...auth(), ...args }); await refresh(); });
+
+  $('joinForm').onsubmit = (e) => {
+    e.preventDefault();
+    once(async () => {
+      const joined = await rpc('join_room', {
+        p_code: $('codeInput').value.trim().toUpperCase(),
+        p_number: Number($('numberInput').value) || null,
+        p_name: $('nameInput').value,
+      });
+      session = { code: joined.code, token: joined.token };
+      saved.set(studentStore, 'brawl-student', session);
+      await refresh();
+    });
+  };
+  $('createButton').onclick = () => once(async () => {
+    const made = await rpc('create_room');
+    session = { code: made.code, host: made.host_key };
+    saved.set(hostStore, 'brawl-host', session);
+    await refresh();
+  });
+  $('soloButton').onclick = () => { show('solo'); onPlay(); };
+  $('readyButton').onclick = () => {
+    const me = state.players.find((p) => p.id === state.you);
+    act('set_ready', { p_ready: !(me && me.ready) });
+  };
+  $('botButton').onclick = () => act('host_add_bot');
+  $('startButton').onclick = () => act('host_start');
+  $('backButton').onclick = () => act('host_lobby');
+  $('leaveButton').onclick = () => once(async () => {
+    if (session.host && !window.confirm('방을 닫으면 모두 나가게 됩니다. 닫을까요?')) return;
+    await rpc(session.host ? 'host_close' : 'leave_room', auth());
+    forget('');
+  });
+  const hosted = saved.get(hostStore, 'brawl-host');
+  $('resumeButton').hidden = !hosted;
+  $('resumeButton').onclick = () => { session = saved.get(hostStore, 'brawl-host'); if (session) refresh(); };
+
+  show('entry');
+  session = saved.get(studentStore, 'brawl-student');     // 새로고침하면 이어서 입장
+  if (session) refresh();
+  return lobby;
+}
 // 장면, 조명, 카메라, 게임 루프
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -2597,6 +2816,7 @@ function setPaused(value) {
 const pointer = new THREE.Vector2();
 
 window.addEventListener('keydown', (e) => {
+  if (lobby.blocking) return;                               // 입력창에 글을 쓰는 중
   audio.unlock();
   if (e.code === 'KeyM' && !e.repeat) audio.toggleMute();
   if (e.code === 'F1') {
@@ -2620,7 +2840,7 @@ const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.cl
 window.addEventListener('pointermove', place);
 window.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (e.button !== 0 || paused) return;
+  if (e.button !== 0 || paused || lobby.blocking) return;
   place(e);
   clicked = true;
 });
@@ -2844,6 +3064,8 @@ function updateCamera(dt) {
   camera.updateMatrixWorld();
 }
 
+const lobby = createLobby({ onPlay: () => { setPaused(false); keys.clear(); restart(); audio.unlock(); } });
+
 updateCamera(1);
 let last = performance.now();
 let pending = 0;
@@ -2851,7 +3073,7 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
   updateAim();
-  const step = paused ? 0 : dt * CONFIG.gameSpeed;
+  const step = paused || lobby.blocking ? 0 : dt * CONFIG.gameSpeed;
   pending += step;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
     update(CONFIG.fixedStep);
@@ -2865,7 +3087,7 @@ renderer.setAnimationLoop((now) => {
   gimmicks.draw(level);
   updateCamera(step);
   updateFloors();
-  audio.setMusic(paused || winner ? 0 : level);
+  audio.setMusic(paused || winner || lobby.blocking ? 0 : level);
   updateHud();
   updateEffects(step);
   renderer.render(scene, camera);

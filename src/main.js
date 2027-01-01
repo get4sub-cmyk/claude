@@ -10,6 +10,7 @@ import { createNav, createBot } from './bot.js';
 import { createAudio } from './audio.js';
 import { createIce } from './ice.js';
 import { createGimmicks, inGym } from './gimmicks.js';
+import { createLobby } from './lobby.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -159,6 +160,7 @@ function setPaused(value) {
 const pointer = new THREE.Vector2();
 
 window.addEventListener('keydown', (e) => {
+  if (lobby.blocking) return;                               // 입력창에 글을 쓰는 중
   audio.unlock();
   if (e.code === 'KeyM' && !e.repeat) audio.toggleMute();
   if (e.code === 'F1') {
@@ -182,7 +184,7 @@ const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.cl
 window.addEventListener('pointermove', place);
 window.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (e.button !== 0 || paused) return;
+  if (e.button !== 0 || paused || lobby.blocking) return;
   place(e);
   clicked = true;
 });
@@ -406,6 +408,8 @@ function updateCamera(dt) {
   camera.updateMatrixWorld();
 }
 
+const lobby = createLobby({ onPlay: () => { setPaused(false); keys.clear(); restart(); audio.unlock(); } });
+
 updateCamera(1);
 let last = performance.now();
 let pending = 0;
@@ -413,7 +417,7 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
   updateAim();
-  const step = paused ? 0 : dt * CONFIG.gameSpeed;
+  const step = paused || lobby.blocking ? 0 : dt * CONFIG.gameSpeed;
   pending += step;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
     update(CONFIG.fixedStep);
@@ -427,7 +431,7 @@ renderer.setAnimationLoop((now) => {
   gimmicks.draw(level);
   updateCamera(step);
   updateFloors();
-  audio.setMusic(paused || winner ? 0 : level);
+  audio.setMusic(paused || winner || lobby.blocking ? 0 : level);
   updateHud();
   updateEffects(step);
   renderer.render(scene, camera);
