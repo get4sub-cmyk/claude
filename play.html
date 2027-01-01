@@ -133,7 +133,11 @@
     .form input:not([type=checkbox]) { width: 100%; margin-bottom: 10px; }
     .form label.check { display: block; margin: 2px 0 8px; font-size: 14px; font-weight: bold; color: #fff; text-shadow: 0 1px 3px #17324d; }
     .form label.check input { box-shadow: none; }
-    .hero { position: absolute; bottom: 2vh; height: 30vh; pointer-events: none; }
+    .hero { position: absolute; bottom: 2vh; height: min(34vh, 22vw); pointer-events: none;
+      filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 8px 8px rgba(23,50,77,.35)); }
+    #soundButton { position: absolute; left: 10px; top: 10px; z-index: 6; font-size: 14px !important; padding: 7px 12px !important; }
+    #room > :first-child > :first-child { margin-top: 40px; }
+    #lobby[data-view=entry] #soundButton, #lobby[data-view=loginView] #soundButton, #lobby[data-view=signupView] #soundButton { display: none; }
     #lobby:not([data-view=entry]) .hero { display: none; }
     #pendingText { font-size: 22px; font-weight: bold; color: #fff; text-shadow: 0 2px 4px #17324d; max-width: 640px; }
     .list { list-style: none; padding: 0; }
@@ -237,25 +241,30 @@
   <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · T 아이템 · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c9e"/><stop offset=".6" stop-color="#8fb4e0"/><stop offset="1" stop-color="#ffd9b8"/></linearGradient></defs>
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5fd0"/><stop offset=".4" stop-color="#2f9bf0"/><stop offset=".65" stop-color="#a6e4ff"/></linearGradient>
+        <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd6f5"/><stop offset="1" stop-color="#1f8fd8"/></linearGradient>
+        <radialGradient id="packed" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#bfe4ff"/></radialGradient></defs>
       <rect width="1600" height="900" fill="url(#sky)"/>
-      <circle cx="1350" cy="140" r="58" fill="#fff6cf"/>
-      <path d="M0 620Q250 500 520 610T1100 590T1600 570V900H0Z" fill="#b9d3ee"/>
-      <rect x="390" y="370" width="820" height="300" fill="#d9775a"/>
-      <rect x="376" y="350" width="848" height="28" rx="12" fill="#fff"/>
-      <rect x="716" y="270" width="168" height="400" fill="#c9634a"/>
-      <path d="M698 284 800 190 902 284Z" fill="#7a4a3a"/><path d="M698 284 800 190 902 284" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round"/>
-      <path d="M800 190V130" stroke="#7a4a3a" stroke-width="7"/><path d="M804 132 864 148 804 166Z" fill="#ff5d5d"/>
-      <circle cx="800" cy="330" r="42" fill="#fff" stroke="#7a4a3a" stroke-width="8"/><path d="M800 330V302M800 330 822 340" stroke="#17324d" stroke-width="6" stroke-linecap="round"/>
-      <rect x="420" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="520" y="392" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="620" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="916" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1016" y="392" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1116" y="392" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="420" y="476" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="520" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="620" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="916" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1016" y="476" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="1116" y="476" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="420" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="520" y="560" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/><rect x="620" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="916" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1016" y="560" width="64" height="52" rx="5" fill="#ffe39a" stroke="#7a4a3a" stroke-width="5"/><rect x="1116" y="560" width="64" height="52" rx="5" fill="#bfe6ff" stroke="#7a4a3a" stroke-width="5"/>
-      <path d="M752 670V570Q800 522 848 570V670Z" fill="#6b4a33"/><path d="M800 550V670" stroke="#4a3222" stroke-width="5"/>
-      <g transform="translate(150 640) scale(1.3)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g><g transform="translate(300 670) scale(0.9)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g><g transform="translate(1330 650) scale(1.2)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g><g transform="translate(1480 685) scale(0.85)"><rect x="-9" y="60" width="18" height="36" fill="#6b4a33"/><path d="M0-70 52 10H24L66 66H-66L-24 10H-52Z" fill="#2f6b55"/><path d="M0-70 26-30Q0-14-26-30Z" fill="#fff"/></g>
-      <path d="M0 690Q380 640 800 672T1600 660V900H0Z" fill="#fff"/>
-      <path d="M0 790Q420 745 900 790T1600 775V900H0Z" fill="#e6f1fb"/>
+      <g transform="translate(160 170) scale(1.15)" opacity="1"><g fill="#a8dcff" transform="translate(6 12)"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g><g fill="#fff"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g></g><g transform="translate(1290 120) scale(0.95)" opacity="1"><g fill="#a8dcff" transform="translate(6 12)"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g><g fill="#fff"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g></g><g transform="translate(620 80) scale(0.6)" opacity="0.9"><g fill="#a8dcff" transform="translate(6 12)"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g><g fill="#fff"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g></g><g transform="translate(1010 300) scale(0.5)" opacity="0.85"><g fill="#a8dcff" transform="translate(6 12)"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g><g fill="#fff"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g></g><g transform="translate(60 370) scale(0.7)" opacity="0.9"><g fill="#a8dcff" transform="translate(6 12)"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g><g fill="#fff"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g></g><g transform="translate(1500 320) scale(0.8)" opacity="0.95"><g fill="#a8dcff" transform="translate(6 12)"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g><g fill="#fff"><circle cx="0" cy="0" r="60"/><circle cx="55" cy="-22" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="12" r="42"/><circle cx="-48" cy="14" r="40"/><rect x="-75" y="8" width="280" height="50" rx="25"/></g></g>
+      <path d="M0 540 150 400 250 478 380 352 540 520 660 450 780 540 900 430 1040 525 1180 420 1300 500 1440 370 1600 505V640H0Z" fill="#7fc0ee"/>
+      <path d="M380 352 424 398 398 392 380 414 358 392 336 398ZM150 400 184 428 160 424 146 442 132 420 116 432ZM1440 370 1478 404 1452 400 1436 418 1422 396 1406 404Z" fill="#fff"/>
+      <path d="M0 565Q220 505 470 560T940 548T1600 540V900H0Z" fill="#d4f0ff"/>
+      <g><rect x="1160" y="452" width="290" height="104" fill="#e0805f"/><rect x="1150" y="440" width="310" height="16" rx="8" fill="#fff"/><rect x="1282" y="420" width="46" height="136" fill="#c9634a"/><path d="M1272 426 1305 386 1338 426Z" fill="#fff"/><path d="M1305 388V362" stroke="#5b4636" stroke-width="4"/><path d="M1307 363 1334 372 1307 381Z" fill="#ff5d5d"/><rect x="1180" y="470" width="26" height="22" rx="3" fill="#dff4ff"/><rect x="1216" y="470" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1252" y="470" width="26" height="22" rx="3" fill="#dff4ff"/><rect x="1340" y="470" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1376" y="470" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1412" y="470" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1180" y="504" width="26" height="22" rx="3" fill="#dff4ff"/><rect x="1216" y="504" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1252" y="504" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1340" y="504" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1376" y="504" width="26" height="22" rx="3" fill="#ffe39a"/><rect x="1412" y="504" width="26" height="22" rx="3" fill="#dff4ff"/></g>
+      <g transform="translate(1115 520) scale(0.8)"><rect x="-7" y="44" width="14" height="24" fill="#5b4636"/><path d="M0-58 38 4H18L48 48H-48L-18 4H-38Z" fill="#2c7a86"/><path d="M0-58 19-27Q0-14-19-27Z" fill="#fff"/></g><g transform="translate(1495 520) scale(0.9)"><rect x="-7" y="44" width="14" height="24" fill="#5b4636"/><path d="M0-58 38 4H18L48 48H-48L-18 4H-38Z" fill="#2c7a86"/><path d="M0-58 19-27Q0-14-19-27Z" fill="#fff"/></g><g transform="translate(1545 548) scale(0.65)"><rect x="-7" y="44" width="14" height="24" fill="#5b4636"/><path d="M0-58 38 4H18L48 48H-48L-18 4H-38Z" fill="#2c7a86"/><path d="M0-58 19-27Q0-14-19-27Z" fill="#fff"/></g><g transform="translate(95 545) scale(1)"><rect x="-7" y="44" width="14" height="24" fill="#5b4636"/><path d="M0-58 38 4H18L48 48H-48L-18 4H-38Z" fill="#2c7a86"/><path d="M0-58 19-27Q0-14-19-27Z" fill="#fff"/></g><g transform="translate(160 565) scale(0.7)"><rect x="-7" y="44" width="14" height="24" fill="#5b4636"/><path d="M0-58 38 4H18L48 48H-48L-18 4H-38Z" fill="#2c7a86"/><path d="M0-58 19-27Q0-14-19-27Z" fill="#fff"/></g><g transform="translate(520 528) scale(0.55)"><rect x="-7" y="44" width="14" height="24" fill="#5b4636"/><path d="M0-58 38 4H18L48 48H-48L-18 4H-38Z" fill="#2c7a86"/><path d="M0-58 19-27Q0-14-19-27Z" fill="#fff"/></g><g transform="translate(560 540) scale(0.42)"><rect x="-7" y="44" width="14" height="24" fill="#5b4636"/><path d="M0-58 38 4H18L48 48H-48L-18 4H-38Z" fill="#2c7a86"/><path d="M0-58 19-27Q0-14-19-27Z" fill="#fff"/></g>
+      <path d="M742 556Q690 590 780 625T700 705Q560 770 520 900H1130Q1060 780 900 720T905 640Q930 600 800 556Z" fill="url(#ice)"/>
+      <path d="M742 556Q690 590 780 625T700 705Q560 770 520 900M800 556Q930 600 905 640T900 720Q1060 780 1130 900" fill="none" stroke="#fff" stroke-width="14"/>
+      <path d="M800 640l60 8M760 745l90-6M700 820l130 10M880 800l60 14" stroke="#d9f5ff" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+      <path d="M0 700Q180 640 380 700Q520 745 600 900H0ZM1600 690Q1420 630 1230 700Q1100 752 1040 900H1600Z" fill="#fff"/>
+      <path d="M0 810Q200 760 420 830L470 900H0ZM1600 800Q1390 755 1200 832L1160 900H1600Z" fill="#dcefff"/>
+      <g stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"><path d="M196 327l-66 33"/><path d="M184 302l-66 33"/><path d="M209 352l-66 33"/></g><circle cx="250" cy="300" r="46" fill="url(#packed)" stroke="#5aa9e6" stroke-width="3"/><circle cx="236" cy="284" r="8" fill="#fff"/><g stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".8"><path d="M1438 295l84 37"/><path d="M1424 326l84 37"/><path d="M1452 264l84 37"/></g><circle cx="1370" cy="265" r="58" fill="url(#packed)" stroke="#5aa9e6" stroke-width="3"/><circle cx="1353" cy="245" r="10" fill="#fff"/><g stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"><path d="M1215 189l31 23"/><path d="M1206 200l31 23"/><path d="M1224 177l31 23"/></g><circle cx="1190" cy="170" r="24" fill="url(#packed)" stroke="#5aa9e6" stroke-width="3"/><circle cx="1183" cy="162" r="4" fill="#fff"/><g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M430 210l-25 25"/><path d="M421 201l-25 25"/><path d="M439 219l-25 25"/></g><circle cx="450" cy="190" r="22" fill="url(#packed)" stroke="#5aa9e6" stroke-width="3"/><circle cx="443" cy="182" r="4" fill="#fff"/><g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M82 565l-29 6"/><path d="M79 554l-29 6"/><path d="M84 575l-29 6"/></g><circle cx="105" cy="560" r="18" fill="url(#packed)" stroke="#5aa9e6" stroke-width="3"/><circle cx="100" cy="554" r="3" fill="#fff"/>
+      <g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M877 65H895M886 56V74M880 59L892 71M892 59L880 71"/><path d="M203 312H227M215 300V324M207 304L223 320M223 304L207 320"/><path d="M144 453H158M151 446V460M146 448L156 458M156 448L146 458"/><path d="M481 352H493M487 346V358M483 348L491 356M491 348L483 356"/><path d="M1199 329H1223M1211 317V341M1203 321L1219 337M1219 321L1203 337"/><path d="M125 143H137M131 137V149M127 139L135 147M135 139L127 147"/><path d="M1162 469H1178M1170 461V477M1164 463L1176 475M1176 463L1164 475"/><path d="M615 244H631M623 236V252M617 238L629 250M629 238L617 250"/><path d="M1127 90H1147M1137 80V100M1130 83L1144 97M1144 83L1130 97"/><path d="M1169 447H1185M1177 439V455M1171 441L1183 453M1183 441L1171 453"/><path d="M232 327H250M241 318V336M235 321L247 333M247 321L235 333"/><path d="M785 79H799M792 72V86M787 74L797 84M797 74L787 84"/><path d="M1176 60H1194M1185 51V69M1179 54L1191 66M1191 54L1179 66"/><path d="M1034 378H1058M1046 366V390M1038 370L1054 386M1054 370L1038 386"/><path d="M660 268H686M673 255V281M664 259L682 277M682 259L664 277"/><path d="M761 183H779M770 174V192M764 177L776 189M776 177L764 189"/><path d="M389 387H407M398 378V396M392 381L404 393M404 381L392 393"/><path d="M187 324H207M197 314V334M190 317L204 331M204 317L190 331"/><path d="M1094 283H1116M1105 272V294M1097 275L1113 291M1113 275L1097 291"/><path d="M1513 259H1533M1523 249V269M1516 252L1530 266M1530 252L1516 266"/><path d="M1270 67H1284M1277 60V74M1272 62L1282 72M1282 62L1272 72"/><path d="M1070 244H1086M1078 236V252M1072 238L1084 250M1084 238L1072 250"/><path d="M717 107H743M730 94V120M721 98L739 116M739 98L721 116"/><path d="M886 50H900M893 43V57M888 45L898 55M898 45L888 55"/><path d="M1161 323H1183M1172 312V334M1164 315L1180 331M1180 315L1164 331"/><path d="M715 385H737M726 374V396M718 377L734 393M734 377L718 393"/><path d="M1234 284H1260M1247 271V297M1238 275L1256 293M1256 275L1238 293"/><path d="M163 460H177M170 453V467M165 455L175 465M175 455L165 465"/><path d="M575 272H589M582 265V279M577 267L587 277M587 267L577 277"/><path d="M144 404H164M154 394V414M147 397L161 411M161 397L147 411"/><path d="M1342 325H1368M1355 312V338M1346 316L1364 334M1364 316L1346 334"/><path d="M600 396H624M612 384V408M604 388L620 404M620 388L604 404"/><path d="M1393 207H1405M1399 201V213M1395 203L1403 211M1403 203L1395 211"/><path d="M967 211H983M975 203V219M969 205L981 217M981 205L969 217"/></g>
     </svg>
     <div class="snowfall"></div>
-    <img class="hero" data-hero="7" alt="" style="left: 4vw">
-    <img class="hero" data-hero="3" alt="" style="right: 4vw; transform: scaleX(-1)">
+    <img class="hero" data-hero="1" data-wear='{"pajama":"pajama_lion"}' alt="" style="left: 1vw">
+    <img class="hero" data-hero="5" data-wear='{"shirt":"shirt_soccer_blue","hat":"hat_capred","shoes":"shoes_soccer_neon"}' alt="" style="left: 17vw; bottom: 1vh; height: min(25vh, 17vw)">
+    <img class="hero" data-hero="4" data-wear='{"shirt":"shirt_fire","hat":"hat_fire","shoes":"shoes_boots"}' alt="" style="right: 17vw; bottom: 1vh; height: min(25vh, 17vw); transform: scaleX(-1)">
+    <img class="hero" data-hero="2" data-wear='{"pajama":"pajama_penguin"}' alt="" style="right: 1vw; transform: scaleX(-1)">
+    <button id="soundButton" type="button">🔊 소리 켜짐</button>
     <div id="screens">
       <div id="entry">
         <h1 class="logo">학교 대난투</h1>
@@ -2919,13 +2928,13 @@ const shirtColor = (i) => new THREE.Color().setHSL((i * 0.618) % 1, 0.68, 0.56).
 const colorFor = (p) => shirtColor(p.bot ? 100 + (parseInt(String(p.name).replace(/\D/g, ''), 10) || 0) : p.number);
 
 // view: 'face'(얼굴 가까이) | 'back'(가방이 보이게) | 전신
-function portrait(color, throwing = false, wear = {}, view = '') {
-  const key = `${color}:${throwing}:${view}:${Object.values(wear || {}).sort()}`;
+function portrait(color, throwing = false, wear = {}, view = '', scale = 1) {
+  const key = `${color}:${throwing}:${view}:${scale}:${Object.values(wear || {}).sort()}`;
   if (portraits.has(key)) return portraits.get(key);
-  try { return draw(color, throwing, key, wear, view); } catch { return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
+  try { return draw(color, throwing, key, wear, view, scale); } catch { return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
 }
 
-function draw(color, throwing, key, wear, view) {
+function draw(color, throwing, key, wear, view, scale) {
   if (!studio) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(220, 260);
@@ -2938,6 +2947,7 @@ function draw(color, throwing, key, wear, view) {
     studio = { renderer, scene, camera };
   }
   const face = view === 'face';
+  studio.renderer.setSize(220 * scale, 260 * scale);
   studio.camera.position.set(0, 1.28, face ? 2.85 : 3.6);
   studio.camera.lookAt(0, face ? 1.23 : 0.91, 0);          // 모자와 귀까지 담는다
   const ch = createCharacter(color, { x: 0, y: 0, z: 0 }, wear);
@@ -3081,6 +3091,14 @@ function createAudio() {
     4: { bpm: 178, wave: 'sawtooth',                            // 4층: 결승전처럼 몰아치게
       bass: [-2, -2, 10, -2, -2, 10, -2, 10, 1, 1, 13, 1, 3, 3, 15, 4],
       lead: [34, 34, 37, 34, 41, null, 39, 37, 34, 34, 37, 39, 41, 44, 46, null] },
+    lobby: { bpm: 136, wave: 'square', full: true,              // 대기실: 눈싸움을 앞둔 신나는 행진 (다장조)
+      bass: [3, 15, 10, 15, 3, 15, 10, 15, -2, 10, 5, 10, -2, 10, 5, 10, 0, 12, 7, 12, 0, 12, 7, 12, -4, 8, 3, 8, -2, 10, 5, 10],
+      lead: [31, null, 31, 34, 39, null, 34, 31, 29, null, 26, 29, 34, null, 29, 26,
+        31, null, 27, 31, 36, null, 31, 27, 32, null, 27, 32, 34, 31, 29, 26] },
+    shop: { bpm: 122, wave: 'triangle', full: true, volume: 0.3,  // 상점: 반짝이는 오르골 (바장조)
+      bass: [-4, 8, 3, 8, -4, 8, 3, 8, -7, 5, 0, 5, -7, 5, 0, 5, 1, 13, 8, 13, 1, 13, 8, 13, 3, 15, 10, 15, 3, 15, 10, 15],
+      lead: [32, 36, 39, 36, 44, null, 39, null, 29, 32, 36, 32, 41, null, 36, null,
+        37, 41, 44, 41, 49, null, 44, null, 39, 43, 46, 43, 39, 41, 43, null] },
   };
   const hz = (n) => 110 * 2 ** (n / 12);
 
@@ -3120,8 +3138,9 @@ function createAudio() {
     if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
     while (nextTime < ctx.currentTime + 0.15) {
       const i = step % 16;
-      note('triangle', hz(song.bass[i]), nextTime, beat * 0.9, 0.5);
-      if (song.lead[i] !== null && step % 64 >= 16) note(song.wave, hz(song.lead[i]), nextTime, beat * 0.8, 0.14);
+      note('triangle', hz(song.bass[step % song.bass.length]), nextTime, beat * 0.9, 0.5);
+      const tune = song.lead[step % song.lead.length];
+      if (tune !== null && (song.full || step % 64 >= 16)) note(song.wave, hz(tune), nextTime, beat * 0.8, song.volume || 0.14);
       if (i % 4 === 0) drum(nextTime, 'lowpass', 150, 0.14, 0.9);
       if (i % 8 === 4) drum(nextTime, 'bandpass', 1800, 0.1, 0.5);
       drum(nextTime, 'highpass', 7000, 0.03, i % 2 ? 0.2 : 0.1);
@@ -3202,7 +3221,7 @@ function createAudio() {
 
   return {
     unlock,
-    setMusic(level) { if (level !== track) { track = level; step = 0; } },   // 0이면 정지
+    setMusic(name) { if (name !== track) { track = name; step = 0; } },   // 층 번호 | 'lobby' | 'shop' | 0(정지)
     play(name, volume = 1) { if (ctx && !muted && volume > 0.02) sounds[name](volume); },
     toggleMute() {
       muted = !muted;
@@ -5223,7 +5242,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   $('inviteButton').onclick = invite;
   $('inviteClose').onclick = () => { $('invite').hidden = true; };
   // 홈 화면의 캐릭터들, QR로 들어온 경우 학급코드 채우기
-  document.querySelectorAll('[data-hero]').forEach((img, i) => { img.src = portrait(shirtColor(Number(img.dataset.hero)), i % 2 === 0); });
+  document.querySelectorAll('[data-hero]').forEach((img, i) => { img.src = portrait(shirtColor(Number(img.dataset.hero)), i % 2 === 0, JSON.parse(img.dataset.wear || '{}'), '', 2); });
   const invited = new URLSearchParams(window.location.search).get('code');
   if (invited) $('codeInput').value = invited.slice(0, 6);
 
@@ -5488,10 +5507,14 @@ function watchNext() {
   if (!alive.length) return;
   follow(alive[(alive.indexOf(watched) + 1) % alive.length]);
 }
+// 대기실·상점에서는 M 키 대신 단추로 소리를 끄고 켠다.
+const soundButton = document.getElementById('soundButton');
+const toggleSound = () => { soundButton.textContent = audio.toggleMute() ? '🔇 소리 꺼짐' : '🔊 소리 켜짐'; };
+soundButton.onclick = () => { audio.unlock(); toggleSound(); };
 window.addEventListener('keydown', (e) => {
   if (lobby.blocking) return;                               // 입력창에 글을 쓰는 중
   audio.unlock();
-  if (e.code === 'KeyM' && !e.repeat) audio.toggleMute();
+  if (e.code === 'KeyM' && !e.repeat) toggleSound();
   if (e.code === 'Tab') { e.preventDefault(); if (!me || me.ch.hp <= 0) watchNext(); }
   if (e.code === 'Space') {
     e.preventDefault();
@@ -6190,7 +6213,9 @@ function frame(now) {
   pickups.draw(level, step);
   updateCamera(step);
   updateFloors();
-  audio.setMusic(paused || winner || lobby.blocking ? 0 : level);
+  const menu = document.getElementById('lobby').dataset.view === 'room'
+    ? (document.getElementById('shop').hidden ? 'lobby' : 'shop') : 0;
+  audio.setMusic(lobby.blocking ? menu : paused || winner ? 0 : level);
   updateHud();
   updateEffects(step);
   if (!document.hidden) renderer.render(scene, camera);
