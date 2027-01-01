@@ -11,14 +11,35 @@
            background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
     #error { position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
              background: #b3261e; color: #fff; display: none; white-space: pre-wrap; }
+    #status { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: 260px;
+              padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; }
+    .gauge { height: 14px; border-radius: 7px; background: #444; overflow: hidden; }
+    .gauge i { display: block; height: 100%; background: #5ddc6a; }
+    #ammo { display: flex; gap: 6px; margin-top: 8px; }
+    #ammo span { flex: 1; height: 8px; border-radius: 4px; background: #555; overflow: hidden; }
+    #ammo i { display: block; height: 100%; background: #9fe3ff; }
+    .bar { position: fixed; width: 64px; height: 8px; margin-left: -32px; border: 2px solid #222; border-radius: 6px;
+           background: #555; overflow: hidden; pointer-events: none; }
+    .bar i { display: block; height: 100%; background: #ff5d5d; }
+    #result { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
+              color: #fff; background: rgba(0,0,0,.4); font-size: 22px; }
+    #result b { font-size: 56px; }
+    canvas { cursor: crosshair; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }
   </script>
 </head>
 <body>
-  <div id="hud">3단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">4단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
+  <div id="status">
+    <div>내 체력 <span id="hp">100</span></div>
+    <div class="gauge"><i id="hpFill"></i></div>
+    <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
+  </div>
+  <div id="bars"></div>
+  <div id="result"><b>승리!</b><br>R 키를 누르면 다시 시작합니다</div>
   <script>
     // 모듈을 불러오지 못해도 원인이 화면에 보이도록 한다.
     window.addEventListener('error', (e) => {

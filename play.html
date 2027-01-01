@@ -11,14 +11,35 @@
            background: rgba(0,0,0,.55); color: #fff; font-size: 14px; }
     #error { position: fixed; inset: auto 12px 12px 12px; padding: 12px; border-radius: 10px;
              background: #b3261e; color: #fff; display: none; white-space: pre-wrap; }
+    #status { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: 260px;
+              padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; }
+    .gauge { height: 14px; border-radius: 7px; background: #444; overflow: hidden; }
+    .gauge i { display: block; height: 100%; background: #5ddc6a; }
+    #ammo { display: flex; gap: 6px; margin-top: 8px; }
+    #ammo span { flex: 1; height: 8px; border-radius: 4px; background: #555; overflow: hidden; }
+    #ammo i { display: block; height: 100%; background: #9fe3ff; }
+    .bar { position: fixed; width: 64px; height: 8px; margin-left: -32px; border: 2px solid #222; border-radius: 6px;
+           background: #555; overflow: hidden; pointer-events: none; }
+    .bar i { display: block; height: 100%; background: #ff5d5d; }
+    #result { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
+              color: #fff; background: rgba(0,0,0,.4); font-size: 22px; }
+    #result b { font-size: 56px; }
+    canvas { cursor: crosshair; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }
   </script>
 </head>
 <body>
-  <div id="hud">3단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">4단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
+  <div id="status">
+    <div>내 체력 <span id="hp">100</span></div>
+    <div class="gauge"><i id="hpFill"></i></div>
+    <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
+  </div>
+  <div id="bars"></div>
+  <div id="result"><b>승리!</b><br>R 키를 누르면 다시 시작합니다</div>
   <script>
     // 모듈을 불러오지 못해도 원인이 화면에 보이도록 한다.
     window.addEventListener('error', (e) => {
@@ -38,6 +59,14 @@ const CONFIG = {
   fixedStep: 1 / 60,
   character: { radius: 0.4, height: 1.4, speed: 6, jumpVelocity: 7.5, stepUp: 0.3 },
   spawn: { x: -11, y: 0, z: 4.5 },
+  dummySpawn: { x: -5, y: 0, z: 4.5 },
+  combat: {
+    maxHp: 100, damage: 20,
+    magazine: 3, reload: 1.2, cooldown: 0.25,                 // 탄창, 1발 재장전(초), 연사 간격
+    ballSpeed: 18, ballLife: 1.3, ballRadius: 0.22, muzzle: 0.95,
+    knockback: 9, lift: 4, airLift: 4, friction: 5,
+    stun: 0.45, invulnerable: 0.6,
+  },
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6 },
 
@@ -1170,15 +1199,27 @@ function createCharacter(shirtColor, spawn) {
     grounded: true,
     facing: 0,
     walk: 0,
+    home: { ...spawn },
+    hp: CONFIG.combat.maxHp,
+    stun: 0,                                             // 맞아서 조작할 수 없는 시간
+    invulnerable: 0,
   };
 }
 
 // 물리 상태를 화면에 반영한다.
 function drawCharacter(ch, ground, dt) {
   const speed = Math.hypot(ch.vel.x, ch.vel.z);
-  if (speed > 0.1) ch.facing = Math.atan2(ch.vel.x, ch.vel.z);
+  if (speed > 0.1 && ch.stun <= 0) ch.facing = Math.atan2(ch.vel.x, ch.vel.z);
   const turn = Math.atan2(Math.sin(ch.facing - ch.model.rotation.y), Math.cos(ch.facing - ch.model.rotation.y));
-  ch.model.rotation.y += turn * Math.min(1, 15 * dt);
+  if (ch.stun > 0) {                                     // 맞으면 빙글빙글
+    ch.model.rotation.y += 18 * dt;
+    ch.model.rotation.z = 0.35;
+  } else {
+    ch.model.rotation.y += turn * Math.min(1, 15 * dt);
+    ch.model.rotation.z = 0;
+  }
+  ch.model.rotation.x = ch.hp <= 0 && ch.stun <= 0 ? -Math.PI / 2 : 0;   // 쓰러짐
+  ch.model.visible = ch.invulnerable <= 0 || ch.stun > 0 || Math.floor(ch.invulnerable * 12) % 2 === 0;
 
   ch.walk = speed > 0.1 && ch.grounded ? ch.walk + dt * 14 : 0;
   const swing = Math.sin(ch.walk);
@@ -1195,6 +1236,141 @@ function drawCharacter(ch, ground, dt) {
     ch.shadow.position.set(ch.pos.x, ground + 0.03, ch.pos.z);
     ch.shadow.scale.setScalar(Math.max(0.4, 1 - (ch.pos.y - ground) * 0.3));
   }
+}
+// 눈덩이 발사, 날아가기, 명중, 넉백, 눈 조각 효과
+
+const snowSphere = new THREE.SphereGeometry(0.5, 14, 10);
+const snowTip = new THREE.ConeGeometry(0.5, 1, 12);
+const snowWhite = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.5, emissive: 0x335566, emissiveIntensity: 0.25 });
+const snowEye = new THREE.MeshBasicMaterial({ color: 0x222222 });
+
+function lump(parent, geometry, material, w, h, d, x, y, z) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.scale.set(w, h, d);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+}
+
+// 귀여운 똥 모양 눈덩이: 3단으로 쌓고 끝을 뾰족하게, 눈 두 개
+function createSnowball() {
+  const group = new THREE.Group();
+  lump(group, snowSphere, snowWhite, 0.52, 0.24, 0.52, 0, -0.12, 0);
+  lump(group, snowSphere, snowWhite, 0.4, 0.22, 0.4, 0.02, 0.02, 0);
+  lump(group, snowSphere, snowWhite, 0.27, 0.18, 0.27, -0.01, 0.14, 0);
+  lump(group, snowTip, snowWhite, 0.13, 0.17, 0.13, 0.03, 0.27, 0);
+  for (const s of [-1, 1]) lump(group, snowSphere, snowEye, 0.06, 0.09, 0.05, s * 0.08, 0.03, 0.2);
+  return group;
+}
+
+function createWeapon() {
+  return { ammo: CONFIG.combat.magazine, reload: 0, cooldown: 0 };
+}
+
+function updateWeapon(weapon, dt) {
+  const { magazine, reload } = CONFIG.combat;
+  weapon.cooldown = Math.max(0, weapon.cooldown - dt);
+  if (weapon.ammo >= magazine) { weapon.reload = 0; return; }
+  weapon.reload += dt;
+  if (weapon.reload >= reload) { weapon.ammo += 1; weapon.reload = 0; }
+}
+
+function createCombat(scene) {
+  const balls = [];
+  const bits = [];
+
+  function splash(position, count) {
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(snowSphere, snowWhite);
+      mesh.scale.setScalar(0.08 + Math.random() * 0.1);
+      mesh.position.copy(position);
+      scene.add(mesh);
+      bits.push({ mesh, life: 0.45,
+        vel: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(7) });
+    }
+  }
+
+  // dir은 수평 방향(길이 1)
+  function fire(owner, weapon, dir) {
+    if (weapon.ammo <= 0 || weapon.cooldown > 0 || owner.stun > 0 || owner.hp <= 0) return false;
+    weapon.ammo -= 1;
+    weapon.cooldown = CONFIG.combat.cooldown;
+    const mesh = createSnowball();
+    mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
+    mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
+    scene.add(mesh);
+    balls.push({ mesh, owner, dir: { x: dir.x, z: dir.z }, life: CONFIG.combat.ballLife });
+    return true;
+  }
+
+  const hitsSolid = (p, colliders) => {
+    const r = CONFIG.combat.ballRadius;
+    return colliders.some((c) => c.type !== 'ramp' &&
+      p.x + r > c.min.x && p.x - r < c.max.x && p.y + r > c.min.y && p.y - r < c.max.y &&
+      p.z + r > c.min.z && p.z - r < c.max.z);
+  };
+
+  const hitsCharacter = (p, ch) => {
+    const { radius, height } = CONFIG.character;
+    const r = CONFIG.combat.ballRadius;
+    return ch.hp > 0 && Math.hypot(p.x - ch.pos.x, p.z - ch.pos.z) < radius + r &&
+      p.y > ch.pos.y - r && p.y < ch.pos.y + height + r;
+  };
+
+  function damage(target, dir) {
+    const c = CONFIG.combat;
+    if (target.invulnerable > 0) return;
+    target.hp = Math.max(0, target.hp - c.damage);
+    target.stun = c.stun;
+    target.invulnerable = c.stun + c.invulnerable;
+    target.vel.x = dir.x * c.knockback;
+    target.vel.z = dir.z * c.knockback;
+    target.vel.y = c.lift + (target.grounded ? 0 : c.airLift);   // 공중에서 맞으면 더 뜬다
+    target.grounded = false;
+  }
+
+  function update(dt, colliders, characters) {
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i];
+      b.life -= dt;
+      // 빠른 눈덩이가 얇은 벽을 건너뛰지 않도록 나눠서 이동한다.
+      const count = Math.max(1, Math.ceil(CONFIG.combat.ballSpeed * dt / 0.15));
+      let hit = false;
+      for (let s = 0; s < count && !hit; s++) {
+        b.mesh.position.x += b.dir.x * CONFIG.combat.ballSpeed * dt / count;
+        b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
+        const target = characters.find((ch) => ch !== b.owner && hitsCharacter(b.mesh.position, ch));
+        if (target) damage(target, b.dir);
+        hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
+      }
+      if (hit || b.life <= 0) {
+        splash(b.mesh.position, hit ? 10 : 4);
+        scene.remove(b.mesh);
+        balls.splice(i, 1);
+      }
+    }
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const bit = bits[i];
+      bit.life -= dt;
+      bit.vel.y -= CONFIG.gravity * dt;
+      bit.mesh.position.addScaledVector(bit.vel, dt);
+      if (bit.life <= 0) { scene.remove(bit.mesh); bits.splice(i, 1); }
+    }
+  }
+
+  function clear() {
+    for (const item of [...balls, ...bits]) scene.remove(item.mesh);
+    balls.length = 0;
+    bits.length = 0;
+  }
+
+  // 지금 층에 있는 눈덩이만 보여 준다.
+  function showLevel(level) {
+    for (const item of [...balls, ...bits]) {
+      item.mesh.visible = Math.floor((item.mesh.position.y + 0.3) / CONFIG.floorHeight) + 1 === level;
+    }
+  }
+
+  return { balls, fire, update, clear, showLevel };
 }
 // 장면, 조명, 카메라, 게임 루프
 
@@ -1229,10 +1405,24 @@ scene.add(helpers);
 
 const colliders = floors.flatMap((f) => f.colliders);
 const player = createCharacter(0xff6b57, CONFIG.spawn);
-scene.add(player.group, player.shadow);
+const dummy = createCharacter(0x4a7bd0, CONFIG.dummySpawn);      // 연습 상대(5단계에서 봇이 된다)
+const characters = [player, dummy];
+characters.forEach((c) => scene.add(c.group, c.shadow));
+const weapon = createWeapon();
+const combat = createCombat(scene);
+
+const aimRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.22, 0.32, 24),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false }),
+);
+aimRing.rotation.x = -Math.PI / 2;
+scene.add(aimRing);
 
 const keys = new Set();
 let jumpQueued = false;
+let firing = false;
+let clicked = false;
+const pointer = new THREE.Vector2();
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'F1') {
@@ -1243,10 +1433,21 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (!e.repeat) jumpQueued = true;
   }
+  if (e.code === 'KeyR') restart();
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); firing = false; });
+window.addEventListener('pointermove', (e) => {
+  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+});
+window.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  firing = clicked = true;
+});
+window.addEventListener('pointerup', () => { firing = false; });
+window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -1261,36 +1462,84 @@ window.addEventListener('wheel', (e) => {
   zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * step, min, max);
 }, { passive: true });
 
-function updatePlayer(dt) {
-  const dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-  const dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
-  const length = Math.hypot(dx, dz) || 1;               // 대각선도 같은 속도
-  player.vel.x = (dx / length) * CONFIG.character.speed;
-  player.vel.z = (dz / length) * CONFIG.character.speed;
-  if (jumpQueued && player.grounded) {
-    player.vel.y = CONFIG.character.jumpVelocity;
-    player.grounded = false;
+// 마우스가 가리키는 곳: 손 높이의 수평면과 만나는 점
+const raycaster = new THREE.Raycaster();
+const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const aimPoint = new THREE.Vector3();
+function updateAim() {
+  aimPlane.constant = -(player.pos.y + CONFIG.combat.muzzle);
+  raycaster.setFromCamera(pointer, camera);
+  if (raycaster.ray.intersectPlane(aimPlane, aimPoint)) aimRing.position.copy(aimPoint);
+}
+
+function throwSnowball() {
+  const dx = aimPoint.x - player.pos.x;
+  const dz = aimPoint.z - player.pos.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 0.1) return;
+  if (combat.fire(player, weapon, { x: dx / length, z: dz / length })) player.facing = Math.atan2(dx, dz);
+}
+
+function updateCharacter(ch, inputX, inputZ, jump, dt) {
+  ch.stun = Math.max(0, ch.stun - dt);
+  ch.invulnerable = Math.max(0, ch.invulnerable - dt);
+  if (ch.stun > 0 || ch.hp <= 0) {                        // 밀려나는 중
+    const keep = Math.max(0, 1 - CONFIG.combat.friction * dt);
+    ch.vel.x *= keep;
+    ch.vel.z *= keep;
+  } else {
+    const length = Math.hypot(inputX, inputZ) || 1;       // 대각선도 같은 속도
+    ch.vel.x = (inputX / length) * CONFIG.character.speed;
+    ch.vel.z = (inputZ / length) * CONFIG.character.speed;
+    if (jump && ch.grounded) {
+      ch.vel.y = CONFIG.character.jumpVelocity;
+      ch.grounded = false;
+    }
   }
-  jumpQueued = false;
-  stepBody(player, colliders, dt);
-  if (player.pos.y < -5) {                              // 맵 밖으로 떨어지면 처음 위치로
-    player.pos.copy(CONFIG.spawn);
-    player.vel.set(0, 0, 0);
+  stepBody(ch, colliders, dt);
+  if (ch.pos.y < -5) {                                    // 맵 밖으로 떨어지면 처음 위치로
+    ch.pos.copy(ch.home);
+    ch.vel.set(0, 0, 0);
   }
 }
 
-const focus = new THREE.Vector3().copy(CONFIG.spawn);
-const target = new THREE.Vector3();
+function update(dt) {
+  const dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  const dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
+  updateCharacter(player, dx, dz, jumpQueued, dt);
+  updateCharacter(dummy, 0, 0, false, dt);
+  jumpQueued = false;
+  updateWeapon(weapon, dt);
+  if (firing || clicked) throwSnowball();
+  clicked = false;
+  combat.update(dt, colliders, characters);
+}
+
+function restart() {
+  for (const ch of characters) {
+    ch.pos.copy(ch.home);
+    ch.vel.set(0, 0, 0);
+    Object.assign(ch, { hp: CONFIG.combat.maxHp, stun: 0, invulnerable: 0, grounded: true });
+  }
+  Object.assign(weapon, createWeapon());
+  combat.clear();
+  focus.copy(player.pos);
+}
 
 // 내가 있는 층만 보여 준다. 경계에서 깜빡이지 않게 올라갈 때와 내려갈 때 기준을 다르게 둔다.
 let level = 1;
 let shownLevel = 0;
 const label = document.getElementById('floor');
+const levelOf = (y) => Math.floor((y + 0.4) / CONFIG.floorHeight) + 1;
 function updateFloors() {
   const h = CONFIG.floorHeight;
   if (player.pos.y > level * h - 0.4) level += 1;
   else if (player.pos.y < (level - 1) * h - 0.7) level -= 1;
   level = THREE.MathUtils.clamp(level, 1, floors.length);
+  const dummyVisible = levelOf(dummy.pos.y) === level;
+  dummy.group.visible = dummy.shadow.visible && dummyVisible;
+  dummy.shadow.visible = dummy.shadow.visible && dummyVisible;
+  combat.showLevel(level);
   if (level === shownLevel) return;
   shownLevel = level;
   floors.forEach((f) => { f.group.visible = f.number === level; });
@@ -1298,26 +1547,66 @@ function updateFloors() {
   label.textContent = `${level}층`;
 }
 
+// 화면 표시: 내 체력, 탄창, 머리 위 체력바, 승리 알림
+const hpText = document.getElementById('hp');
+const hpFill = document.getElementById('hpFill');
+const ammoFills = [...document.querySelectorAll('#ammo i')];
+const result = document.getElementById('result');
+const bars = [dummy].map((ch) => {
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  bar.appendChild(document.createElement('i'));
+  document.getElementById('bars').appendChild(bar);
+  return { ch, bar };
+});
+const screen = new THREE.Vector3();
+
+function updateHud() {
+  hpText.textContent = player.hp;
+  hpFill.style.width = `${(player.hp / CONFIG.combat.maxHp) * 100}%`;
+  ammoFills.forEach((el, i) => {
+    const amount = i < weapon.ammo ? 1 : i === weapon.ammo ? weapon.reload / CONFIG.combat.reload : 0;
+    el.style.width = `${amount * 100}%`;
+  });
+  for (const { ch, bar } of bars) {
+    screen.copy(ch.pos);
+    screen.y += 1.9;
+    screen.project(camera);
+    bar.style.display = levelOf(ch.pos.y) === level && ch.hp > 0 && screen.z < 1 ? 'block' : 'none';
+    bar.style.left = `${((screen.x + 1) / 2) * window.innerWidth}px`;
+    bar.style.top = `${((1 - screen.y) / 2) * window.innerHeight}px`;
+    bar.firstChild.style.width = `${(ch.hp / CONFIG.combat.maxHp) * 100}%`;
+  }
+  result.style.display = dummy.hp <= 0 && dummy.stun <= 0 ? 'grid' : 'none';
+}
+
+const focus = new THREE.Vector3().copy(CONFIG.spawn);
+const target = new THREE.Vector3();
+
 function updateCamera(dt) {
   focus.lerp(player.pos, 1 - Math.exp(-CONFIG.camera.followSpeed * dt));
   offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
   camera.position.copy(target.copy(focus).add(offset));
   camera.lookAt(focus);
+  camera.updateMatrixWorld();
 }
 
+updateCamera(1);
 let last = performance.now();
 let pending = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
+  updateAim();
   pending += dt;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
-    updatePlayer(CONFIG.fixedStep);
+    update(CONFIG.fixedStep);
     pending -= CONFIG.fixedStep;
   }
-  drawCharacter(player, groundBelow(player.pos, colliders), dt);
-  updateFloors();
+  characters.forEach((c) => drawCharacter(c, groundBelow(c.pos, colliders), dt));
   updateCamera(dt);
+  updateFloors();
+  updateHud();
   renderer.render(scene, camera);
 });
 </script>

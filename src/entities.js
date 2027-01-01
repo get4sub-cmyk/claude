@@ -42,15 +42,27 @@ export function createCharacter(shirtColor, spawn) {
     grounded: true,
     facing: 0,
     walk: 0,
+    home: { ...spawn },
+    hp: CONFIG.combat.maxHp,
+    stun: 0,                                             // 맞아서 조작할 수 없는 시간
+    invulnerable: 0,
   };
 }
 
 // 물리 상태를 화면에 반영한다.
 export function drawCharacter(ch, ground, dt) {
   const speed = Math.hypot(ch.vel.x, ch.vel.z);
-  if (speed > 0.1) ch.facing = Math.atan2(ch.vel.x, ch.vel.z);
+  if (speed > 0.1 && ch.stun <= 0) ch.facing = Math.atan2(ch.vel.x, ch.vel.z);
   const turn = Math.atan2(Math.sin(ch.facing - ch.model.rotation.y), Math.cos(ch.facing - ch.model.rotation.y));
-  ch.model.rotation.y += turn * Math.min(1, 15 * dt);
+  if (ch.stun > 0) {                                     // 맞으면 빙글빙글
+    ch.model.rotation.y += 18 * dt;
+    ch.model.rotation.z = 0.35;
+  } else {
+    ch.model.rotation.y += turn * Math.min(1, 15 * dt);
+    ch.model.rotation.z = 0;
+  }
+  ch.model.rotation.x = ch.hp <= 0 && ch.stun <= 0 ? -Math.PI / 2 : 0;   // 쓰러짐
+  ch.model.visible = ch.invulnerable <= 0 || ch.stun > 0 || Math.floor(ch.invulnerable * 12) % 2 === 0;
 
   ch.walk = speed > 0.1 && ch.grounded ? ch.walk + dt * 14 : 0;
   const swing = Math.sin(ch.walk);

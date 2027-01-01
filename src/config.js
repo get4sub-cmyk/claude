@@ -7,6 +7,14 @@ export const CONFIG = {
   fixedStep: 1 / 60,
   character: { radius: 0.4, height: 1.4, speed: 6, jumpVelocity: 7.5, stepUp: 0.3 },
   spawn: { x: -11, y: 0, z: 4.5 },
+  dummySpawn: { x: -5, y: 0, z: 4.5 },
+  combat: {
+    maxHp: 100, damage: 20,
+    magazine: 3, reload: 1.2, cooldown: 0.25,                 // 탄창, 1발 재장전(초), 연사 간격
+    ballSpeed: 18, ballLife: 1.3, ballRadius: 0.22, muzzle: 0.95,
+    knockback: 9, lift: 4, airLift: 4, friction: 5,
+    stun: 0.45, invulnerable: 0.6,
+  },
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6 },
 
