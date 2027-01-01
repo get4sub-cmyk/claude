@@ -31,7 +31,7 @@
   </script>
 </head>
 <body>
-  <div id="hud">4단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 상대 옮기기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">5단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
   <div id="status">
     <div>내 체력 <span id="hp">100</span></div>
@@ -39,7 +39,7 @@
     <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
   </div>
   <div id="bars"></div>
-  <div id="result"><b>승리!</b><br>R 키를 누르면 다시 시작합니다</div>
+  <div id="result"><b id="resultTitle">승리!</b><br>R 키를 누르면 다시 시작합니다</div>
   <script>
     // 모듈을 불러오지 못해도 원인이 화면에 보이도록 한다.
     window.addEventListener('error', (e) => {

@@ -12,6 +12,7 @@ function overlapsXZ(pos, r, c) {
 function moveAxis(body, colliders, axis, delta) {
   const { radius, height, stepUp } = CONFIG.character;
   const { pos } = body;
+  const before = pos[axis];
   pos[axis] += delta;
   for (const c of colliders) {
     if (c.type === 'ramp' || !overlapsXZ(pos, radius, c)) continue;
@@ -20,7 +21,10 @@ function moveAxis(body, colliders, axis, delta) {
       pos.y = c.max.y;
       continue;
     }
-    pos[axis] = delta > 0 ? c.min[axis] - radius - EPS : c.max[axis] + radius + EPS;
+    const pushed = delta > 0 ? c.min[axis] - radius - EPS : c.max[axis] + radius + EPS;
+    // 위층 바닥처럼 넓은 것에 걸치면 먼 끝으로 튕기지 않고 그대로 지나간다.
+    if (Math.abs(pushed - before) > Math.abs(delta) + radius * 2) continue;
+    pos[axis] = pushed;
   }
 }
 

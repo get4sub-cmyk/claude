@@ -50,11 +50,11 @@ export const FLOORS = [
       { x1: -20, z1: -12, x2: -2,  z2: -12, h: 3.2 },                   // 뒤 (1-1)
       { x1: -2,  z1: -12, x2: 16,  z2: -12, h: 3.2, tex: 'wallWarm' },  // 뒤 (1-2)
       { x1: 16,  z1: -12, x2: 20,  z2: -12, h: 3.2 },
-      { x1: -20, z1: -12, x2: -20, z2: 8,   h: 2.0 },  // 왼쪽
       { x1: 20,  z1: -12, x2: 20,  z2: 8,   h: 2.0 },  // 오른쪽
       { x1: -2,  z1: -12, x2: -2,  z2: 2,   h: 1.4 },  // 교실 사이
       { x1: 16,  z1: -12, x2: 16,  z2: 2,   h: 1.4 },  // 계단 자리 옆
-      ...wallWithDoors(2, -20, 20, 1.5, [
+      ...wallWithDoors(2, -28, 20, 1.5, [
+        [-27.4, -24.6], [-23.85, -20.15],
         [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [11.6, 14.4], [16.6, 19.4],
       ]),
     ],
@@ -82,7 +82,7 @@ export const FLOORS = [
       ...desks,
       { type: 'teacher', x: -11, z: -9.8 },
       { type: 'teacher', x: 7,   z: -9.8 },
-      { type: 'locker',  x: -19.55, z: 5 },
+      { type: 'locker',  x: -27.55, z: 5 },
       { type: 'locker',  x: 19.55,  z: 5 },
       // 교실
       { type: 'bookshelf', x: -19.5, z: -6 },
@@ -135,12 +135,12 @@ export const FLOORS = [
       { x1: -20, z1: -12, x2: -2,  z2: -12, h: 3.2, tex: 'wallWarm' },
       { x1: -2,  z1: -12, x2: 12,  z2: -12, h: 3.2 },
       { x1: 12,  z1: -12, x2: 20,  z2: -12, h: 3.2 },
-      { x1: -20, z1: -12, x2: -20, z2: 8,   h: 2.0 },
       { x1: 20,  z1: -12, x2: 20,  z2: 8,   h: 2.0 },
       { x1: -2,  z1: -12, x2: -2,  z2: 2,   h: 1.4 },
       { x1: 12,  z1: -12, x2: 12,  z2: 2,   h: 1.4 },
       { x1: 16,  z1: -9,  x2: 16,  z2: 2,   h: 1.0 },      // 계단 난간
-      ...wallWithDoors(2, -20, 20, 1.5, [
+      ...wallWithDoors(2, -28, 20, 1.5, [
+        [-23.85, -20.15],
         [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [7.8, 10.6], [12.15, 15.85],
       ]),
     ],
@@ -178,7 +178,7 @@ export const FLOORS = [
       { type: 'cart', x: 8.6, z: 0.8 },
       { type: 'plant', x: 15.4, z: -5 },
       // 복도
-      { type: 'locker', x: -19.55, z: 5 },
+      { type: 'locker', x: -27.55, z: 5 },
       { type: 'trophy', x: -12, z: 7.4 },
       { type: 'bench', x: -9, z: 7.4 },
       { type: 'balls', x: -7, z: 7.4 },
@@ -253,9 +253,33 @@ southWing(FLOORS[1], ['wood', 'tile', 'parquet'], SOUTH_DOORS).push(
 // ---- 창문 (불투명 유리). face: 창이 바라보는 방향
 const win = (x, z, face, w, h, y) => ({ x, z, face, w, h, y });
 const sideWindows = [
-  ...[-9, -5, -1, 11, 15, 19].map((z) => win(-19.85, z, 'x+', 2.4, 1.0, 1.35)),
+  ...[11, 15, 19].map((z) => win(-19.85, z, 'x+', 2.4, 1.0, 1.35)),
+  ...[-9, -5, -1].map((z) => win(-19.85, z, 'x+', 2.4, 0.6, 0.85)),   // 계단실 쪽 낮은 창
   ...[11, 15, 19].map((z) => win(19.85, z, 'x-', 2.4, 1.0, 1.35)),
 ];
 const corridorWindows = (xs) => xs.map((x) => win(x, 2.15, 'z+', 1.7, 0.7, 1.0));
 FLOORS[0].windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, 3.4, 6.8, 10.2])];
 FLOORS[1].windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, -2.2, 3.4, 6])];
+
+// ---- 왼쪽 계단실: 오른쪽과 마주보는 두 번째 계단
+function westWing(floor) {
+  floor.slabs.push({ x: -24, z: 5, w: 8, d: 6, tex: 'tile' });        // 복도 연장
+  floor.walls.push(
+    { x1: -28, z1: -12, x2: -20, z2: -12, h: 3.2 },
+    { x1: -28, z1: -12, x2: -28, z2: 8,   h: 2.0 },
+    { x1: -28, z1: 8,   x2: -20, z2: 8,   h: 0.5 },
+    { x1: -20, z1: -12, x2: -20, z2: 2,   h: 1.4 },
+  );
+}
+westWing(FLOORS[0]);
+westWing(FLOORS[1]);
+FLOORS[0].walls.push({ x1: -24, z1: -12, x2: -24, z2: 2, h: 1.4 });   // 계단 옆 벽
+FLOORS[0].ramps.push({ x: -26, z: -4.5, w: 4, d: 9, fromY: 0, toY: 4 });
+FLOORS[0].slabs.push({ x: -24, z: -5, w: 8, d: 14, tex: 'tile' });
+FLOORS[0].props.push({ type: 'plant', x: -20.8, z: -11.2 }, { type: 'cabinet', x: -20.75, z: -5 });
+FLOORS[1].slabs.push(
+  { x: -22, z: -5,    w: 4, d: 14, tex: 'tile' },      // 계단 통로
+  { x: -26, z: -10.5, w: 4, d: 3,  tex: 'tile' },      // 계단참
+);
+FLOORS[1].walls.push({ x1: -24, z1: -9, x2: -24, z2: 2, h: 1.0 });    // 계단 난간
+FLOORS[1].props.push({ type: 'plant', x: -20.8, z: -11.2 });

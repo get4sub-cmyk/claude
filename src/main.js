@@ -6,6 +6,7 @@ import { stepBody, groundBelow } from './physics.js';
 import { createCharacter, drawCharacter } from './entities.js';
 import { createCombat, createWeapon, updateWeapon } from './combat.js';
 import { findAim, throwDirection } from './aim.js';
+import { createNav, createBot } from './bot.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -38,10 +39,14 @@ scene.add(helpers);
 
 const colliders = floors.flatMap((f) => f.colliders);
 const player = createCharacter(0xff6b57, CONFIG.spawn);
-const dummy = createCharacter(0x4a7bd0, CONFIG.dummySpawn);      // 연습 상대(5단계에서 봇이 된다)
+const dummy = createCharacter(0x4a7bd0, CONFIG.dummySpawn);      // 대전 상대(봇)
 const characters = [player, dummy];
 characters.forEach((c) => scene.add(c.group, c.shadow));
 const weapon = createWeapon();
+const botWeapon = createWeapon();
+const bot = createBot(createNav(floors), colliders);
+const fighters = [{ ch: player, weapon, pending: null }, { ch: dummy, weapon: botWeapon, pending: null }];
+let winner = null;
 const combat = createCombat(scene);
 
 const aimRing = new THREE.Mesh(
@@ -114,29 +119,33 @@ function moveDummy() {
   dummy.vel.set(0, 0, 0);
 }
 
-let pendingThrow = null;                                // 손에서 떠나기를 기다리는 방향
-
-function startThrow() {
-  if (pendingThrow || weapon.ammo <= 0 || weapon.cooldown > 0 || player.stun > 0 || player.hp <= 0) return;
-  const dir = aim && throwDirection(player.pos, aim.point);
+// 던지기: 동작을 시작하고, 중간에 눈덩이가 손을 떠난다. 플레이어와 봇이 같이 쓴다.
+function startThrow(fighter, point) {
+  const { ch } = fighter;
+  if (fighter.pending || fighter.weapon.ammo <= 0 || fighter.weapon.cooldown > 0 || ch.stun > 0 || ch.hp <= 0) return;
+  const dir = point && throwDirection(ch.pos, point);
   if (!dir) return;
-  pendingThrow = dir;
-  player.facing = Math.atan2(dir.x, dir.z);
-  player.throwing = CONFIG.combat.throwTime;
+  fighter.pending = dir;
+  ch.facing = Math.atan2(dir.x, dir.z);
+  ch.throwing = CONFIG.combat.throwTime;
 }
 
-function updateThrow(dt) {
-  player.throwing = Math.max(0, player.throwing - dt);
-  if (!pendingThrow) return;
-  if (player.stun > 0 || player.hp <= 0) { pendingThrow = null; return; }   // 맞으면 취소
-  player.facing = Math.atan2(pendingThrow.x, pendingThrow.z);
-  if (CONFIG.combat.throwTime - player.throwing >= CONFIG.combat.release) {
-    combat.fire(player, weapon, pendingThrow);
-    pendingThrow = null;
+function updateThrow(fighter, dt) {
+  const { ch, weapon: gun } = fighter;
+  updateWeapon(gun, dt);
+  ch.throwing = Math.max(0, ch.throwing - dt);
+  if (fighter.pending && (ch.stun > 0 || ch.hp <= 0)) fighter.pending = null;   // 맞으면 취소
+  if (fighter.pending) {
+    ch.facing = Math.atan2(fighter.pending.x, fighter.pending.z);
+    if (CONFIG.combat.throwTime - ch.throwing >= CONFIG.combat.release) {
+      combat.fire(ch, gun, fighter.pending);
+      fighter.pending = null;
+    }
   }
+  ch.ammo = gun.ammo - (fighter.pending ? 1 : 0);
 }
 
-function updateCharacter(ch, inputX, inputZ, jump, dt) {
+function updateCharacter(ch, inputX, inputZ, jump, dt, pace = 1) {
   ch.stun = Math.max(0, ch.stun - dt);
   ch.invulnerable = Math.max(0, ch.invulnerable - dt);
   if (ch.stun > 0 || ch.hp <= 0) {                        // 밀려나는 중
@@ -145,14 +154,15 @@ function updateCharacter(ch, inputX, inputZ, jump, dt) {
     ch.vel.z *= keep;
   } else {
     const length = Math.hypot(inputX, inputZ) || 1;       // 대각선도 같은 속도
-    ch.vel.x = (inputX / length) * CONFIG.character.speed;
-    ch.vel.z = (inputZ / length) * CONFIG.character.speed;
+    ch.vel.x = (inputX / length) * CONFIG.character.speed * pace;
+    ch.vel.z = (inputZ / length) * CONFIG.character.speed * pace;
     if (jump && ch.grounded) {
       ch.vel.y = CONFIG.character.jumpVelocity;
       ch.grounded = false;
     }
   }
   stepBody(ch, colliders, dt);
+  if (ch.pos.y < -3) { ch.pos.copy(ch.home); ch.vel.set(0, 0, 0); }   // 맵 밖으로 떨어지면 시작 자리로
   if (ch.pos.y < -5) {                                    // 맵 밖으로 떨어지면 처음 위치로
     ch.pos.copy(ch.home);
     ch.vel.set(0, 0, 0);
@@ -162,15 +172,16 @@ function updateCharacter(ch, inputX, inputZ, jump, dt) {
 function update(dt) {
   const dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
   const dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
+  const order = winner || dummy.stun > 0 ? { x: 0, z: 0 } : bot.update(dt, dummy, player);
   updateCharacter(player, dx, dz, jumpQueued, dt);
-  updateCharacter(dummy, 0, 0, false, dt);
+  updateCharacter(dummy, order.x, order.z, order.jump, dt, CONFIG.bot.speed);
   jumpQueued = false;
-  updateWeapon(weapon, dt);
-  if (clicked) startThrow();
+  if (clicked && !winner) startThrow(fighters[0], aim && aim.point);
+  if (order.target) startThrow(fighters[1], order.target);
   clicked = false;
-  updateThrow(dt);
-  player.ammo = weapon.ammo - (pendingThrow ? 1 : 0);
-  combat.update(dt, colliders, characters);
+  fighters.forEach((f) => updateThrow(f, dt));
+  combat.update(dt, colliders, winner ? [] : characters);
+  if (!winner && (player.hp <= 0 || dummy.hp <= 0)) winner = player.hp > 0 ? player : dummy;
 }
 
 function restart() {
@@ -179,8 +190,9 @@ function restart() {
     ch.vel.set(0, 0, 0);
     Object.assign(ch, { hp: CONFIG.combat.maxHp, stun: 0, invulnerable: 0, throwing: 0, ammo: CONFIG.combat.magazine, grounded: true });
   }
-  Object.assign(weapon, createWeapon());
-  pendingThrow = null;
+  for (const f of fighters) { Object.assign(f.weapon, createWeapon()); f.pending = null; }
+  winner = null;
+  bot.reset();
   combat.clear();
   focus.copy(player.pos);
 }
@@ -211,6 +223,7 @@ const hpText = document.getElementById('hp');
 const hpFill = document.getElementById('hpFill');
 const ammoFills = [...document.querySelectorAll('#ammo i')];
 const result = document.getElementById('result');
+const resultTitle = document.getElementById('resultTitle');
 const bars = [dummy].map((ch) => {
   const bar = document.createElement('div');
   bar.className = 'bar';
@@ -236,7 +249,9 @@ function updateHud() {
     bar.style.top = `${((1 - screen.y) / 2) * window.innerHeight}px`;
     bar.firstChild.style.width = `${(ch.hp / CONFIG.combat.maxHp) * 100}%`;
   }
-  result.style.display = dummy.hp <= 0 && dummy.stun <= 0 ? 'grid' : 'none';
+  const loser = winner === player ? dummy : player;
+  resultTitle.textContent = winner === player ? '승리!' : '패배';
+  result.style.display = winner && loser.stun <= 0 ? 'grid' : 'none';
 }
 
 const focus = new THREE.Vector3().copy(CONFIG.spawn);

@@ -7,7 +7,13 @@ export const CONFIG = {
   fixedStep: 1 / 60,
   character: { radius: 0.4, height: 1.4, speed: 6, jumpVelocity: 7.5, stepUp: 0.3 },
   spawn: { x: -11, y: 0, z: 4.5 },
-  dummySpawn: { x: -5, y: 0, z: 4.5 },
+  dummySpawn: { x: 8, y: 0, z: 4.5 },                       // 봇이 시작하는 곳
+  bot: {
+    startDelay: 1.5, speed: 0.75,                            // 시작 대기(초), 플레이어 대비 속도
+    think: 0.35,                                             // 길을 다시 찾는 간격
+    keepNear: 4, shootRange: 10,                             // 유지하려는 거리, 던지는 거리
+    interval: [1.0, 1.8], aimError: 0.1,                     // 던지는 간격(초), 조준 오차(라디안)
+  },
   combat: {
     maxHp: 100, damage: 20,
     magazine: 3, reload: 1.2, cooldown: 0.4,                  // 탄창, 1발 재장전(초), 던지는 간격
