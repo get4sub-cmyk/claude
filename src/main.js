@@ -15,7 +15,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(CONFIG.color.sky);
 
-const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, window.innerWidth / window.innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, window.innerWidth / window.innerHeight, 0.5, 120);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.4));
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.8);
@@ -86,7 +86,7 @@ function updatePlayer(dt) {
 const focus = new THREE.Vector3().copy(CONFIG.spawn);
 const target = new THREE.Vector3();
 
-// 내가 있는 층보다 위층은 숨긴다. 경계에서 깜빡이지 않게 올라갈 때와 내려갈 때 기준을 다르게 둔다.
+// 내가 있는 층만 보여 준다. 경계에서 깜빡이지 않게 올라갈 때와 내려갈 때 기준을 다르게 둔다.
 let level = 1;
 const label = document.getElementById('floor');
 function updateFloors() {
@@ -94,7 +94,7 @@ function updateFloors() {
   if (player.pos.y > level * h - 0.4) level += 1;
   else if (player.pos.y < (level - 1) * h - 0.7) level -= 1;
   level = THREE.MathUtils.clamp(level, 1, floors.length);
-  floors.forEach((f) => { f.group.visible = f.number <= level; });
+  floors.forEach((f) => { f.group.visible = f.number === level; });
   label.textContent = `${level}층`;
 }
 

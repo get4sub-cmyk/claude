@@ -54,9 +54,16 @@ function addSlab(floor, s) {
 function addWall(floor, wall) {
   const t = CONFIG.wallThickness;
   const alongX = wall.z1 === wall.z2;
-  const length = Math.abs(alongX ? wall.x2 - wall.x1 : wall.z2 - wall.z1) + t;
-  const x = (wall.x1 + wall.x2) / 2;
-  const z = (wall.z1 + wall.z2) / 2;
+  // 같은 줄의 벽과 이어지는 끝은 늘이지 않는다. 겹친 면은 화면에서 깜빡인다.
+  const joined = (px, pz) => floor.walls.some((o) => o !== wall && (o.z1 === o.z2) === alongX &&
+    ((o.x1 === px && o.z1 === pz) || (o.x2 === px && o.z2 === pz)));
+  const startExt = joined(wall.x1, wall.z1) ? 0 : t / 2;
+  const endExt = joined(wall.x2, wall.z2) ? 0 : t / 2;
+  const length = Math.abs(alongX ? wall.x2 - wall.x1 : wall.z2 - wall.z1) + startExt + endExt;
+  const shift = (endExt - startExt) / 2;
+  let x = (wall.x1 + wall.x2) / 2;
+  let z = (wall.z1 + wall.z2) / 2;
+  if (alongX) x += shift; else z += shift;
   const w = alongX ? length : t;
   const d = alongX ? t : length;
   const face = textured(wall.tex || 'wall', length / 3, 1);
@@ -64,7 +71,9 @@ function addWall(floor, wall) {
   const faces = alongX
     ? [cap, cap, cap, cap, face, face]
     : [face, face, cap, cap, cap, cap];
-  box(floor.group, w, wall.h, d, x, floor.baseY + wall.h / 2, z, faces);
+  // 모서리에서 가로 벽과 같은 평면이 생기지 않도록 세로 벽을 1cm 크게 그린다.
+  const lift = alongX ? 0 : 0.01;
+  box(floor.group, w + lift, wall.h + lift, d, x, floor.baseY + (wall.h + lift) / 2, z, faces);
   collider(floor.colliders, 'wall', x, z, w, d, floor.baseY, floor.baseY + CONFIG.floorHeight);
 }
 
@@ -129,6 +138,12 @@ function shoes(group, x, y, z, color) {
     box(group, 0.15, 0.09, 0.3, x + dx, y + 0.045, z, solid(color));
     box(group, 0.15, 0.06, 0.1, x + dx, y + 0.11, z - 0.08, solid(color));
   }
+}
+
+function addPoster(floor, p) {
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), textured(p.tex));
+  face.position.set(p.x, floor.baseY + 1.6, p.z + 0.02);
+  floor.group.add(face);
 }
 
 function addRug(floor, r) {
@@ -282,6 +297,120 @@ const propBuilders = {
         p.x - 0.25 + rand() * 0.5, y + 0.85 + rand() * 0.4, p.z + 0.11, solid(pick(rand, BOOK_COLORS)));
     }
   },
+  organ(group, p, y, { w, d, h }) {
+    box(group, w, h, d * 0.7, p.x, y + h / 2, p.z - d * 0.15, solid(0x6b3f2a, 0.6));
+    box(group, w - 0.2, 0.08, d * 0.4, p.x, y + 0.75, p.z + d * 0.25, solid(0xffffff, 0.4));
+    for (let i = 0; i < 9; i++) box(group, 0.07, 0.04, d * 0.22, p.x - 0.64 + i * 0.16, y + 0.8, p.z + d * 0.18, solid(0x111111));
+  },
+  tv(group, p, y, { w, h }) {
+    box(group, w * 0.8, 0.7, 0.5, p.x, y + 0.35, p.z, solid(0xa8794f, 0.7));
+    box(group, w, h - 0.8, 0.12, p.x, y + 0.75 + (h - 0.8) / 2, p.z, solid(0x222222, 0.3));
+    box(group, w - 0.14, h - 0.94, 0.02, p.x, y + 0.75 + (h - 0.8) / 2, p.z + 0.07, solid(0x5fa8d3, 0.2));
+  },
+  fan(group, p, y, { h }) {
+    const white = solid(0xeef2f5, 0.4);
+    shape(group, unitCyl, 0.55, 0.08, 0.55, p.x, y + 0.04, p.z, white);
+    shape(group, unitCyl, 0.08, h - 0.4, 0.08, p.x, y + (h - 0.4) / 2, p.z, white);
+    shape(group, unitBall, 0.6, 0.6, 0.18, p.x, y + h - 0.3, p.z, solid(0x8ecae6, 0.3));
+    shape(group, unitBall, 0.16, 0.16, 0.24, p.x, y + h - 0.3, p.z, white);
+  },
+  fishTank(group, p, y, { w, d }) {
+    box(group, w, 0.6, d, p.x, y + 0.3, p.z, solid(0x8a5a3b, 0.7));
+    box(group, w - 0.06, 0.5, d - 0.06, p.x, y + 0.85, p.z, solid(0x7fd3ee, 0.15));
+    box(group, w, 0.07, d, p.x, y + 1.13, p.z, solid(0x333333));
+    [[0.8, -0.3], [0.95, 0.15], [0.72, 0.4]].forEach(([fy, dz]) => {
+      shape(group, unitBall, 0.08, 0.12, 0.22, p.x - w / 2 + 0.01, y + fy, p.z + dz, solid(0xff8c42, 0.5));
+      shape(group, unitBall, 0.08, 0.12, 0.22, p.x + w / 2 - 0.01, y + fy, p.z - dz, solid(0xff8c42, 0.5));
+    });
+  },
+  toyBox(group, p, y, { w, d }) {
+    box(group, w, 0.4, d, p.x, y + 0.2, p.z, solid(0xe76f51, 0.8));
+    BOOK_COLORS.forEach((color, i) => shape(group, i % 2 ? unitBall : unitBox, 0.25, 0.25, 0.25,
+      p.x - 0.32 + i * 0.16, y + 0.45, p.z + (i % 2 ? 0.1 : -0.1), solid(color)));
+  },
+  blocks(group, p, y) {
+    [[-0.22, 0.17, -0.2], [0.2, 0.17, -0.15], [0, 0.17, 0.25], [0, 0.5, -0.1]].forEach(([dx, dy, dz], i) =>
+      box(group, 0.34, 0.34, 0.34, p.x + dx, y + dy, p.z + dz, solid(BOOK_COLORS[i])));
+  },
+  balls(group, p, y, { w, d }) {
+    const bar = solid(CONFIG.color.metal, 0.4);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(group, 0.07, 0.6, 0.07, p.x + sx * w / 2, y + 0.3, p.z + sz * d / 2, bar);
+    box(group, w, 0.07, d, p.x, y + 0.1, p.z, bar);
+    [[-0.22, 0.32, -0.2, 0xe8792b], [0.22, 0.32, -0.1, 0xffffff], [0, 0.32, 0.22, 0xe8792b], [0.02, 0.62, -0.02, 0x3f86d6]]
+      .forEach(([dx, dy, dz, color]) => shape(group, unitBall, 0.42, 0.42, 0.42, p.x + dx, y + dy, p.z + dz, solid(color, 0.5)));
+  },
+  sink(group, p, y, { w, d, h }) {
+    box(group, w, h - 0.1, d, p.x, y + (h - 0.1) / 2, p.z, solid(0xcfd8dc, 0.5));
+    box(group, w, 0.1, d, p.x, y + h - 0.05, p.z, solid(0x90a4ae, 0.2));
+    for (let i = 0; i < 3; i++) {
+      const x = p.x - 0.9 + i * 0.9;
+      box(group, 0.55, 0.03, 0.4, x, y + h + 0.015, p.z + 0.06, solid(0x546e7a, 0.2));
+      box(group, 0.07, 0.3, 0.07, x, y + h + 0.15, p.z - 0.25, solid(0xeceff1, 0.1));
+      box(group, 0.07, 0.07, 0.22, x, y + h + 0.3, p.z - 0.17, solid(0xeceff1, 0.1));
+    }
+  },
+  milk(group, p, y) {
+    for (const [dx, dy] of [[-0.36, 0.15], [0.36, 0.15], [-0.36, 0.45]]) {
+      box(group, 0.66, 0.28, 0.55, p.x + dx, y + dy, p.z, solid(0x3a7bd5, 0.6));
+    }
+    for (let i = 0; i < 6; i++) box(group, 0.16, 0.24, 0.16, p.x + 0.17 + (i % 3) * 0.19, y + 0.42, p.z - 0.11 + Math.floor(i / 3) * 0.22, solid(0xffffff));
+  },
+  trophy(group, p, y, { w, d, h }) {
+    const wood = solid(0x7a4a2b, 0.6);
+    box(group, w, 0.6, d, p.x, y + 0.3, p.z, wood);
+    for (const sx of [-1, 1]) box(group, 0.08, h - 0.6, d, p.x + sx * (w / 2 - 0.04), y + 0.6 + (h - 0.6) / 2, p.z, wood);
+    for (const dy of [1.15, h]) box(group, w, 0.07, d, p.x, y + dy, p.z, wood);
+    const gold = solid(0xf4c430, 0.25);
+    for (const dy of [0.72, 1.3, h + 0.15]) for (let i = 0; i < 4; i++) {
+      const x = p.x - 0.75 + i * 0.5;
+      box(group, 0.2, 0.08, 0.2, x, y + dy - 0.08, p.z, solid(0x333333));
+      shape(group, unitCyl, 0.07, 0.14, 0.07, x, y + dy + 0.03, p.z, gold);
+      shape(group, unitBall, 0.22, 0.24, 0.22, x, y + dy + 0.2, p.z, gold);
+    }
+  },
+  measure(group, p, y, { h }) {
+    box(group, 0.6, 0.1, 0.6, p.x, y + 0.05, p.z, solid(0x607d8b, 0.5));
+    box(group, 0.14, h, 0.1, p.x, y + h / 2, p.z - 0.22, solid(0xfff3b0));
+    for (let i = 1; i < 12; i++) box(group, i % 2 ? 0.07 : 0.12, 0.02, 0.01, p.x, y + i * 0.16, p.z - 0.165, solid(0x333333));
+    box(group, 0.35, 0.07, 0.35, p.x, y + 1.45, p.z - 0.08, solid(0xd9534f));
+  },
+  cone(group, p, y) {
+    box(group, 0.4, 0.06, 0.4, p.x, y + 0.03, p.z, solid(0x333333));
+    box(group, 0.32, 0.6, 0.08, p.x, y + 0.36, p.z, solid(0xffcc00, 0.6));
+    box(group, 0.08, 0.24, 0.02, p.x, y + 0.45, p.z + 0.05, solid(0x222222));
+    box(group, 0.08, 0.08, 0.02, p.x, y + 0.22, p.z + 0.05, solid(0x222222));
+  },
+  supplies(group, p, y, { w, d, h }) {
+    box(group, w, h - 0.1, d, p.x, y + (h - 0.1) / 2, p.z, solid(0xbc8a5f, 0.8));
+    box(group, w + 0.06, 0.1, d + 0.06, p.x, y + h - 0.05, p.z, solid(0xeeeeee));
+    for (let i = 0; i < 7; i++) {
+      const x = p.x - w / 2 + 0.22 + i * 0.32;
+      shape(group, unitCyl, 0.2, 0.24, 0.2, x, y + h + 0.12, p.z, solid(BOOK_COLORS[i % 5], 0.3));
+      box(group, 0.03, 0.28, 0.03, x + 0.04, y + h + 0.36, p.z, solid(0x8d6e63));
+    }
+  },
+  computer(group, p, y, { w, d, h }) {
+    box(group, w, 0.08, d, p.x, y + h - 0.04, p.z, solid(0xd7ccc8, 0.6));
+    legs(group, p.x, p.z, w, d, y, h - 0.08, solid(CONFIG.color.metal, 0.4));
+    box(group, 0.7, 0.48, 0.07, p.x, y + h + 0.36, p.z - 0.1, solid(0x222222, 0.3));
+    box(group, 0.62, 0.4, 0.02, p.x, y + h + 0.36, p.z - 0.055, solid(0x90caf9, 0.2));
+    box(group, 0.1, 0.14, 0.1, p.x, y + h + 0.07, p.z - 0.1, solid(0x222222));
+    box(group, 0.55, 0.04, 0.2, p.x, y + h + 0.02, p.z + 0.18, solid(0xf5f5f5));
+  },
+  sofa(group, p, y, { w, d, h }) {
+    const cloth = solid(0xef8354, 1);
+    box(group, w, h, d, p.x, y + h / 2, p.z, cloth);
+    box(group, 0.25, 0.55, d, p.x + w / 2 - 0.125, y + h + 0.275, p.z, cloth);
+    for (const s of [-1, 1]) box(group, w, 0.25, 0.22, p.x, y + h + 0.125, p.z + s * (d / 2 - 0.11), cloth);
+  },
+  cart(group, p, y, { w, d, h }) {
+    const frame = solid(0x4e8d7c, 0.6);
+    for (const sx of [-1, 1]) box(group, 0.07, h, d, p.x + sx * (w / 2), y + h / 2, p.z, frame);
+    for (const dy of [0.2, 0.62]) {
+      box(group, w, 0.06, d, p.x, y + dy, p.z, frame);
+      for (let i = 0; i < 6; i++) box(group, 0.12, 0.28, d * 0.6, p.x - 0.35 + i * 0.14, y + dy + 0.17, p.z, solid(BOOK_COLORS[(i + 1) % 5]));
+    }
+  },
   cushion(group, p, y, { w, d, h }) {
     box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xf2c14e, 1));
     box(group, w * 0.6, 0.04, d * 0.6, p.x, y + h + 0.02, p.z, solid(0xfff1c9, 1));
@@ -289,12 +418,12 @@ const propBuilders = {
 };
 
 // 계단: 보이는 것은 계단, 충돌은 매끈한 경사면
-function addRamp(floor, r) {
+function addRamp(floor, r, stairs) {
   const steps = 18;
   const depth = r.d / steps;
   for (let i = 0; i < steps; i++) {
     const top = r.fromY + ((r.toY - r.fromY) * (i + 1)) / steps;
-    box(floor.group, r.w - CONFIG.wallThickness, 0.3, depth, r.x, floor.baseY + top - 0.15,
+    box(stairs, r.w - CONFIG.wallThickness, 0.3, depth, r.x, floor.baseY + top - 0.15,
       r.z + r.d / 2 - depth * (i + 0.5), solid(i % 2 ? 0xb9bfc4 : 0xa7adb3, 0.9));
   }
   floor.colliders.push({
@@ -311,12 +440,16 @@ function addProp(floor, p) {
 }
 
 export function buildMap(scene) {
+  const stairs = new THREE.Group();                     // 층을 숨겨도 계단은 남는다
+  scene.add(stairs);
   return FLOORS.map((data) => {
     const floor = { number: data.floor, baseY: data.baseY, group: new THREE.Group(), colliders: [] };
     data.slabs.forEach((s) => addSlab(floor, s));
-    (data.ramps || []).forEach((r) => addRamp(floor, r));
+    (data.ramps || []).forEach((r) => addRamp(floor, r, stairs));
+    floor.walls = data.walls;
     data.walls.forEach((w) => addWall(floor, w));
     data.rugs.forEach((r) => addRug(floor, r));
+    (data.posters || []).forEach((p) => addPoster(floor, p));
     data.boards.forEach((b) => addBoard(floor, b));
     data.clocks.forEach((c) => addClock(floor, c));
     data.notices.forEach((n) => addNotice(floor, n));

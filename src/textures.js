@@ -102,6 +102,25 @@ const painters = {
     g.font = '28px sans-serif';
     g.fillText('발표 순서: 3 → 1 → 2', w / 2, h * 0.76);
   },
+  timetable(g, w, h) {
+    g.fillStyle = '#fffdf2'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2d6a4f'; g.textAlign = 'center'; g.font = 'bold 34px sans-serif';
+    g.fillText('우리 반 시간표', w / 2, 42);
+    const colors = ['#ffd6a5', '#caffbf', '#9bf6ff', '#bdb2ff', '#ffc6ff'];
+    for (let col = 0; col < 5; col++) {
+      for (let row = 0; row < 5; row++) {
+        g.fillStyle = colors[(col + row * 2) % 5];
+        g.fillRect(14 + col * 47, 62 + row * 37, 42, 32);
+      }
+    }
+  },
+  rules(g, w, h) {
+    g.fillStyle = '#fff1e6'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c0392b'; g.textAlign = 'center'; g.font = 'bold 34px sans-serif';
+    g.fillText('우리의 약속', w / 2, 48);
+    g.fillStyle = '#333333'; g.font = '26px sans-serif';
+    ['먼저 인사하기', '고운 말 쓰기', '차례 지키기', '정리 정돈하기'].forEach((line, i) => g.fillText(line, w / 2, 100 + i * 42));
+  },
   artBoard(g, w, h) { sign(g, w, h, '#3b3b52', '미술실', '물감은 제자리에', '#ffd166'); },
   libraryBoard(g, w, h) { sign(g, w, h, '#5a3d2b', '도서실', '쉿! 조용히', '#ffffff'); },
   board(g, w, h) {
