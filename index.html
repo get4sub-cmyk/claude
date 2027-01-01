@@ -24,14 +24,14 @@
     #result { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
               color: #fff; background: rgba(0,0,0,.4); font-size: 22px; }
     #result b { font-size: 56px; }
-    canvas { cursor: crosshair; }
+    canvas { cursor: none; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }
   </script>
 </head>
 <body>
-  <div id="hud">4단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">4단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 상대 옮기기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
   <div id="status">
     <div>내 체력 <span id="hp">100</span></div>

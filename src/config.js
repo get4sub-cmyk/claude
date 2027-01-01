@@ -12,7 +12,7 @@ export const CONFIG = {
     maxHp: 100, damage: 20,
     magazine: 3, reload: 1.2, cooldown: 0.4,                  // 탄창, 1발 재장전(초), 던지는 간격
     throwTime: 0.36, release: 0.12,                          // 던지는 동작 길이, 손에서 떠나는 시점
-    aimSmooth: 5,                                            // 조준점이 따라오는 빠르기(낮을수록 묵직)
+    chest: 0.8, levelAim: 0.3, snapRadius: 0.8,              // 겨누는 높이, 수평으로 치는 높이 차, 상대 인식 범위
     ballSpeed: 18, ballLife: 1.3, ballRadius: 0.22, muzzle: 0.95,
     knockback: 9, lift: 4, airLift: 4, friction: 5,
     stun: 0.45, invulnerable: 0.6,

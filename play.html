@@ -24,14 +24,14 @@
     #result { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
               color: #fff; background: rgba(0,0,0,.4); font-size: 22px; }
     #result b { font-size: 56px; }
-    canvas { cursor: crosshair; }
+    canvas { cursor: none; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }
   </script>
 </head>
 <body>
-  <div id="hud">4단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">4단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 상대 옮기기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
   <div id="status">
     <div>내 체력 <span id="hp">100</span></div>
@@ -64,7 +64,7 @@ const CONFIG = {
     maxHp: 100, damage: 20,
     magazine: 3, reload: 1.2, cooldown: 0.4,                  // 탄창, 1발 재장전(초), 던지는 간격
     throwTime: 0.36, release: 0.12,                          // 던지는 동작 길이, 손에서 떠나는 시점
-    aimSmooth: 5,                                            // 조준점이 따라오는 빠르기(낮을수록 묵직)
+    chest: 0.8, levelAim: 0.3, snapRadius: 0.8,              // 겨누는 높이, 수평으로 치는 높이 차, 상대 인식 범위
     ballSpeed: 18, ballLife: 1.3, ballRadius: 0.22, muzzle: 0.95,
     knockback: 9, lift: 4, airLift: 4, friction: 5,
     stun: 0.45, invulnerable: 0.6,
@@ -1340,7 +1340,7 @@ function createCombat(scene) {
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
     mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
     scene.add(mesh);
-    balls.push({ mesh, owner, dir: { x: dir.x, z: dir.z }, life: CONFIG.combat.ballLife });
+    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, life: CONFIG.combat.ballLife });
     return true;
   }
 
@@ -1364,8 +1364,9 @@ function createCombat(scene) {
     target.hp = Math.max(0, target.hp - c.damage);
     target.stun = c.stun;
     target.invulnerable = c.stun + c.invulnerable;
-    target.vel.x = dir.x * c.knockback;
-    target.vel.z = dir.z * c.knockback;
+    const flat = Math.hypot(dir.x, dir.z) || 1;           // 밀리는 힘은 수평 방향으로
+    target.vel.x = (dir.x / flat) * c.knockback;
+    target.vel.z = (dir.z / flat) * c.knockback;
     target.vel.y = c.lift + (target.grounded ? 0 : c.airLift);   // 공중에서 맞으면 더 뜬다
     target.grounded = false;
   }
@@ -1379,6 +1380,7 @@ function createCombat(scene) {
       let hit = false;
       for (let s = 0; s < count && !hit; s++) {
         b.mesh.position.x += b.dir.x * CONFIG.combat.ballSpeed * dt / count;
+        b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
         const target = characters.find((ch) => ch !== b.owner && hitsCharacter(b.mesh.position, ch));
         if (target) damage(target, b.dir);
@@ -1413,6 +1415,57 @@ function createCombat(scene) {
   }
 
   return { balls, fire, update, clear, showLevel };
+}
+// 마우스가 가리키는 곳과 눈덩이가 날아갈 방향(높이 포함)
+
+const AIM_EPS = 0.001;
+
+// ray: { origin, direction }. colliders는 지금 보이는 층의 것만 넘긴다.
+function findAim(ray, colliders, targets) {
+  const { origin: o, direction: d } = ray;
+  const atHeight = (y) => {
+    const t = (y - o.y) / d.y;
+    return { t, x: o.x + d.x * t, y, z: o.z + d.z * t };
+  };
+
+  // 1) 상대를 가리키면 그 상대의 몸통 높이를 겨눈다.
+  for (const ch of targets) {
+    const center = { x: ch.pos.x - o.x, y: ch.pos.y + 0.7 - o.y, z: ch.pos.z - o.z };
+    const along = center.x * d.x + center.y * d.y + center.z * d.z;
+    const miss = Math.hypot(center.x - d.x * along, center.y - d.y * along, center.z - d.z * along);
+    if (ch.hp > 0 && miss < CONFIG.combat.snapRadius) {
+      const mark = atHeight(ch.pos.y + CONFIG.combat.chest);
+      return { mark, point: mark, onTarget: true };
+    }
+  }
+
+  // 2) 아니면 마우스 아래의 바닥이나 사물 윗면
+  let best = null;
+  for (const c of colliders) {
+    if (c.type === 'wall') continue;
+    let hit;
+    if (c.type === 'ramp') {
+      const slope = (c.toY - c.fromY) / (c.max.z - c.min.z);
+      const t = (c.fromY + (c.max.z - o.z) * slope - o.y) / (d.y + d.z * slope);
+      hit = { t, x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t };
+    } else {
+      hit = atHeight(c.max.y);
+    }
+    if (hit.t > 0 && (!best || hit.t < best.t) && hit.x >= c.min.x - AIM_EPS && hit.x <= c.max.x + AIM_EPS &&
+        hit.z >= c.min.z - AIM_EPS && hit.z <= c.max.z + AIM_EPS) best = hit;
+  }
+  if (!best) return null;
+  return { mark: best, point: { x: best.x, y: best.y + CONFIG.combat.chest, z: best.z }, onTarget: false };
+}
+
+// 던지는 손에서 겨눈 곳까지의 방향(길이 1). 높이 차가 작으면 수평으로 던진다.
+function throwDirection(pos, point) {
+  const x = point.x - pos.x;
+  const z = point.z - pos.z;
+  let y = point.y - (pos.y + CONFIG.combat.muzzle);
+  if (Math.abs(y) < CONFIG.combat.levelAim) y = 0;
+  const length = Math.hypot(x, y, z);
+  return Math.hypot(x, z) < 0.1 ? null : { x: x / length, y: y / length, z: z / length };
 }
 // 장면, 조명, 카메라, 게임 루프
 
@@ -1475,16 +1528,17 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) jumpQueued = true;
   }
   if (e.code === 'KeyR') restart();
+  if (e.code === 'KeyT') moveDummy();
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
-window.addEventListener('pointermove', (e) => {
-  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-});
+// 조준 고리는 마우스 위치와 1:1로 움직인다(감도 고정).
+const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+window.addEventListener('pointermove', place);
 window.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
-  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  place(e);
   clicked = true;
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1502,29 +1556,34 @@ window.addEventListener('wheel', (e) => {
   zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * step, min, max);
 }, { passive: true });
 
-// 마우스가 가리키는 곳: 손 높이의 수평면과 만나는 점
+// 조준 고리는 마우스 바로 아래의 바닥·책상·상대 위에 놓인다.
 const raycaster = new THREE.Raycaster();
-const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const mousePoint = new THREE.Vector3();
-const aimPoint = aimRing.position;                      // 조준 고리는 마우스를 천천히 따라간다
-function updateAim(dt) {
-  aimPlane.constant = -(player.pos.y + CONFIG.combat.muzzle);
+let aim = null;
+function updateAim() {
   raycaster.setFromCamera(pointer, camera);
-  if (raycaster.ray.intersectPlane(aimPlane, mousePoint)) {
-    aimPoint.lerp(mousePoint, 1 - Math.exp(-CONFIG.combat.aimSmooth * dt));
-  }
+  const found = findAim(raycaster.ray, floors[level - 1].colliders,
+    characters.filter((c) => c !== player && levelOf(c.pos.y) === level));
+  if (!found) return;
+  aim = found;
+  aimRing.position.set(aim.mark.x, aim.mark.y + 0.05, aim.mark.z);
+  aimRing.material.color.set(aim.onTarget ? 0xff4d4d : 0xffffff);
+}
+
+// 연습용: 상대를 조준 고리 자리로 옮긴다.
+function moveDummy() {
+  if (!aim || aim.onTarget) return;
+  dummy.pos.set(aim.mark.x, aim.mark.y, aim.mark.z);
+  dummy.vel.set(0, 0, 0);
 }
 
 let pendingThrow = null;                                // 손에서 떠나기를 기다리는 방향
 
 function startThrow() {
   if (pendingThrow || weapon.ammo <= 0 || weapon.cooldown > 0 || player.stun > 0 || player.hp <= 0) return;
-  const dx = aimPoint.x - player.pos.x;
-  const dz = aimPoint.z - player.pos.z;
-  const length = Math.hypot(dx, dz);
-  if (length < 0.1) return;
-  pendingThrow = { x: dx / length, z: dz / length };
-  player.facing = Math.atan2(dx, dz);
+  const dir = aim && throwDirection(player.pos, aim.point);
+  if (!dir) return;
+  pendingThrow = dir;
+  player.facing = Math.atan2(dir.x, dir.z);
   player.throwing = CONFIG.combat.throwTime;
 }
 
@@ -1659,7 +1718,7 @@ let pending = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
-  updateAim(dt);
+  updateAim();
   pending += dt;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
     update(CONFIG.fixedStep);

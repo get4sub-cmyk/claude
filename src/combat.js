@@ -61,7 +61,7 @@ export function createCombat(scene) {
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
     mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
     scene.add(mesh);
-    balls.push({ mesh, owner, dir: { x: dir.x, z: dir.z }, life: CONFIG.combat.ballLife });
+    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, life: CONFIG.combat.ballLife });
     return true;
   }
 
@@ -85,8 +85,9 @@ export function createCombat(scene) {
     target.hp = Math.max(0, target.hp - c.damage);
     target.stun = c.stun;
     target.invulnerable = c.stun + c.invulnerable;
-    target.vel.x = dir.x * c.knockback;
-    target.vel.z = dir.z * c.knockback;
+    const flat = Math.hypot(dir.x, dir.z) || 1;           // 밀리는 힘은 수평 방향으로
+    target.vel.x = (dir.x / flat) * c.knockback;
+    target.vel.z = (dir.z / flat) * c.knockback;
     target.vel.y = c.lift + (target.grounded ? 0 : c.airLift);   // 공중에서 맞으면 더 뜬다
     target.grounded = false;
   }
@@ -100,6 +101,7 @@ export function createCombat(scene) {
       let hit = false;
       for (let s = 0; s < count && !hit; s++) {
         b.mesh.position.x += b.dir.x * CONFIG.combat.ballSpeed * dt / count;
+        b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
         const target = characters.find((ch) => ch !== b.owner && hitsCharacter(b.mesh.position, ch));
         if (target) damage(target, b.dir);

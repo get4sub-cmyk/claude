@@ -5,6 +5,7 @@ import { buildMap, createColliderHelpers } from './map.js';
 import { stepBody, groundBelow } from './physics.js';
 import { createCharacter, drawCharacter } from './entities.js';
 import { createCombat, createWeapon, updateWeapon } from './combat.js';
+import { findAim, throwDirection } from './aim.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -65,16 +66,17 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) jumpQueued = true;
   }
   if (e.code === 'KeyR') restart();
+  if (e.code === 'KeyT') moveDummy();
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
-window.addEventListener('pointermove', (e) => {
-  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-});
+// 조준 고리는 마우스 위치와 1:1로 움직인다(감도 고정).
+const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+window.addEventListener('pointermove', place);
 window.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
-  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  place(e);
   clicked = true;
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -92,29 +94,34 @@ window.addEventListener('wheel', (e) => {
   zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * step, min, max);
 }, { passive: true });
 
-// 마우스가 가리키는 곳: 손 높이의 수평면과 만나는 점
+// 조준 고리는 마우스 바로 아래의 바닥·책상·상대 위에 놓인다.
 const raycaster = new THREE.Raycaster();
-const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const mousePoint = new THREE.Vector3();
-const aimPoint = aimRing.position;                      // 조준 고리는 마우스를 천천히 따라간다
-function updateAim(dt) {
-  aimPlane.constant = -(player.pos.y + CONFIG.combat.muzzle);
+let aim = null;
+function updateAim() {
   raycaster.setFromCamera(pointer, camera);
-  if (raycaster.ray.intersectPlane(aimPlane, mousePoint)) {
-    aimPoint.lerp(mousePoint, 1 - Math.exp(-CONFIG.combat.aimSmooth * dt));
-  }
+  const found = findAim(raycaster.ray, floors[level - 1].colliders,
+    characters.filter((c) => c !== player && levelOf(c.pos.y) === level));
+  if (!found) return;
+  aim = found;
+  aimRing.position.set(aim.mark.x, aim.mark.y + 0.05, aim.mark.z);
+  aimRing.material.color.set(aim.onTarget ? 0xff4d4d : 0xffffff);
+}
+
+// 연습용: 상대를 조준 고리 자리로 옮긴다.
+function moveDummy() {
+  if (!aim || aim.onTarget) return;
+  dummy.pos.set(aim.mark.x, aim.mark.y, aim.mark.z);
+  dummy.vel.set(0, 0, 0);
 }
 
 let pendingThrow = null;                                // 손에서 떠나기를 기다리는 방향
 
 function startThrow() {
   if (pendingThrow || weapon.ammo <= 0 || weapon.cooldown > 0 || player.stun > 0 || player.hp <= 0) return;
-  const dx = aimPoint.x - player.pos.x;
-  const dz = aimPoint.z - player.pos.z;
-  const length = Math.hypot(dx, dz);
-  if (length < 0.1) return;
-  pendingThrow = { x: dx / length, z: dz / length };
-  player.facing = Math.atan2(dx, dz);
+  const dir = aim && throwDirection(player.pos, aim.point);
+  if (!dir) return;
+  pendingThrow = dir;
+  player.facing = Math.atan2(dir.x, dir.z);
   player.throwing = CONFIG.combat.throwTime;
 }
 
@@ -249,7 +256,7 @@ let pending = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
-  updateAim(dt);
+  updateAim();
   pending += dt;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
     update(CONFIG.fixedStep);
