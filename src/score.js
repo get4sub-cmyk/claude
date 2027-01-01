@@ -34,7 +34,7 @@ export function rankPlayers(players, random = Math.random) {
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
       points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1) : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
-        + bonus(awards.map((a) => AWARD_KEYS[a])), total: null };
+        + bonus(awards.map((a) => AWARD_KEYS[a])) };
   });
 }
 

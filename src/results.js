@@ -36,7 +36,7 @@ export function createResults() {
       return li;
     }));
     const head = document.createElement('tr');
-    for (const title of ['순위', '이름', '상태', '얼림', '타격', '명중률', ...(scored ? ['덩이', '모은 덩이'] : [])]) cell(head, title, 'th');
+    for (const title of ['순위', '이름', '상태', '얼림', '타격', '명중률', ...(scored ? ['덩이'] : [])]) cell(head, title, 'th');
     $('ranking').replaceChildren(head, ...rows.map((r) => {
       const tr = document.createElement('tr');
       if (r.id === myId) tr.className = 'me';
@@ -48,7 +48,6 @@ export function createResults() {
       cell(tr, `${r.acc}%`);
       if (scored) {
         cell(tr, r.bot ? '-' : `+${r.points}`);
-        cell(tr, r.total === null ? '-' : r.total);
       }
       return tr;
     }));

@@ -1222,3 +1222,24 @@ begin
   update public.rooms set scored = true where code = p_code;
   return totals::json;
 end $$;
+
+-- ===== 19차: 다른 사람이 모은 덩이는 보내지 않는다 (내 것만) =====
+create or replace function public.room_state(p_code text, p_token uuid default null, p_host uuid default null) returns json language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; me uuid;
+begin
+  select * into r from public.rooms where code = p_code;
+  if not found then return null; end if;
+  if p_token is not null then
+    update public.players set seen_at = now() where room_code = r.code and token = p_token returning id into me;
+  end if;
+  if me is null and (p_host is null or p_host <> r.host_key) then return null; end if;
+  return json_build_object('status', r.status, 'mode', r.mode, 'you', me,
+    'title', (select school || ' ' || class_name from public.teachers where room_code = r.code),
+    'host_dung', (select dung from public.teachers where room_code = r.code and r.host_key = p_host),
+    'host_wear', (select wear from public.teachers where room_code = r.code),
+    'first_pin', (select a.pin_hash is null from public.players p join public.accounts a on a.id = p.account_id where p.id = me),
+    'players', coalesce((
+    select json_agg(json_build_object('id', p.id, 'number', p.number, 'name', p.name, 'ready', p.ready, 'bot', p.is_bot,
+             'dung', case when p.id = me then a.dung end, 'wear', a.wear, 'online', p.is_bot or p.seen_at > now() - interval '10 seconds') order by p.is_bot, p.number, p.joined_at)
+    from public.players p left join public.accounts a on a.id = p.account_id where p.room_code = r.code), '[]'::json));
+end $$;
