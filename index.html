@@ -42,6 +42,16 @@
     #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background-size: 100% 100%;
              box-shadow: inset 0 0 60px 14px rgba(200,235,255,.8); }
     #hud, #status { z-index: 1; }
+    #itemBox { position: fixed; right: 12px; top: 165px; z-index: 1; width: 220px; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; pointer-events: none; }
+    body.touch #itemBox { width: 160px; top: 125px; }
+    body.touch.solo #itemBox { top: 190px; }
+    #item { display: flex; align-items: center; gap: 8px; }
+    #itemIcon { flex: none; width: 44px; height: 44px; border-radius: 10px; border: 2px dashed #888; display: grid; place-items: center; font-size: 26px; }
+    #item.full #itemIcon { border: 2px solid #ffd45c; background: rgba(255,212,92,.25); }
+    #item b, #item small { display: block; }
+    #item small { font-size: 11px; color: #bfeaff; }
+    #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
+    #effects:empty { display: none; }
     .popup { position: fixed; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
@@ -131,12 +141,12 @@
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
     .goods img { height: 96px; }
     .goods small { color: #ffd45c; margin-bottom: 4px; }
-    #lobby .goods button, #lobby #studentList button, #lobby #giftList button { padding: 6px 14px; font-size: 14px; }
-    #studentList, #giftList { width: min(640px, 100%); margin: 8px auto; }
-    #studentList li, #giftList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
-    #studentList span, #giftList span { flex: 1; font-weight: bold; }
-    #studentList em, #giftList em { font-style: normal; color: #bfeaff; font-size: 13px; }
-    #giftList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
+    #lobby .goods button, #lobby #studentList button { padding: 6px 14px; font-size: 14px; }
+    #studentList { width: min(640px, 100%); margin: 8px auto; }
+    #studentList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
+    #studentList span { flex: 1; font-weight: bold; }
+    #studentList em { font-style: normal; color: #bfeaff; font-size: 13px; }
+    #studentList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
     .roomTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
     #pinWarn { color: #ffd45c; font-weight: bold; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
@@ -181,13 +191,14 @@
     body.touch #hud { display: none; }
     #pause { pointer-events: none; }
     .stick, .pad { position: fixed; z-index: 2; touch-action: none; border-radius: 50%; display: none; }
-    body.player .stick, body.player .pad[data-press=jump], body.player .pad[data-press=dash] { display: grid; }
+    body.player .stick, body.player .pad[data-press=jump], body.player .pad[data-press=dash], body.player .pad[data-press=item] { display: grid; }
     .stick { bottom: calc(24px + env(safe-area-inset-bottom)); width: 170px; height: 170px; place-items: center; background: rgba(0,0,0,.28); border: 3px solid rgba(255,255,255,.55); }
     .stick i { width: 72px; height: 72px; border-radius: 50%; background: rgba(255,255,255,.85); display: grid; place-items: center; font-style: normal; font-size: 30px; pointer-events: none; }
     #moveStick { left: 28px; } #aimStick { right: 28px; }
     .pad { width: 78px; height: 78px; place-items: center; border: 3px solid rgba(255,255,255,.7); background: rgba(0,0,0,.45); color: #fff; font: bold 16px sans-serif; padding: 0; }
     .pad[data-press=jump] { right: 220px; bottom: 30px; }
     .pad[data-press=dash] { right: 196px; bottom: 124px; background: rgba(242,169,59,.8); }
+    .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 30px; }
     .pad[data-press=pause], .pad[data-press=restart] { top: 12px; width: 52px; height: 52px; font-size: 22px; }
     body.solo .pad[data-press=pause], body.solo .pad[data-press=restart] { display: grid; }
     .pad[data-press=restart] { right: 12px; } .pad[data-press=pause] { right: 76px; }
@@ -202,7 +213,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">11단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · <span id="soloKeys">T: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · F1: 충돌 상자 보기</div>
+  <div id="hud">11단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · <span id="soloKeys">B: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · T: 아이템 · F1: 충돌 상자 보기</div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c9e"/><stop offset=".6" stop-color="#8fb4e0"/><stop offset="1" stop-color="#ffd9b8"/></linearGradient></defs>
@@ -293,7 +304,6 @@
           <button id="awardsButton">🏅 내 업적</button>
           <button id="pinButton">🔒 내 비밀번호</button>
           <button id="studentsButton">🔑 학생 관리</button>
-          <button id="giftButton">🎁 덩이 선물</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
         <ul id="roster" class="list"></ul>
@@ -339,11 +349,6 @@
       <p class="note" aria-live="polite"></p>
       <ul id="studentList" class="list"></ul>
     </div>
-    <div id="gift" class="panel" hidden>
-      <div class="panelHead"><h2 class="title">🎁 덩이 선물</h2><button data-close>대기실로</button></div>
-      <p class="note" aria-live="polite"></p>
-      <ul id="giftList" class="list"></ul>
-    </div>
     <div id="invite" hidden>
       <div>
         <h2 class="title">친구 초대</h2>
@@ -363,6 +368,10 @@
     <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
     <div id="dash" class="ready"><i id="dashFill"></i><b id="dashText">대시 준비 (Shift)</b></div>
   </div>
+  <div id="itemBox">
+    <div id="item"><span id="itemIcon"></span><div><b id="itemName">아이템 없음</b><small id="itemTip">교실에서 주워요</small></div></div>
+    <div id="effects"></div>
+  </div>
   <div id="flash"></div>
   <div id="touch">
     <div id="rotate">📱 가로로 돌리면 더 넓게 보입니다</div>
@@ -370,6 +379,7 @@
     <div id="aimStick" class="stick"><i>❄️</i></div>
     <button class="pad" data-press="jump">점프</button>
     <button class="pad" data-press="dash">대시</button>
+    <button class="pad" data-press="item" id="itemButton">템</button>
     <button class="pad" data-press="pause">⏸</button>
     <button class="pad" data-press="restart">↻</button>
   </div>

@@ -16,6 +16,7 @@ import { createTouch } from './touch.js';
 import { createMinimap } from './minimap.js';
 import { rankPlayers, AWARD_KEYS } from './score.js';
 import { createResults } from './results.js';
+import { POWERS, roomSpots, createPickups } from './pickups.js';
 
 const handheld = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // 태블릿은 가볍게 그린다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -51,6 +52,7 @@ scene.add(helpers);
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
 const nav = createNav(floors);
+const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)));
 
 // 경기 참가자. role: 'solo'(혼자 연습) | 'host'(선생님: 계산과 관전) | 'guest'(학생: 조작과 표시)
 let role = 'solo';
@@ -67,7 +69,7 @@ let matchNumber = 0;
 let outAge = 0;                // 탈락한 뒤 지난 시간
 let events = [];               // 학생에게 보낼 효과
 let sendClock = 0;
-const sent = { j: 0, d: 0, t: 0, point: null };          // 학생이 누른 횟수
+const sent = { j: 0, d: 0, t: 0, i: 0, point: null };          // 학생이 누른 횟수
 const audio = createAudio();
 const volumeAt = (pos) => (watched ? Math.max(0, 1 - Math.hypot(pos.x - watched.ch.pos.x, (pos.y - watched.ch.pos.y) * 2, pos.z - watched.ch.pos.z) / 22) : 0);
 const ice = createIce(scene, (ch) => {
@@ -128,7 +130,10 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     el.textContent = `-${CONFIG.combat.damage}`;
     document.getElementById('bars').appendChild(el);
     popups.push({ el, pos: new THREE.Vector3(x, y, z), age: 0 });
-  } else if (kind === 'splash') {
+  } else if (kind === 'pickup') { if (mine) audio.play('reload'); }
+  else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
+  else if (kind === 'slip' || kind === 'sticky') audio.play('bounce', mine ? 1 : volumeAt(at));
+  else if (kind === 'splash') {
     audio.play('splash', volumeAt(at));
     combat.splash(new THREE.Vector3(x, y, z), extra);
   } else if (kind === 'throw' || kind === 'jump' || kind === 'glass') audio.play(kind, volumeAt(at));
@@ -141,6 +146,11 @@ const combat = createCombat(scene, (type, target, pos, extra) => {
   score(fighters.find((f) => f.ch === extra), fighters[victim]);
   effect('hit', victim, pos.x, pos.y, pos.z);
 });
+
+function itemEvent(kind, fighter, item) {
+  const { x, y, z } = fighter.ch.pos;
+  effect(kind, fighters.indexOf(fighter), x, y, z, item);
+}
 
 // 맞힌 사람과 맞은 사람의 기록
 function score(attacker, victim) {
@@ -183,6 +193,7 @@ scene.add(aimRing);
 
 const keys = new Set();
 let jumpQueued = false;
+let itemQueued = false;                                    // T키나 아이템 단추
 let clicked = false;
 let paused = false;
 
@@ -198,6 +209,7 @@ function setPaused(value) {
   paused = value;
   pauseScreen.style.display = paused ? 'grid' : 'none';
   jumpQueued = false;
+  itemQueued = false;
   clicked = false;
 }
 const pointer = new THREE.Vector2();
@@ -225,8 +237,9 @@ window.addEventListener('keydown', (e) => {
   if (role === 'solo') {                                    // 혼자 연습에서만
     if (e.code === 'KeyR') { setPaused(false); restart(); }
     if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
-    if (e.code === 'KeyT' && !paused) moveDummy();
+    if (e.code === 'KeyB' && !paused) moveDummy();
   }
+  if (e.code === 'KeyT' && !e.repeat && me && !paused) itemQueued = true;
   if (e.code.startsWith('Shift') && !e.repeat && me && !paused) {
     if (role === 'guest') sent.d += 1; else startDash(me);
   }
@@ -278,9 +291,12 @@ const touch = createTouch({
     if (role === 'solo' && name === 'pause') { setPaused(!paused); return; }
     if (!me || paused) return;
     if (name === 'jump') jumpQueued = true;
+    if (name === 'item') itemQueued = true;
     if (name === 'dash') { if (role === 'guest') sent.d += 1; else startDash(me); }
   },
 });
+
+const reachOf = (f) => CONFIG.combat.ballRange * (f.ch.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1);
 
 // 오른쪽 조이스틱 방향을 화면의 조준 위치로 바꾼다. 살짝 눌렀다 떼면 가까운 상대에게 던진다.
 function touchAim() {
@@ -291,11 +307,11 @@ function touchAim() {
   const length = Math.hypot(stick.x, stick.y);
   const point = new THREE.Vector3();
   if (length > 0.25) {
-    const distance = CONFIG.combat.ballRange * length;
+    const distance = reachOf(me) * length;
     point.set(pos.x + (stick.x / length) * distance, pos.y, pos.z + (stick.y / length) * distance);
   } else {
     const near = (f) => Math.hypot(f.ch.pos.x - pos.x, f.ch.pos.z - pos.z);
-    const foe = fighters.filter((f) => f !== me && f.ch.hp > 0 && levelOf(f.ch.pos.y) === level && near(f) <= CONFIG.combat.ballRange)
+    const foe = fighters.filter((f) => f !== me && f.ch.hp > 0 && levelOf(f.ch.pos.y) === level && near(f) <= reachOf(me))
       .sort((a, b) => near(a) - near(b))[0];
     if (foe) point.copy(foe.ch.pos).y += CONFIG.combat.chest;
     else point.set(pos.x + Math.sin(facing) * 4, pos.y, pos.z + Math.cos(facing) * 4);
@@ -333,7 +349,7 @@ function startThrow(fighter, point) {
 
 function updateThrow(fighter, dt) {
   const { ch, weapon: gun } = fighter;
-  updateWeapon(gun, dt);
+  updateWeapon(gun, ch.fx.slow > 0 ? dt * CONFIG.pickup.slowPace : dt);     // 끈적이면 공격도 느리다
   ch.throwing = Math.max(0, ch.throwing - dt);
   if (fighter.pending && (ch.stun > 0 || ch.hp <= 0)) fighter.pending = null;   // 맞으면 취소
   if (fighter.pending) {
@@ -389,38 +405,54 @@ function nearestFoe(f) {
   return best;
 }
 
-const idle = { x: 0, z: 0, jump: false, target: null };
+const idle = { x: 0, z: 0, jump: false, item: false, target: null };
 function orderFor(f, dt) {
   if (f.kind === 'local') {
-    return { ...moveInput(), jump: jumpQueued, target: clicked && aim ? aim.point : null };
+    return { ...moveInput(), jump: jumpQueued, item: itemQueued, target: clicked && aim ? aim.point : null };
   }
   if (f.kind === 'remote') {                                 // 학생이 보낸 조작
     const { input, used } = f;
     if (input.d > used.d) { used.d = input.d; startDash(f); }
-    const order = { x: input.x, z: input.z, jump: input.j > used.j, target: input.t > used.t ? input.point : null };
+    const order = { x: input.x, z: input.z, jump: input.j > used.j, item: input.i > used.i, target: input.t > used.t ? input.point : null };
     used.j = input.j;
     used.t = input.t;
+    used.i = input.i;
     return order;
   }
   const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
-  return foe ? f.bot.update(dt, f.ch, foe.ch) : idle;
+  return foe ? { ...f.bot.update(dt, f.ch, foe.ch), item: botUses(f, foe, dt) } : idle;
+}
+
+// 봇은 잠깐 들고 있다가, 쓸모 있을 때 쓴다.
+function botUses(f, foe, dt) {
+  if (!f.item) return false;
+  f.itemAge += dt;
+  if (f.itemAge < 3) return false;
+  if (f.item === 'heal') return f.ch.hp <= 60;
+  const gap = Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z);
+  return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (f.item === 'banana' || f.item === 'glue' ? 5 : 8);
 }
 
 function update(dt) {
   const orders = fighters.map((f) => orderFor(f, dt));
   clicked = false;
   jumpQueued = false;
+  itemQueued = false;
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
+    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent);
     if (order.target) startThrow(f, order.target);          // 던지기를 먼저 정해야 같은 순간에 멈춘다
     f.dash.left = Math.max(0, f.dash.left - dt / CONFIG.gameSpeed);
     f.dash.cooldown = Math.max(0, f.dash.cooldown - dt / CONFIG.gameSpeed);
-    const pace = f.kind === 'bot' ? CONFIG.bot.speed : f.dash.left > 0 ? CONFIG.dash.boost : 1;
+    const { fx } = f.ch;
+    const pace = (f.kind === 'bot' ? CONFIG.bot.speed : f.dash.left > 0 ? CONFIG.dash.boost : 1)
+      * (fx.speed > 0 ? CONFIG.pickup.speedBoost : 1) * (fx.slow > 0 ? CONFIG.pickup.slowPace : 1);
     updateCharacter(f.ch, order.x, order.z, order.jump, dt, pace);
   });
   fighters.forEach((f) => updateThrow(f, dt));
   const characters = fighters.map((f) => f.ch);
   gimmicks.update(dt, characters, combat.balls);
+  if (!winner) pickups.update(dt / CONFIG.gameSpeed, fighters, itemEvent);
   combat.update(dt, colliders, winner ? [] : characters);
   freezeFallen();
   const alive = fighters.filter((f) => f.ch.hp > 0);
@@ -458,6 +490,8 @@ async function savePoints(rows, match, attempt, practice) {
 function freezeFallen() {                                   // 밀려난 뒤 땅에 닿으면 얼어붙는다
   for (const { ch } of fighters) {
     if (ch.hp <= 0 && !ch.frozen && ch.stun <= 0 && ch.grounded) {
+      for (const key of Object.keys(ch.fx)) ch.fx[key] = 0;
+      ch.aura.visible = ch.goo.visible = false;
       ice.start(ch);
       audio.play('freeze', volumeAt(ch.pos));
     }
@@ -470,14 +504,17 @@ function receiveInput(id, data) {
   const f = fighters.find((o) => o.id === id);
   if (!f || f.kind !== 'remote' || data.type !== 'input') return;
   const p = data.point;
-  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0,
+  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0,
     point: p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null });
 }
 
 const snapshot = () => ({
   type: 'state',
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
-    ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown].map(round2)),
+    ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
+    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow].map(round2)),
+  h: fighters.map((f) => f.item),                          // 가진 아이템
+  p: pickups.snapshot(),
   b: combat.balls.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   g: gimmicks.snapshot(),
   w: winner ? fighters.indexOf(winner) : -1,
@@ -490,7 +527,9 @@ function receiveState(data) {
   if (data.type !== 'state' || data.f.length !== fighters.length) return;
   data.f.forEach((v, i) => {
     const f = fighters[i];
-    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown] = v;
+    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow] = v;
+    Object.assign(f.ch.fx, { shield, range, speed, slow });
+    f.item = data.h[i];
     f.goal.set(x, y, z);
     if (f.goal.distanceTo(f.ch.pos) > 3) f.ch.pos.copy(f.goal);
     f.ch.vel.set(vx, 0, vz);
@@ -501,6 +540,7 @@ function receiveState(data) {
   });
   combat.mirror(data.b);
   gimmicks.apply(data.g);
+  pickups.apply(data.p);
   for (const e of data.e) effect(...e);
   timeLeft = data.c;
   if (data.r) { board = data.r.rows; saveNote = data.r.note; }
@@ -514,7 +554,8 @@ function receiveState(data) {
 function guestStep(dt) {
   if (jumpQueued) sent.j += 1;
   if (clicked && aim) { sent.t += 1; sent.point = aim.point; }
-  clicked = jumpQueued = false;
+  if (itemQueued) sent.i += 1;
+  clicked = jumpQueued = itemQueued = false;
   sendClock += dt;
   if (sendClock >= 1 / 30) {
     sendClock = 0;
@@ -565,9 +606,9 @@ function buildFighters(list, myIndex) {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 },
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
-      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, point: null }, used: { j: 0, d: 0, t: 0 },
+      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
   });
   me = fighters[myIndex] || null;
@@ -578,7 +619,9 @@ function buildFighters(list, myIndex) {
   saveNote = '';
   matchNumber += 1;
   events = [];
-  Object.assign(sent, { j: 0, d: 0, t: 0, point: null });
+  Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
+  itemQueued = false;
+  pickups.reset();
   combat.clear();
   gimmicks.reset();
   popups.splice(0).forEach((p) => p.el.remove());
@@ -670,6 +713,19 @@ const dashBox = document.getElementById('dash');
 const dashFill = document.getElementById('dashFill');
 const dashText = document.getElementById('dashText');
 
+const itemBox = document.getElementById('item');
+const effectText = document.getElementById('effects');
+function updateItemBox({ item, ch }) {                      // 아이템 칸과 걸려 있는 효과
+  const power = POWERS[item];
+  setText(document.getElementById('itemIcon'), power ? power.icon : '');
+  setText(document.getElementById('itemName'), power ? `${power.name}${touch.enabled ? '' : ' (T)'}` : '아이템 없음');
+  setText(document.getElementById('itemTip'), power ? power.tip : '교실에서 주워요');
+  itemBox.classList.toggle('full', !!power);
+  document.getElementById('itemButton').textContent = power ? power.icon : '템';
+  setText(effectText, Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
+    .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`).join(' · '));
+}
+
 function updateHud() {
   const shown = watched;
   const { ch, weapon, dash } = shown;
@@ -677,6 +733,7 @@ function updateHud() {
   dashBox.className = active ? 'active' : dash.cooldown > 0 ? '' : 'ready';
   dashText.textContent = active ? `대시 중 ${Math.ceil(dash.left)}초` : dash.cooldown > 0 ? `대시 ${Math.ceil(dash.cooldown)}초 뒤` : touch.enabled ? '대시 준비' : '대시 준비 (Shift)';
   dashFill.style.width = `${active ? (dash.left / CONFIG.dash.time) * 100 : (1 - dash.cooldown / CONFIG.dash.cooldown) * 100}%`;
+  updateItemBox(shown);
   document.getElementById('hpName').textContent = shown === me ? '내 체력' : `관전: ${shown.name}`;
   hpText.textContent = ch.hp;
   const ratio = ch.hp / CONFIG.combat.maxHp;
@@ -783,6 +840,7 @@ function frame(now) {
   });
   ice.update(step);
   gimmicks.draw(level);
+  pickups.draw(level, step);
   updateCamera(step);
   updateFloors();
   audio.setMusic(paused || winner || lobby.blocking ? 0 : level);

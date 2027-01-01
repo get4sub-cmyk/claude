@@ -62,7 +62,7 @@ export function createCombat(scene, onEvent = () => {}) {
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
     mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
     scene.add(mesh);
-    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange });
+    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange * (owner.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1) });
     return true;
   }
 
@@ -83,7 +83,7 @@ export function createCombat(scene, onEvent = () => {}) {
 
   function damage(target, dir, owner) {
     const c = CONFIG.combat;
-    if (target.invulnerable > 0) return;
+    if (target.invulnerable > 0 || target.fx.shield > 0) return;
     target.hp = Math.max(0, target.hp - c.damage);
     onEvent('hit', target, target.pos, owner);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
     target.stun = c.stun;

@@ -1,0 +1,202 @@
+// 교실에 놓이는 게임 아이템: 생기기, 줍기, 쓰기, 바닥 함정. 계산은 방장(또는 혼자 연습)만 한다.
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+
+export const POWERS = {
+  banana: { icon: '🍌', name: '바나나', tip: '발밑에 놓기 · 밟으면 미끄러짐', color: '#ffe35a' },
+  heal:   { icon: '❤️', name: '회복약', tip: '체력 40 회복', color: '#ff9aa8' },
+  shield: { icon: '🛡️', name: '무적', tip: '3초 동안 무적', color: '#9fe3ff' },
+  range:  { icon: '🎯', name: '멀리 던지기', tip: '30초 동안 사거리 +50%', color: '#c7a6ff' },
+  speed:  { icon: '⚡', name: '빨리 달리기', tip: '10초 동안 빨라짐', color: '#ffb347' },
+  glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
+};
+const KINDS = Object.keys(POWERS);
+
+export const newEffects = () => ({ shield: 0, range: 0, speed: 0, slow: 0 });
+
+// 사방이 넓은 바닥(교실)만 고른다. 복도(폭 6m)와 계단 통로(폭 4m)는 빠진다.
+export function roomSpots(floors, walkable) {
+  return floors.map((floor) => {
+    const rooms = floor.colliders.filter((c) => c.type === 'slab' && c.max.x - c.min.x >= 8 && c.max.z - c.min.z >= 12);
+    const things = floor.colliders.filter((c) => c.type !== 'slab' && c.type !== 'ramp');
+    const clear = (p) => !things.some((c) => c.max.y > p.y + 0.05 && c.min.y < p.y + 1.4 &&      // 낮은 방석 위도 뺀다
+      p.x + 0.5 > c.min.x && p.x - 0.5 < c.max.x && p.z + 0.5 > c.min.z && p.z - 0.5 < c.max.z);
+    return walkable.filter((p) => Math.abs(p.y - floor.baseY) < 0.1 && clear(p) &&
+      rooms.some((r) => p.x > r.min.x + 0.7 && p.x < r.max.x - 0.7 && p.z > r.min.z + 0.7 && p.z < r.max.z - 0.7));
+  });
+}
+
+function badge(kind) {                                      // 둥근 표지에 그림 글자
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d');
+  g.fillStyle = POWERS[kind].color;
+  g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+  g.font = '68px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#222';
+  g.fillText(POWERS[kind].icon, 64, 70);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.SpriteMaterial({ map });
+}
+
+const peel = new THREE.ConeGeometry(0.11, 0.55, 8);
+const yellow = new THREE.MeshStandardMaterial({ color: 0xffd735, roughness: 0.5 });
+const puddle = new THREE.CircleGeometry(0.75, 20);
+const sticky = new THREE.MeshBasicMaterial({ color: 0xc98a12, transparent: true, opacity: 0.75, depthWrite: false });
+
+function trapModel(kind) {
+  const group = new THREE.Group();
+  if (kind === 'banana') {
+    for (let i = 0; i < 3; i++) {
+      const leaf = new THREE.Mesh(peel, yellow);
+      const a = (i / 3) * Math.PI * 2;
+      leaf.position.set(Math.sin(a) * 0.22, 0.07, Math.cos(a) * 0.22);
+      leaf.rotation.set(Math.PI / 2, 0, -a, 'YXZ');
+      leaf.rotation.y = a;
+      group.add(leaf);
+    }
+    const heart = new THREE.Mesh(peel, yellow);
+    heart.scale.set(1.1, 0.6, 1.1);
+    heart.position.y = 0.17;
+    group.add(heart);
+  } else {
+    for (const [x, z, s] of [[0, 0, 1], [0.45, 0.25, 0.55], [-0.4, -0.35, 0.45]]) {
+      const blob = new THREE.Mesh(puddle, sticky);
+      blob.rotation.x = -Math.PI / 2;
+      blob.position.set(x, 0.035 + s * 0.004, z);
+      blob.scale.setScalar(s);
+      group.add(blob);
+    }
+  }
+  return group;
+}
+
+export function createPickups(scene, spots) {
+  const cfg = CONFIG.pickup;
+  const badges = {};
+  const boxes = [];                                          // 바닥에 놓인 아이템
+  const traps = [];
+  let clock = 0, nextId = 1, age = 0;
+
+  function addBox(id, kind, x, y, z) {
+    const mesh = new THREE.Sprite(badges[kind] || (badges[kind] = badge(kind)));
+    mesh.scale.setScalar(0.85);
+    mesh.position.set(x, y + 0.75, z);
+    scene.add(mesh);
+    boxes.push({ id, kind, x, y, z, mesh });
+  }
+  function addTrap(id, kind, x, y, z, owner) {
+    const mesh = trapModel(kind);
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    traps.push({ id, kind, x, y, z, owner, mesh, life: cfg.trapTime });
+  }
+  const removeAt = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
+
+  // 층마다 교실 안 빈자리 한 곳에 하나씩
+  function spawn() {
+    spots.forEach((list) => {
+      if (!list.length) return;
+      let p;
+      for (let tries = 0; tries < 20; tries++) {
+        p = list[Math.floor(Math.random() * list.length)];
+        if (!boxes.some((b) => Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < 2)) break;
+      }
+      addBox(nextId++, KINDS[Math.floor(Math.random() * KINDS.length)], p.x, p.y, p.z);
+    });
+  }
+
+  function reset() {
+    while (boxes.length) removeAt(boxes, 0);
+    while (traps.length) removeAt(traps, 0);
+    clock = 0;
+  }
+
+  const near = (ch, o, reach) => Math.hypot(ch.pos.x - o.x, ch.pos.z - o.z) < reach && Math.abs(ch.pos.y - o.y) < 0.8;
+
+  // fighters: { ch, item }, dt: 실제 시간(초). onEvent(kind, fighter)
+  function update(dt, fighters, onEvent) {
+    clock -= dt;
+    if (clock <= 0) { spawn(); clock += cfg.every; }
+    for (const f of fighters) {
+      const { ch } = f;
+      for (const key of Object.keys(ch.fx)) ch.fx[key] = Math.max(0, ch.fx[key] - dt);
+      if (ch.hp <= 0) continue;
+      if (!f.item) {                                        // 가진 것이 없을 때만 줍는다
+        const i = boxes.findIndex((b) => near(ch, b, cfg.grab));
+        if (i >= 0) {
+          f.item = boxes[i].kind;
+          f.itemAge = 0;
+          removeAt(boxes, i);
+          onEvent('pickup', f);
+        }
+      }
+      const i = traps.findIndex((t) => t.owner !== f && ch.grounded && near(ch, t, cfg.trapReach));
+      if (i >= 0 && ch.fx.shield <= 0) {
+        if (traps[i].kind === 'banana') {
+          const speed = Math.hypot(ch.vel.x, ch.vel.z);
+          const dir = speed > 0.5 ? { x: ch.vel.x / speed, z: ch.vel.z / speed } : { x: Math.sin(ch.facing), z: Math.cos(ch.facing) };
+          ch.stun = cfg.slip;
+          ch.vel.x = dir.x * 8;
+          ch.vel.z = dir.z * 8;
+          onEvent('slip', f);
+        } else {
+          ch.fx.slow = cfg.slow;
+          onEvent('sticky', f);
+        }
+        removeAt(traps, i);
+      }
+    }
+    for (let i = traps.length - 1; i >= 0; i--) {
+      traps[i].life -= dt;
+      if (traps[i].life <= 0) removeAt(traps, i);
+    }
+  }
+
+  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이
+  function use(f, ground, onEvent) {
+    const { ch, item } = f;
+    if (!item || ch.hp <= 0 || ch.stun > 0) return;
+    if (item === 'heal') {
+      if (ch.hp >= CONFIG.combat.maxHp) return;              // 가득 차 있으면 아껴 둔다
+      ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + cfg.heal);
+    } else if (item === 'banana' || item === 'glue') {
+      if (!Number.isFinite(ground)) return;
+      addTrap(nextId++, item, ch.pos.x, ground, ch.pos.z, f);
+    } else ch.fx[item] = cfg[item];
+    f.item = null;
+    onEvent('use', f, item);
+  }
+
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const snapshot = () => ({
+    b: boxes.map((b) => [b.id, b.kind, round2(b.x), b.y, round2(b.z)]),
+    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z)]),
+  });
+  // 학생 화면: 방장이 보낸 것과 똑같이 맞춘다.
+  function apply(data) {
+    for (const [list, rows, add] of [[boxes, data.b, addBox], [traps, data.t, addTrap]]) {
+      const ids = new Set(rows.map((r) => r[0]));
+      for (let i = list.length - 1; i >= 0; i--) if (!ids.has(list[i].id)) removeAt(list, i);
+      const have = new Set(list.map((o) => o.id));
+      for (const row of rows) if (!have.has(row[0])) add(...row);
+    }
+  }
+
+  // 지금 층의 것만 보여 주고, 아이템은 둥실둥실 뜬다.
+  function draw(level, dt) {
+    age += dt;
+    const levelOfY = (y) => Math.floor((y + 0.4) / CONFIG.floorHeight) + 1;
+    for (const b of boxes) {
+      b.mesh.visible = levelOfY(b.y) === level;
+      b.mesh.position.y = b.y + 0.75 + Math.sin(age * 3 + b.id) * 0.12;
+    }
+    for (const t of traps) t.mesh.visible = levelOfY(t.y) === level;
+  }
+
+  return { boxes, traps, reset, update, use, snapshot, apply, draw };
+}

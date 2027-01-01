@@ -14,6 +14,8 @@ const skin = (color) => {
   if (!skins.has(color)) skins.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
   return skins.get(color);
 };
+const auraMaterial = new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.35, depthWrite: false });
+const gooMaterial = new THREE.MeshBasicMaterial({ color: 0xc98a12, transparent: true, opacity: 0.8, depthWrite: false });
 const bodyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const torsos = new Map();                                // 같은 차림은 한 번만 만든다
 
@@ -76,6 +78,15 @@ export function createCharacter(shirtColor, spawn, wear) {
   const snowHeld = part(model, ballGeometry, 0xf4fbff, 0.26, 0.24, 0.26, 0, 0, 0);   // 손에 쥔 눈덩이
   snowHeld.visible = false;
 
+  const aura = new THREE.Mesh(ballGeometry, auraMaterial);          // 무적 방울
+  aura.scale.set(1.5, 1.9, 1.5);
+  aura.position.y = 0.8;
+  const goo = new THREE.Mesh(ballGeometry, gooMaterial);            // 발에 붙은 끈적이
+  goo.scale.set(0.95, 0.16, 0.95);
+  goo.position.y = 0.06;
+  aura.visible = goo.visible = false;
+  group.add(aura, goo);
+
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(CONFIG.character.radius, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
@@ -83,7 +94,8 @@ export function createCharacter(shirtColor, spawn, wear) {
   shadow.rotation.x = -Math.PI / 2;
 
   return {
-    group, model, feet, hands, shadow,
+    group, model, feet, hands, shadow, aura, goo,
+    fx: { shield: 0, range: 0, speed: 0, slow: 0 },      // 아이템 효과의 남은 시간
     pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
     vel: new THREE.Vector3(),
     grounded: true,
@@ -149,6 +161,8 @@ export function drawCharacter(ch, ground, dt) {
   ch.stock.forEach((ball, i) => { ball.visible = i < ch.ammo; });
   animateThrow(ch);
 
+  ch.aura.visible = ch.fx.shield > 0;
+  ch.goo.visible = ch.fx.slow > 0;
   ch.group.position.copy(ch.pos);
   ch.shadow.visible = Number.isFinite(ground);
   if (ch.shadow.visible) {

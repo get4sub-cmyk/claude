@@ -216,7 +216,6 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
     $('studentsButton').hidden = !host;
-    $('giftButton').hidden = !host;
     $('pinButton').hidden = !!host;
     $('pinWarn').hidden = !!host || !state.first_pin;
     $('teacherJoin').hidden = !host || running;

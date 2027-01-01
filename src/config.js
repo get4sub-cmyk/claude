@@ -42,6 +42,11 @@ export const CONFIG = {
     puddleRadius: 1.7, puddleTime: 6, respawn: 12, slow: 0.5,
   },
 
+  pickup: {                                                  // 교실 아이템(시간은 초)
+    every: 30, grab: 0.9, trapReach: 0.8, trapTime: 60,
+    heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
+    rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
+  },
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },

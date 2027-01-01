@@ -42,6 +42,16 @@
     #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background-size: 100% 100%;
              box-shadow: inset 0 0 60px 14px rgba(200,235,255,.8); }
     #hud, #status { z-index: 1; }
+    #itemBox { position: fixed; right: 12px; top: 165px; z-index: 1; width: 220px; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; pointer-events: none; }
+    body.touch #itemBox { width: 160px; top: 125px; }
+    body.touch.solo #itemBox { top: 190px; }
+    #item { display: flex; align-items: center; gap: 8px; }
+    #itemIcon { flex: none; width: 44px; height: 44px; border-radius: 10px; border: 2px dashed #888; display: grid; place-items: center; font-size: 26px; }
+    #item.full #itemIcon { border: 2px solid #ffd45c; background: rgba(255,212,92,.25); }
+    #item b, #item small { display: block; }
+    #item small { font-size: 11px; color: #bfeaff; }
+    #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
+    #effects:empty { display: none; }
     .popup { position: fixed; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
@@ -131,12 +141,12 @@
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
     .goods img { height: 96px; }
     .goods small { color: #ffd45c; margin-bottom: 4px; }
-    #lobby .goods button, #lobby #studentList button, #lobby #giftList button { padding: 6px 14px; font-size: 14px; }
-    #studentList, #giftList { width: min(640px, 100%); margin: 8px auto; }
-    #studentList li, #giftList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
-    #studentList span, #giftList span { flex: 1; font-weight: bold; }
-    #studentList em, #giftList em { font-style: normal; color: #bfeaff; font-size: 13px; }
-    #giftList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
+    #lobby .goods button, #lobby #studentList button { padding: 6px 14px; font-size: 14px; }
+    #studentList { width: min(640px, 100%); margin: 8px auto; }
+    #studentList li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.2); text-align: left; }
+    #studentList span { flex: 1; font-weight: bold; }
+    #studentList em { font-style: normal; color: #bfeaff; font-size: 13px; }
+    #studentList input { width: 90px; padding: 6px 8px; border: 0; border-radius: 8px; font-size: 16px; }
     .roomTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
     #pinWarn { color: #ffd45c; font-weight: bold; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
@@ -181,13 +191,14 @@
     body.touch #hud { display: none; }
     #pause { pointer-events: none; }
     .stick, .pad { position: fixed; z-index: 2; touch-action: none; border-radius: 50%; display: none; }
-    body.player .stick, body.player .pad[data-press=jump], body.player .pad[data-press=dash] { display: grid; }
+    body.player .stick, body.player .pad[data-press=jump], body.player .pad[data-press=dash], body.player .pad[data-press=item] { display: grid; }
     .stick { bottom: calc(24px + env(safe-area-inset-bottom)); width: 170px; height: 170px; place-items: center; background: rgba(0,0,0,.28); border: 3px solid rgba(255,255,255,.55); }
     .stick i { width: 72px; height: 72px; border-radius: 50%; background: rgba(255,255,255,.85); display: grid; place-items: center; font-style: normal; font-size: 30px; pointer-events: none; }
     #moveStick { left: 28px; } #aimStick { right: 28px; }
     .pad { width: 78px; height: 78px; place-items: center; border: 3px solid rgba(255,255,255,.7); background: rgba(0,0,0,.45); color: #fff; font: bold 16px sans-serif; padding: 0; }
     .pad[data-press=jump] { right: 220px; bottom: 30px; }
     .pad[data-press=dash] { right: 196px; bottom: 124px; background: rgba(242,169,59,.8); }
+    .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 30px; }
     .pad[data-press=pause], .pad[data-press=restart] { top: 12px; width: 52px; height: 52px; font-size: 22px; }
     body.solo .pad[data-press=pause], body.solo .pad[data-press=restart] { display: grid; }
     .pad[data-press=restart] { right: 12px; } .pad[data-press=pause] { right: 76px; }
@@ -202,7 +213,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">11단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · <span id="soloKeys">T: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · F1: 충돌 상자 보기</div>
+  <div id="hud">11단계 · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · <span id="soloKeys">B: 봇 옮기기 · P: 일시정지 · R: 다시 시작 · </span>M: 소리 끄기 · Shift: 대시 · T: 아이템 · F1: 충돌 상자 보기</div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b5c9e"/><stop offset=".6" stop-color="#8fb4e0"/><stop offset="1" stop-color="#ffd9b8"/></linearGradient></defs>
@@ -293,7 +304,6 @@
           <button id="awardsButton">🏅 내 업적</button>
           <button id="pinButton">🔒 내 비밀번호</button>
           <button id="studentsButton">🔑 학생 관리</button>
-          <button id="giftButton">🎁 덩이 선물</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
         <ul id="roster" class="list"></ul>
@@ -339,11 +349,6 @@
       <p class="note" aria-live="polite"></p>
       <ul id="studentList" class="list"></ul>
     </div>
-    <div id="gift" class="panel" hidden>
-      <div class="panelHead"><h2 class="title">🎁 덩이 선물</h2><button data-close>대기실로</button></div>
-      <p class="note" aria-live="polite"></p>
-      <ul id="giftList" class="list"></ul>
-    </div>
     <div id="invite" hidden>
       <div>
         <h2 class="title">친구 초대</h2>
@@ -363,6 +368,10 @@
     <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
     <div id="dash" class="ready"><i id="dashFill"></i><b id="dashText">대시 준비 (Shift)</b></div>
   </div>
+  <div id="itemBox">
+    <div id="item"><span id="itemIcon"></span><div><b id="itemName">아이템 없음</b><small id="itemTip">교실에서 주워요</small></div></div>
+    <div id="effects"></div>
+  </div>
   <div id="flash"></div>
   <div id="touch">
     <div id="rotate">📱 가로로 돌리면 더 넓게 보입니다</div>
@@ -370,6 +379,7 @@
     <div id="aimStick" class="stick"><i>❄️</i></div>
     <button class="pad" data-press="jump">점프</button>
     <button class="pad" data-press="dash">대시</button>
+    <button class="pad" data-press="item" id="itemButton">템</button>
     <button class="pad" data-press="pause">⏸</button>
     <button class="pad" data-press="restart">↻</button>
   </div>
@@ -449,6 +459,11 @@ const CONFIG = {
     puddleRadius: 1.7, puddleTime: 6, respawn: 12, slow: 0.5,
   },
 
+  pickup: {                                                  // 교실 아이템(시간은 초)
+    every: 30, grab: 0.9, trapReach: 0.8, trapTime: 60,
+    heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
+    rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
+  },
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },
@@ -2424,6 +2439,8 @@ const skin = (color) => {
   if (!skins.has(color)) skins.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
   return skins.get(color);
 };
+const auraMaterial = new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.35, depthWrite: false });
+const gooMaterial = new THREE.MeshBasicMaterial({ color: 0xc98a12, transparent: true, opacity: 0.8, depthWrite: false });
 const bodyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const torsos = new Map();                                // 같은 차림은 한 번만 만든다
 
@@ -2486,6 +2503,15 @@ function createCharacter(shirtColor, spawn, wear) {
   const snowHeld = part(model, ballGeometry, 0xf4fbff, 0.26, 0.24, 0.26, 0, 0, 0);   // 손에 쥔 눈덩이
   snowHeld.visible = false;
 
+  const aura = new THREE.Mesh(ballGeometry, auraMaterial);          // 무적 방울
+  aura.scale.set(1.5, 1.9, 1.5);
+  aura.position.y = 0.8;
+  const goo = new THREE.Mesh(ballGeometry, gooMaterial);            // 발에 붙은 끈적이
+  goo.scale.set(0.95, 0.16, 0.95);
+  goo.position.y = 0.06;
+  aura.visible = goo.visible = false;
+  group.add(aura, goo);
+
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(CONFIG.character.radius, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
@@ -2493,7 +2519,8 @@ function createCharacter(shirtColor, spawn, wear) {
   shadow.rotation.x = -Math.PI / 2;
 
   return {
-    group, model, feet, hands, shadow,
+    group, model, feet, hands, shadow, aura, goo,
+    fx: { shield: 0, range: 0, speed: 0, slow: 0 },      // 아이템 효과의 남은 시간
     pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
     vel: new THREE.Vector3(),
     grounded: true,
@@ -2559,6 +2586,8 @@ function drawCharacter(ch, ground, dt) {
   ch.stock.forEach((ball, i) => { ball.visible = i < ch.ammo; });
   animateThrow(ch);
 
+  ch.aura.visible = ch.fx.shield > 0;
+  ch.goo.visible = ch.fx.slow > 0;
   ch.group.position.copy(ch.pos);
   ch.shadow.visible = Number.isFinite(ground);
   if (ch.shadow.visible) {
@@ -2930,7 +2959,7 @@ function createCombat(scene, onEvent = () => {}) {
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
     mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
     scene.add(mesh);
-    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange });
+    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange * (owner.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1) });
     return true;
   }
 
@@ -2951,7 +2980,7 @@ function createCombat(scene, onEvent = () => {}) {
 
   function damage(target, dir, owner) {
     const c = CONFIG.combat;
-    if (target.invulnerable > 0) return;
+    if (target.invulnerable > 0 || target.fx.shield > 0) return;
     target.hp = Math.max(0, target.hp - c.damage);
     onEvent('hit', target, target.pos, owner);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
     target.stun = c.stun;
@@ -3597,6 +3626,206 @@ function createBot(nav, colliders) {
 
   return { update, reset };
 }
+// 교실에 놓이는 게임 아이템: 생기기, 줍기, 쓰기, 바닥 함정. 계산은 방장(또는 혼자 연습)만 한다.
+
+const POWERS = {
+  banana: { icon: '🍌', name: '바나나', tip: '발밑에 놓기 · 밟으면 미끄러짐', color: '#ffe35a' },
+  heal:   { icon: '❤️', name: '회복약', tip: '체력 40 회복', color: '#ff9aa8' },
+  shield: { icon: '🛡️', name: '무적', tip: '3초 동안 무적', color: '#9fe3ff' },
+  range:  { icon: '🎯', name: '멀리 던지기', tip: '30초 동안 사거리 +50%', color: '#c7a6ff' },
+  speed:  { icon: '⚡', name: '빨리 달리기', tip: '10초 동안 빨라짐', color: '#ffb347' },
+  glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
+};
+const KINDS = Object.keys(POWERS);
+
+const newEffects = () => ({ shield: 0, range: 0, speed: 0, slow: 0 });
+
+// 사방이 넓은 바닥(교실)만 고른다. 복도(폭 6m)와 계단 통로(폭 4m)는 빠진다.
+function roomSpots(floors, walkable) {
+  return floors.map((floor) => {
+    const rooms = floor.colliders.filter((c) => c.type === 'slab' && c.max.x - c.min.x >= 8 && c.max.z - c.min.z >= 12);
+    const things = floor.colliders.filter((c) => c.type !== 'slab' && c.type !== 'ramp');
+    const clear = (p) => !things.some((c) => c.max.y > p.y + 0.05 && c.min.y < p.y + 1.4 &&      // 낮은 방석 위도 뺀다
+      p.x + 0.5 > c.min.x && p.x - 0.5 < c.max.x && p.z + 0.5 > c.min.z && p.z - 0.5 < c.max.z);
+    return walkable.filter((p) => Math.abs(p.y - floor.baseY) < 0.1 && clear(p) &&
+      rooms.some((r) => p.x > r.min.x + 0.7 && p.x < r.max.x - 0.7 && p.z > r.min.z + 0.7 && p.z < r.max.z - 0.7));
+  });
+}
+
+function badge(kind) {                                      // 둥근 표지에 그림 글자
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d');
+  g.fillStyle = POWERS[kind].color;
+  g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+  g.font = '68px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#222';
+  g.fillText(POWERS[kind].icon, 64, 70);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.SpriteMaterial({ map });
+}
+
+const peel = new THREE.ConeGeometry(0.11, 0.55, 8);
+const yellow = new THREE.MeshStandardMaterial({ color: 0xffd735, roughness: 0.5 });
+const puddle = new THREE.CircleGeometry(0.75, 20);
+const sticky = new THREE.MeshBasicMaterial({ color: 0xc98a12, transparent: true, opacity: 0.75, depthWrite: false });
+
+function trapModel(kind) {
+  const group = new THREE.Group();
+  if (kind === 'banana') {
+    for (let i = 0; i < 3; i++) {
+      const leaf = new THREE.Mesh(peel, yellow);
+      const a = (i / 3) * Math.PI * 2;
+      leaf.position.set(Math.sin(a) * 0.22, 0.07, Math.cos(a) * 0.22);
+      leaf.rotation.set(Math.PI / 2, 0, -a, 'YXZ');
+      leaf.rotation.y = a;
+      group.add(leaf);
+    }
+    const heart = new THREE.Mesh(peel, yellow);
+    heart.scale.set(1.1, 0.6, 1.1);
+    heart.position.y = 0.17;
+    group.add(heart);
+  } else {
+    for (const [x, z, s] of [[0, 0, 1], [0.45, 0.25, 0.55], [-0.4, -0.35, 0.45]]) {
+      const blob = new THREE.Mesh(puddle, sticky);
+      blob.rotation.x = -Math.PI / 2;
+      blob.position.set(x, 0.035 + s * 0.004, z);
+      blob.scale.setScalar(s);
+      group.add(blob);
+    }
+  }
+  return group;
+}
+
+function createPickups(scene, spots) {
+  const cfg = CONFIG.pickup;
+  const badges = {};
+  const boxes = [];                                          // 바닥에 놓인 아이템
+  const traps = [];
+  let clock = 0, nextId = 1, age = 0;
+
+  function addBox(id, kind, x, y, z) {
+    const mesh = new THREE.Sprite(badges[kind] || (badges[kind] = badge(kind)));
+    mesh.scale.setScalar(0.85);
+    mesh.position.set(x, y + 0.75, z);
+    scene.add(mesh);
+    boxes.push({ id, kind, x, y, z, mesh });
+  }
+  function addTrap(id, kind, x, y, z, owner) {
+    const mesh = trapModel(kind);
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    traps.push({ id, kind, x, y, z, owner, mesh, life: cfg.trapTime });
+  }
+  const removeAt = (list, i) => { scene.remove(list[i].mesh); list.splice(i, 1); };
+
+  // 층마다 교실 안 빈자리 한 곳에 하나씩
+  function spawn() {
+    spots.forEach((list) => {
+      if (!list.length) return;
+      let p;
+      for (let tries = 0; tries < 20; tries++) {
+        p = list[Math.floor(Math.random() * list.length)];
+        if (!boxes.some((b) => Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < 2)) break;
+      }
+      addBox(nextId++, KINDS[Math.floor(Math.random() * KINDS.length)], p.x, p.y, p.z);
+    });
+  }
+
+  function reset() {
+    while (boxes.length) removeAt(boxes, 0);
+    while (traps.length) removeAt(traps, 0);
+    clock = 0;
+  }
+
+  const near = (ch, o, reach) => Math.hypot(ch.pos.x - o.x, ch.pos.z - o.z) < reach && Math.abs(ch.pos.y - o.y) < 0.8;
+
+  // fighters: { ch, item }, dt: 실제 시간(초). onEvent(kind, fighter)
+  function update(dt, fighters, onEvent) {
+    clock -= dt;
+    if (clock <= 0) { spawn(); clock += cfg.every; }
+    for (const f of fighters) {
+      const { ch } = f;
+      for (const key of Object.keys(ch.fx)) ch.fx[key] = Math.max(0, ch.fx[key] - dt);
+      if (ch.hp <= 0) continue;
+      if (!f.item) {                                        // 가진 것이 없을 때만 줍는다
+        const i = boxes.findIndex((b) => near(ch, b, cfg.grab));
+        if (i >= 0) {
+          f.item = boxes[i].kind;
+          f.itemAge = 0;
+          removeAt(boxes, i);
+          onEvent('pickup', f);
+        }
+      }
+      const i = traps.findIndex((t) => t.owner !== f && ch.grounded && near(ch, t, cfg.trapReach));
+      if (i >= 0 && ch.fx.shield <= 0) {
+        if (traps[i].kind === 'banana') {
+          const speed = Math.hypot(ch.vel.x, ch.vel.z);
+          const dir = speed > 0.5 ? { x: ch.vel.x / speed, z: ch.vel.z / speed } : { x: Math.sin(ch.facing), z: Math.cos(ch.facing) };
+          ch.stun = cfg.slip;
+          ch.vel.x = dir.x * 8;
+          ch.vel.z = dir.z * 8;
+          onEvent('slip', f);
+        } else {
+          ch.fx.slow = cfg.slow;
+          onEvent('sticky', f);
+        }
+        removeAt(traps, i);
+      }
+    }
+    for (let i = traps.length - 1; i >= 0; i--) {
+      traps[i].life -= dt;
+      if (traps[i].life <= 0) removeAt(traps, i);
+    }
+  }
+
+  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이
+  function use(f, ground, onEvent) {
+    const { ch, item } = f;
+    if (!item || ch.hp <= 0 || ch.stun > 0) return;
+    if (item === 'heal') {
+      if (ch.hp >= CONFIG.combat.maxHp) return;              // 가득 차 있으면 아껴 둔다
+      ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + cfg.heal);
+    } else if (item === 'banana' || item === 'glue') {
+      if (!Number.isFinite(ground)) return;
+      addTrap(nextId++, item, ch.pos.x, ground, ch.pos.z, f);
+    } else ch.fx[item] = cfg[item];
+    f.item = null;
+    onEvent('use', f, item);
+  }
+
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const snapshot = () => ({
+    b: boxes.map((b) => [b.id, b.kind, round2(b.x), b.y, round2(b.z)]),
+    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z)]),
+  });
+  // 학생 화면: 방장이 보낸 것과 똑같이 맞춘다.
+  function apply(data) {
+    for (const [list, rows, add] of [[boxes, data.b, addBox], [traps, data.t, addTrap]]) {
+      const ids = new Set(rows.map((r) => r[0]));
+      for (let i = list.length - 1; i >= 0; i--) if (!ids.has(list[i].id)) removeAt(list, i);
+      const have = new Set(list.map((o) => o.id));
+      for (const row of rows) if (!have.has(row[0])) add(...row);
+    }
+  }
+
+  // 지금 층의 것만 보여 주고, 아이템은 둥실둥실 뜬다.
+  function draw(level, dt) {
+    age += dt;
+    const levelOfY = (y) => Math.floor((y + 0.4) / CONFIG.floorHeight) + 1;
+    for (const b of boxes) {
+      b.mesh.visible = levelOfY(b.y) === level;
+      b.mesh.position.y = b.y + 0.75 + Math.sin(age * 3 + b.id) * 0.12;
+    }
+    for (const t of traps) t.mesh.visible = levelOfY(t.y) === level;
+  }
+
+  return { boxes, traps, reset, update, use, snapshot, apply, draw };
+}
 // 선생님 컴퓨터(방장)와 학생 컴퓨터의 직접 연결(WebRTC). 연결 신호만 Supabase를 거친다.
 const RTC_SETUP = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
@@ -3914,7 +4143,7 @@ const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glas
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 function createPanels({ rpc, auth, me, changed }) {
   const $ = (id) => document.getElementById(id);
-  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students', 'gift'];
+  const PANELS = ['shop', 'closet', 'awardsPanel', 'pinPanel', 'students'];
   let busy = false;
   let tab = 'skin';            // 상점에서 보고 있는 칸
 
@@ -4029,6 +4258,20 @@ function createPanels({ rpc, auth, me, changed }) {
       const li = tag('li');
       li.append(tag('span', `${s.number}번 ${s.name}`), tag('em', `${s.dung}덩이`),
         tag('em', s.changed ? '비밀번호 설정함' : '처음 비밀번호(0000)'));
+      const amount = tag('input');
+      Object.assign(amount, { type: 'number', min: 1, max: 500, step: 1, placeholder: '덩이', inputMode: 'numeric' });
+      amount.setAttribute('aria-label', `${s.name}에게 선물할 덩이`);
+      li.append(amount, button('🎁 선물', () => {
+        const n = Number(amount.value);
+        if (!Number.isInteger(n) || n < 1 || n > 500) { note('students', '1부터 500까지의 숫자를 적어 주세요.'); return; }
+        if (!window.confirm(`${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물할까요?`)) return;
+        run('students', async () => {
+          await rpc('host_gift', { ...auth(), p_account: s.id, p_amount: n });
+          await drawStudents();
+          note('students', `${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물했습니다.`);
+          await changed();
+        });
+      }));
       li.append(button('비밀번호 초기화', () => {
         if (!window.confirm(`${s.number}번 ${s.name} 학생의 비밀번호를 0000으로 되돌릴까요?`)) return;
         run('students', async () => {
@@ -4042,31 +4285,6 @@ function createPanels({ rpc, auth, me, changed }) {
     if (!list.length) $('studentList').replaceChildren(tag('li', '아직 들어온 학생이 없습니다.'));
   }
 
-  // ---------- 선생님: 덩이 선물 ----------
-  async function drawGift() {
-    const list = await rpc('host_accounts', auth());
-    $('giftList').replaceChildren(...list.map((s) => {
-      const li = tag('li');
-      const amount = tag('input');
-      Object.assign(amount, { type: 'number', min: 1, max: 500, step: 1, placeholder: '덩이', inputMode: 'numeric' });
-      amount.setAttribute('aria-label', `${s.name}에게 선물할 덩이`);
-      li.append(tag('span', `${s.number}번 ${s.name}`), tag('em', `${s.dung}덩이`), amount, button('🎁 선물', () => {
-        const n = Number(amount.value);
-        if (!Number.isInteger(n) || n < 1 || n > 500) { note('gift', '1부터 500까지의 숫자를 적어 주세요.'); return; }
-        if (!window.confirm(`${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물할까요?`)) return;
-        run('gift', async () => {
-          await rpc('host_gift', { ...auth(), p_account: s.id, p_amount: n });
-          await drawGift();
-          note('gift', `${s.number}번 ${s.name} 학생에게 ${n}덩이를 선물했습니다.`);
-          await changed();
-        });
-      }));
-      return li;
-    }));
-    if (!list.length) $('giftList').replaceChildren(tag('li', '아직 들어온 학생이 없습니다.'));
-  }
-
-  $('giftButton').onclick = () => { open('gift'); $('giftList').replaceChildren(); run('gift', drawGift); };
   $('shopButton').onclick = () => { open('shop'); $('shopShelf').replaceChildren(); run('shop', drawShop); };
   $('closetButton').onclick = () => { open('closet'); $('closetShelf').replaceChildren(); run('closet', drawCloset); };
   $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); run('awardsPanel', drawAwards); };
@@ -4299,7 +4517,6 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     $('readyButton').hidden = !!host;
     $('readyButton').textContent = me && me.ready ? '준비 취소' : '준비';
     $('studentsButton').hidden = !host;
-    $('giftButton').hidden = !host;
     $('pinButton').hidden = !!host;
     $('pinWarn').hidden = !!host || !state.first_pin;
     $('teacherJoin').hidden = !host || running;
@@ -4542,6 +4759,7 @@ scene.add(helpers);
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
 const nav = createNav(floors);
+const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)));
 
 // 경기 참가자. role: 'solo'(혼자 연습) | 'host'(선생님: 계산과 관전) | 'guest'(학생: 조작과 표시)
 let role = 'solo';
@@ -4558,7 +4776,7 @@ let matchNumber = 0;
 let outAge = 0;                // 탈락한 뒤 지난 시간
 let events = [];               // 학생에게 보낼 효과
 let sendClock = 0;
-const sent = { j: 0, d: 0, t: 0, point: null };          // 학생이 누른 횟수
+const sent = { j: 0, d: 0, t: 0, i: 0, point: null };          // 학생이 누른 횟수
 const audio = createAudio();
 const volumeAt = (pos) => (watched ? Math.max(0, 1 - Math.hypot(pos.x - watched.ch.pos.x, (pos.y - watched.ch.pos.y) * 2, pos.z - watched.ch.pos.z) / 22) : 0);
 const ice = createIce(scene, (ch) => {
@@ -4619,7 +4837,10 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     el.textContent = `-${CONFIG.combat.damage}`;
     document.getElementById('bars').appendChild(el);
     popups.push({ el, pos: new THREE.Vector3(x, y, z), age: 0 });
-  } else if (kind === 'splash') {
+  } else if (kind === 'pickup') { if (mine) audio.play('reload'); }
+  else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
+  else if (kind === 'slip' || kind === 'sticky') audio.play('bounce', mine ? 1 : volumeAt(at));
+  else if (kind === 'splash') {
     audio.play('splash', volumeAt(at));
     combat.splash(new THREE.Vector3(x, y, z), extra);
   } else if (kind === 'throw' || kind === 'jump' || kind === 'glass') audio.play(kind, volumeAt(at));
@@ -4632,6 +4853,11 @@ const combat = createCombat(scene, (type, target, pos, extra) => {
   score(fighters.find((f) => f.ch === extra), fighters[victim]);
   effect('hit', victim, pos.x, pos.y, pos.z);
 });
+
+function itemEvent(kind, fighter, item) {
+  const { x, y, z } = fighter.ch.pos;
+  effect(kind, fighters.indexOf(fighter), x, y, z, item);
+}
 
 // 맞힌 사람과 맞은 사람의 기록
 function score(attacker, victim) {
@@ -4674,6 +4900,7 @@ scene.add(aimRing);
 
 const keys = new Set();
 let jumpQueued = false;
+let itemQueued = false;                                    // T키나 아이템 단추
 let clicked = false;
 let paused = false;
 
@@ -4689,6 +4916,7 @@ function setPaused(value) {
   paused = value;
   pauseScreen.style.display = paused ? 'grid' : 'none';
   jumpQueued = false;
+  itemQueued = false;
   clicked = false;
 }
 const pointer = new THREE.Vector2();
@@ -4716,8 +4944,9 @@ window.addEventListener('keydown', (e) => {
   if (role === 'solo') {                                    // 혼자 연습에서만
     if (e.code === 'KeyR') { setPaused(false); restart(); }
     if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
-    if (e.code === 'KeyT' && !paused) moveDummy();
+    if (e.code === 'KeyB' && !paused) moveDummy();
   }
+  if (e.code === 'KeyT' && !e.repeat && me && !paused) itemQueued = true;
   if (e.code.startsWith('Shift') && !e.repeat && me && !paused) {
     if (role === 'guest') sent.d += 1; else startDash(me);
   }
@@ -4769,9 +4998,12 @@ const touch = createTouch({
     if (role === 'solo' && name === 'pause') { setPaused(!paused); return; }
     if (!me || paused) return;
     if (name === 'jump') jumpQueued = true;
+    if (name === 'item') itemQueued = true;
     if (name === 'dash') { if (role === 'guest') sent.d += 1; else startDash(me); }
   },
 });
+
+const reachOf = (f) => CONFIG.combat.ballRange * (f.ch.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1);
 
 // 오른쪽 조이스틱 방향을 화면의 조준 위치로 바꾼다. 살짝 눌렀다 떼면 가까운 상대에게 던진다.
 function touchAim() {
@@ -4782,11 +5014,11 @@ function touchAim() {
   const length = Math.hypot(stick.x, stick.y);
   const point = new THREE.Vector3();
   if (length > 0.25) {
-    const distance = CONFIG.combat.ballRange * length;
+    const distance = reachOf(me) * length;
     point.set(pos.x + (stick.x / length) * distance, pos.y, pos.z + (stick.y / length) * distance);
   } else {
     const near = (f) => Math.hypot(f.ch.pos.x - pos.x, f.ch.pos.z - pos.z);
-    const foe = fighters.filter((f) => f !== me && f.ch.hp > 0 && levelOf(f.ch.pos.y) === level && near(f) <= CONFIG.combat.ballRange)
+    const foe = fighters.filter((f) => f !== me && f.ch.hp > 0 && levelOf(f.ch.pos.y) === level && near(f) <= reachOf(me))
       .sort((a, b) => near(a) - near(b))[0];
     if (foe) point.copy(foe.ch.pos).y += CONFIG.combat.chest;
     else point.set(pos.x + Math.sin(facing) * 4, pos.y, pos.z + Math.cos(facing) * 4);
@@ -4824,7 +5056,7 @@ function startThrow(fighter, point) {
 
 function updateThrow(fighter, dt) {
   const { ch, weapon: gun } = fighter;
-  updateWeapon(gun, dt);
+  updateWeapon(gun, ch.fx.slow > 0 ? dt * CONFIG.pickup.slowPace : dt);     // 끈적이면 공격도 느리다
   ch.throwing = Math.max(0, ch.throwing - dt);
   if (fighter.pending && (ch.stun > 0 || ch.hp <= 0)) fighter.pending = null;   // 맞으면 취소
   if (fighter.pending) {
@@ -4880,38 +5112,54 @@ function nearestFoe(f) {
   return best;
 }
 
-const idle = { x: 0, z: 0, jump: false, target: null };
+const idle = { x: 0, z: 0, jump: false, item: false, target: null };
 function orderFor(f, dt) {
   if (f.kind === 'local') {
-    return { ...moveInput(), jump: jumpQueued, target: clicked && aim ? aim.point : null };
+    return { ...moveInput(), jump: jumpQueued, item: itemQueued, target: clicked && aim ? aim.point : null };
   }
   if (f.kind === 'remote') {                                 // 학생이 보낸 조작
     const { input, used } = f;
     if (input.d > used.d) { used.d = input.d; startDash(f); }
-    const order = { x: input.x, z: input.z, jump: input.j > used.j, target: input.t > used.t ? input.point : null };
+    const order = { x: input.x, z: input.z, jump: input.j > used.j, item: input.i > used.i, target: input.t > used.t ? input.point : null };
     used.j = input.j;
     used.t = input.t;
+    used.i = input.i;
     return order;
   }
   const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
-  return foe ? f.bot.update(dt, f.ch, foe.ch) : idle;
+  return foe ? { ...f.bot.update(dt, f.ch, foe.ch), item: botUses(f, foe, dt) } : idle;
+}
+
+// 봇은 잠깐 들고 있다가, 쓸모 있을 때 쓴다.
+function botUses(f, foe, dt) {
+  if (!f.item) return false;
+  f.itemAge += dt;
+  if (f.itemAge < 3) return false;
+  if (f.item === 'heal') return f.ch.hp <= 60;
+  const gap = Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z);
+  return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (f.item === 'banana' || f.item === 'glue' ? 5 : 8);
 }
 
 function update(dt) {
   const orders = fighters.map((f) => orderFor(f, dt));
   clicked = false;
   jumpQueued = false;
+  itemQueued = false;
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
+    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent);
     if (order.target) startThrow(f, order.target);          // 던지기를 먼저 정해야 같은 순간에 멈춘다
     f.dash.left = Math.max(0, f.dash.left - dt / CONFIG.gameSpeed);
     f.dash.cooldown = Math.max(0, f.dash.cooldown - dt / CONFIG.gameSpeed);
-    const pace = f.kind === 'bot' ? CONFIG.bot.speed : f.dash.left > 0 ? CONFIG.dash.boost : 1;
+    const { fx } = f.ch;
+    const pace = (f.kind === 'bot' ? CONFIG.bot.speed : f.dash.left > 0 ? CONFIG.dash.boost : 1)
+      * (fx.speed > 0 ? CONFIG.pickup.speedBoost : 1) * (fx.slow > 0 ? CONFIG.pickup.slowPace : 1);
     updateCharacter(f.ch, order.x, order.z, order.jump, dt, pace);
   });
   fighters.forEach((f) => updateThrow(f, dt));
   const characters = fighters.map((f) => f.ch);
   gimmicks.update(dt, characters, combat.balls);
+  if (!winner) pickups.update(dt / CONFIG.gameSpeed, fighters, itemEvent);
   combat.update(dt, colliders, winner ? [] : characters);
   freezeFallen();
   const alive = fighters.filter((f) => f.ch.hp > 0);
@@ -4949,6 +5197,8 @@ async function savePoints(rows, match, attempt, practice) {
 function freezeFallen() {                                   // 밀려난 뒤 땅에 닿으면 얼어붙는다
   for (const { ch } of fighters) {
     if (ch.hp <= 0 && !ch.frozen && ch.stun <= 0 && ch.grounded) {
+      for (const key of Object.keys(ch.fx)) ch.fx[key] = 0;
+      ch.aura.visible = ch.goo.visible = false;
       ice.start(ch);
       audio.play('freeze', volumeAt(ch.pos));
     }
@@ -4961,14 +5211,17 @@ function receiveInput(id, data) {
   const f = fighters.find((o) => o.id === id);
   if (!f || f.kind !== 'remote' || data.type !== 'input') return;
   const p = data.point;
-  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0,
+  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0,
     point: p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null });
 }
 
 const snapshot = () => ({
   type: 'state',
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
-    ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown].map(round2)),
+    ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
+    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow].map(round2)),
+  h: fighters.map((f) => f.item),                          // 가진 아이템
+  p: pickups.snapshot(),
   b: combat.balls.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   g: gimmicks.snapshot(),
   w: winner ? fighters.indexOf(winner) : -1,
@@ -4981,7 +5234,9 @@ function receiveState(data) {
   if (data.type !== 'state' || data.f.length !== fighters.length) return;
   data.f.forEach((v, i) => {
     const f = fighters[i];
-    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown] = v;
+    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow] = v;
+    Object.assign(f.ch.fx, { shield, range, speed, slow });
+    f.item = data.h[i];
     f.goal.set(x, y, z);
     if (f.goal.distanceTo(f.ch.pos) > 3) f.ch.pos.copy(f.goal);
     f.ch.vel.set(vx, 0, vz);
@@ -4992,6 +5247,7 @@ function receiveState(data) {
   });
   combat.mirror(data.b);
   gimmicks.apply(data.g);
+  pickups.apply(data.p);
   for (const e of data.e) effect(...e);
   timeLeft = data.c;
   if (data.r) { board = data.r.rows; saveNote = data.r.note; }
@@ -5005,7 +5261,8 @@ function receiveState(data) {
 function guestStep(dt) {
   if (jumpQueued) sent.j += 1;
   if (clicked && aim) { sent.t += 1; sent.point = aim.point; }
-  clicked = jumpQueued = false;
+  if (itemQueued) sent.i += 1;
+  clicked = jumpQueued = itemQueued = false;
   sendClock += dt;
   if (sendClock >= 1 / 30) {
     sendClock = 0;
@@ -5056,9 +5313,9 @@ function buildFighters(list, myIndex) {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 },
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
-      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, point: null }, used: { j: 0, d: 0, t: 0 },
+      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
   });
   me = fighters[myIndex] || null;
@@ -5069,7 +5326,9 @@ function buildFighters(list, myIndex) {
   saveNote = '';
   matchNumber += 1;
   events = [];
-  Object.assign(sent, { j: 0, d: 0, t: 0, point: null });
+  Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
+  itemQueued = false;
+  pickups.reset();
   combat.clear();
   gimmicks.reset();
   popups.splice(0).forEach((p) => p.el.remove());
@@ -5161,6 +5420,19 @@ const dashBox = document.getElementById('dash');
 const dashFill = document.getElementById('dashFill');
 const dashText = document.getElementById('dashText');
 
+const itemBox = document.getElementById('item');
+const effectText = document.getElementById('effects');
+function updateItemBox({ item, ch }) {                      // 아이템 칸과 걸려 있는 효과
+  const power = POWERS[item];
+  setText(document.getElementById('itemIcon'), power ? power.icon : '');
+  setText(document.getElementById('itemName'), power ? `${power.name}${touch.enabled ? '' : ' (T)'}` : '아이템 없음');
+  setText(document.getElementById('itemTip'), power ? power.tip : '교실에서 주워요');
+  itemBox.classList.toggle('full', !!power);
+  document.getElementById('itemButton').textContent = power ? power.icon : '템';
+  setText(effectText, Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
+    .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`).join(' · '));
+}
+
 function updateHud() {
   const shown = watched;
   const { ch, weapon, dash } = shown;
@@ -5168,6 +5440,7 @@ function updateHud() {
   dashBox.className = active ? 'active' : dash.cooldown > 0 ? '' : 'ready';
   dashText.textContent = active ? `대시 중 ${Math.ceil(dash.left)}초` : dash.cooldown > 0 ? `대시 ${Math.ceil(dash.cooldown)}초 뒤` : touch.enabled ? '대시 준비' : '대시 준비 (Shift)';
   dashFill.style.width = `${active ? (dash.left / CONFIG.dash.time) * 100 : (1 - dash.cooldown / CONFIG.dash.cooldown) * 100}%`;
+  updateItemBox(shown);
   document.getElementById('hpName').textContent = shown === me ? '내 체력' : `관전: ${shown.name}`;
   hpText.textContent = ch.hp;
   const ratio = ch.hp / CONFIG.combat.maxHp;
@@ -5274,6 +5547,7 @@ function frame(now) {
   });
   ice.update(step);
   gimmicks.draw(level);
+  pickups.draw(level, step);
   updateCamera(step);
   updateFloors();
   audio.setMusic(paused || winner || lobby.blocking ? 0 : level);
