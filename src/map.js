@@ -180,6 +180,92 @@ function legs(group, x, z, w, d, baseY, height, material) {
 }
 
 const propBuilders = {
+  piano(group, p, y, { w, d, h }) {
+    const black = solid(0x1d1d22, 0.35);
+    box(group, w, h * 0.35, d * 0.8, p.x, y + h * 0.72, p.z - d * 0.1, black);
+    box(group, w * 0.86, 0.06, 0.24, p.x, y + h * 0.6, p.z + d * 0.38, solid(0xf7f7f7, 0.5));
+    for (let i = 0; i < 10; i++) box(group, 0.07, 0.03, 0.13, p.x - w * 0.38 + i * w * 0.084, y + h * 0.65, p.z + d * 0.34, black);
+    legs(group, p.x, p.z, w, d * 0.8, y, h * 0.55, black);
+  },
+  globe(group, p, y, { h }) {
+    shape(group, unitCyl, 0.45, 0.06, 0.45, p.x, y + 0.03, p.z, solid(0x8a5a3b));
+    shape(group, unitCyl, 0.08, h - 0.5, 0.08, p.x, y + (h - 0.5) / 2, p.z, solid(0x8a5a3b));
+    shape(group, unitBall, 0.55, 0.55, 0.55, p.x, y + h - 0.28, p.z, solid(0x3d8fd6, 0.4));
+    shape(group, unitBall, 0.3, 0.24, 0.1, p.x + 0.08, y + h - 0.22, p.z + 0.23, solid(0x5cae4e));
+    shape(group, unitBall, 0.18, 0.2, 0.1, p.x - 0.14, y + h - 0.38, p.z + 0.21, solid(0x5cae4e));
+  },
+  statue(group, p, y, { h }) {
+    const white = solid(0xeeeae0, 0.6);
+    box(group, 0.55, h * 0.5, 0.55, p.x, y + h * 0.25, p.z, solid(0x9a8f80));
+    shape(group, unitBall, 0.55, 0.4, 0.36, p.x, y + h * 0.6, p.z, white);
+    shape(group, unitBall, 0.36, 0.42, 0.36, p.x, y + h * 0.82, p.z, white);
+  },
+  medicine(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xf4f6f7, 0.5));
+    box(group, 0.4, 0.12, 0.02, p.x, y + h * 0.7, p.z + d / 2 + 0.012, solid(0xd9342b));
+    box(group, 0.12, 0.4, 0.02, p.x, y + h * 0.7, p.z + d / 2 + 0.014, solid(0xd9342b));
+    for (const s of [-1, 1]) box(group, 0.06, 0.16, 0.04, p.x + s * 0.08, y + h * 0.35, p.z + d / 2 + 0.03, solid(0x8a9299));
+  },
+  copier(group, p, y, { w, d, h }) {
+    box(group, w, h * 0.75, d, p.x, y + h * 0.375, p.z, solid(0xd7d9dc));
+    box(group, w, h * 0.18, d * 0.85, p.x, y + h * 0.86, p.z, solid(0x55595f));
+    box(group, 0.4, 0.03, 0.3, p.x - 0.15, y + h * 0.97, p.z, solid(0xffffff));
+    box(group, 0.22, 0.05, 0.16, p.x + 0.3, y + h * 0.97, p.z + 0.2, solid(0x35c9ff));
+  },
+  videoCam(group, p, y, { h }) {
+    const dark = solid(0x2b2d33);
+    legs(group, p.x, p.z, 0.55, 0.55, y, h * 0.65, solid(CONFIG.color.metal, 0.4));
+    shape(group, unitCyl, 0.07, h * 0.75, 0.07, p.x, y + h * 0.4, p.z, dark);
+    box(group, 0.34, 0.28, 0.46, p.x, y + h * 0.88, p.z, dark);
+    const lens = shape(group, unitCyl, 0.2, 0.18, 0.2, p.x, y + h * 0.88, p.z + 0.3, solid(0x111111, 0.2));
+    lens.rotation.x = Math.PI / 2;
+    box(group, 0.07, 0.07, 0.07, p.x + 0.1, y + h * 1.03, p.z, solid(0xff3b30));
+  },
+  speaker(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0x2f3138));
+    for (const [size, at] of [[0.4, 0.32], [0.24, 0.72]]) {
+      const cone = shape(group, unitCyl, size, 0.03, size, p.x, y + h * at, p.z + d / 2 + 0.02, solid(0x808790, 0.4));
+      cone.rotation.x = Math.PI / 2;
+    }
+  },
+  hoop(group, p, y, { h }) {
+    shape(group, unitCyl, 0.16, h, 0.16, p.x, y + h / 2, p.z, solid(CONFIG.color.metal, 0.4));
+    box(group, 1.6, 0.9, 0.08, p.x, y + h - 0.1, p.z + 0.18, solid(0xffffff, 0.4));
+    box(group, 0.6, 0.36, 0.02, p.x, y + h - 0.22, p.z + 0.23, solid(0xd9342b));
+    box(group, 0.46, 0.24, 0.02, p.x, y + h - 0.22, p.z + 0.245, solid(0xffffff));
+    const rim = shape(group, new THREE.TorusGeometry(0.3, 0.035, 8, 20), 1, 1, 1, p.x, y + h - 0.45, p.z + 0.55, solid(0xff7a1a, 0.4));
+    rim.rotation.x = Math.PI / 2;
+  },
+  vault(group, p, y, { w, d, h }) {
+    const tiers = 4;
+    for (let i = 0; i < tiers; i++) {
+      const shrink = 1 - i * 0.07;
+      box(group, w * shrink, h / tiers - 0.02, d * shrink, p.x, y + (i + 0.5) * (h / tiers), p.z,
+        solid(i === tiers - 1 ? 0xe8e0cf : i % 2 ? 0xd9a066 : 0xc08a52));
+    }
+  },
+  mat(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0x3f79c9));
+    for (const s of [-1, 1]) box(group, 0.08, 0.02, d, p.x + s * w * 0.25, y + h + 0.01, p.z, solid(0xffffff));
+  },
+  boxes(group, p, y, { w, d }) {
+    const card = solid(0xc59a62);
+    const tape = solid(0x8f6a3a);
+    for (const [dx, dy, s] of [[-w * 0.25, 0.25, 0.52], [w * 0.25, 0.22, 0.46], [-w * 0.15, 0.72, 0.42]]) {
+      box(group, s, s * 0.9, d * 0.8, p.x + dx, y + dy, p.z, card);
+      box(group, s * 0.2, 0.02, d * 0.8, p.x + dx, y + dy + s * 0.46, p.z, tape);
+    }
+  },
+  vending(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xd94a3d, 0.4));
+    box(group, w * 0.7, h * 0.5, 0.03, p.x - w * 0.08, y + h * 0.66, p.z + d / 2 + 0.02, solid(0x24303c, 0.2));
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        box(group, 0.1, 0.18, 0.02, p.x - w * 0.35 + c * 0.18, y + h * 0.5 + r * 0.3, p.z + d / 2 + 0.04, solid(BOOK_COLORS[(r + c) % 5]));
+      }
+    }
+    box(group, w * 0.6, 0.18, 0.03, p.x, y + h * 0.18, p.z + d / 2 + 0.02, solid(0x222222));
+  },
   desk(group, p, y, { w, d, h }) {
     box(group, w, 0.1, d, p.x, y + h - 0.05, p.z, solid(CONFIG.color.deskTop, 0.6));
     const n = Math.abs(Math.round(p.x * 2 + p.z));               // 책상마다 다른 물건

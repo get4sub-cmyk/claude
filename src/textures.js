@@ -129,7 +129,7 @@ const painters = {
   broadcastBoard(g, w, h) { sign(g, w, h, '#6b2f3a', '방송실', 'ON AIR', '#ffffff'); },
   englishBoard(g, w, h) { sign(g, w, h, '#1f5c63', '영어실', 'Hello, friends!', '#ffffff'); },
   class3Board(g, w, h) { sign(g, w, h, '#2f5d46', '3학년 1반', '스스로 하는 우리', '#ffffff'); },
-  hallBoard(g, w, h) { sign(g, w, h, '#37306b', '다목적실', '마음껏 뛰어놀자', '#ffd166'); },
+  gymBoard(g, w, h) { sign(g, w, h, '#37306b', '체육관', '바닥이 미끄러워요!', '#ffd166'); },
   class4Board(g, w, h) { sign(g, w, h, '#2f5d46', '4학년 1반', '함께 크는 우리', '#ffffff'); },
   libraryBoard(g, w, h) { sign(g, w, h, '#5a3d2b', '도서실', '쉿! 조용히', '#ffffff'); },
   board(g, w, h) {

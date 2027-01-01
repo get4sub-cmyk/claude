@@ -46,7 +46,7 @@
   </script>
 </head>
 <body>
-  <div id="hud">7단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · M: 소리 끄기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">8단계 · <b id="floor">1층</b> · WASD: 이동 · Space: 점프 · 마우스: 조준/던지기 · T: 봇 옮기기 · P: 일시정지 · M: 소리 끄기 · R: 다시 시작 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
   <div id="status">
     <div>내 체력 <span id="hp">100</span></div>
@@ -95,6 +95,18 @@ const CONFIG = {
     stun: 0.45, invulnerable: 0.6,
   },
 
+  gym: {                                                     // 4층 체육관
+    y: 12, x: [-19.8, -2.2], z: [-11.8, 1.8],
+    grip: 2.2, slide: 1.6,                                   // 미끄럼: 방향이 바뀌는 빠르기, 밀려날 때 마찰
+    balls: [[-15, -6], [-11, -2], [-7, -7], [-13, -9], [-6, -3]],
+    ballRadius: 0.3, ballFriction: 0.25, kick: 9, bumpSpeed: 4.5,
+  },
+  lab: {                                                     // 1층 과학실
+    floorY: 0, y: 0.85,
+    beakers: [[1.2, 12.8], [1.2, 17], [5, 12.8], [5, 17], [8.8, 12.8], [8.8, 17]],
+    puddleRadius: 1.7, puddleTime: 6, respawn: 12, slow: 0.5,
+  },
+
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6 },
 
   prop: {
@@ -137,6 +149,18 @@ const CONFIG = {
     cabinet:   { w: 0.8, d: 1.8, h: 1.6 },
     bed:       { w: 1.5, d: 2.6, h: 0.6 },
     screen:    { w: 0.2, d: 2.0, h: 1.5 },
+    piano:     { w: 2.0, d: 1.0, h: 1.1 },
+    globe:     { w: 0.6, d: 0.6, h: 1.1 },
+    statue:    { w: 0.6, d: 0.6, h: 1.6 },
+    medicine:  { w: 1.2, d: 0.5, h: 1.6 },
+    copier:    { w: 1.0, d: 0.7, h: 1.0 },
+    videoCam:  { w: 0.6, d: 0.6, h: 1.4 },
+    speaker:   { w: 0.6, d: 0.6, h: 1.2 },
+    hoop:      { w: 0.5, d: 0.5, h: 3.0 },
+    vault:     { w: 1.8, d: 0.9, h: 0.9 },
+    mat:       { w: 2.4, d: 1.4, h: 0.2 },
+    boxes:     { w: 1.2, d: 0.9, h: 1.0 },
+    vending:   { w: 1.0, d: 0.8, h: 2.0 },
   },
 
   color: {
@@ -280,7 +304,7 @@ const painters = {
   broadcastBoard(g, w, h) { sign(g, w, h, '#6b2f3a', '방송실', 'ON AIR', '#ffffff'); },
   englishBoard(g, w, h) { sign(g, w, h, '#1f5c63', '영어실', 'Hello, friends!', '#ffffff'); },
   class3Board(g, w, h) { sign(g, w, h, '#2f5d46', '3학년 1반', '스스로 하는 우리', '#ffffff'); },
-  hallBoard(g, w, h) { sign(g, w, h, '#37306b', '다목적실', '마음껏 뛰어놀자', '#ffd166'); },
+  gymBoard(g, w, h) { sign(g, w, h, '#37306b', '체육관', '바닥이 미끄러워요!', '#ffd166'); },
   class4Board(g, w, h) { sign(g, w, h, '#2f5d46', '4학년 1반', '함께 크는 우리', '#ffffff'); },
   libraryBoard(g, w, h) { sign(g, w, h, '#5a3d2b', '도서실', '쉿! 조용히', '#ffffff'); },
   board(g, w, h) {
@@ -543,7 +567,7 @@ southWing(FLOORS[0], ['parquet', 'tile', 'wood'], SOUTH_DOORS).push(
 
   at('bed', 18.8, 12), at('bed', 18.8, 16), at('screen', 17.6, 14),
   at('cabinet', 12.6, 13), at('computer', 13.6, 19), at('chair', 13.6, 20),
-  at('measure', 19.2, 20.8), at('sofa', 19.2, 9.8), at('plant', 12.8, 21.2),
+  at('measure', 19.2, 20.8), at('sofa', 19.2, 9.4), at('plant', 12.8, 21.2),
 );
 
 // 2층: 2-1 교실, 컴퓨터실, 교무실
@@ -651,13 +675,13 @@ const fourth = {
     { x1: 16,  z1: -9,  x2: 16, z2: 2,   h: 1.0 },
     ...wallWithDoors(2, -28, 20, 1.5, NORTH_DOORS_EVEN),
   ],
-  boards: [{ x: -11, z: -11.8, w: 8, tex: 'hallBoard' }, { x: 5, z: -11.8, w: 6, tex: 'class4Board' }],
-  clocks: [{ x: -5.3, z: -11.8 }], notices: [{ x: -17, z: -11.8 }], rugs: [{ x: -11, z: -4, r: 2.4, color: 0xf0c36a }],
+  boards: [{ x: -11, z: -11.8, w: 8, tex: 'gymBoard' }, { x: 5, z: -11.8, w: 6, tex: 'class4Board' }],
+  clocks: [{ x: -5.3, z: -11.8 }], notices: [{ x: -17, z: -11.8 }], rugs: [{ x: -11, z: -5, r: 2.6, color: 0xf0c36a }, { x: -11, z: -5, r: 0.5, color: 0xd9782d }],
   props: [
     ...desksAt([0.5, 4, 7.5, 10.5], [-6, -3, 0]), ...types([
-      ['balls', -18, -8], ['balls', -4, -2], ['blocks', -15, -6], ['blocks', -7, -2], ['cushion', -12, -3], ['cushion', -10, -5],
-      ['bench', -18, -3], ['drum', -4, -9], ['cone', -14, -2], ['cone', -8, -7], ['toyBox', -18.5, 0.5], ['teacher', 5, -9.8],
-      ['locker', -19.4, -6], ['plant', 11, 1.2], ['plant', -27.2, 2.8], ['trophy', -12, 7.4], ['bench', -6, 7.4], ['sink', 5, 7.35],
+      ['hoop', -11, -11.3], ['vault', -17, -9], ['vault', -4.5, -9.8], ['mat', -17.5, -2], ['mat', -17.5, -4.2], ['mat', -4, -1],
+      ['balls', -18.5, 0.6], ['cone', -14, -2], ['cone', -8, -7], ['cone', -8, -1], ['bench', -11, 0.6],
+      ['teacher', 5, -9.8], ['plant', 11.45, 1.4], ['plant', -27.2, 2.8], ['trophy', -12, 7.4], ['bench', -6, 7.4], ['sink', 5, 7.35],
       ['water', 13, 7.4], ['locker', -27.55, 5], ['locker', 19.55, 5],
     ]),
   ],
@@ -730,6 +754,36 @@ for (const side of [-1, 1]) {
 }
 third.windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, 3.4, 6.8, 10.2])];
 fourth.windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, -2.2, 3.4, 6])];
+
+// ---- 교실 특징 사물
+const add = (floor, list) => floor.props.push(...list.map(([type, x, z]) => ({ type, x, z })));
+add(FLOORS[0], [
+  ['globe', -6, -9.8], ['medicine', -15.8, 0.9],                                     // 1-1
+  ['globe', 1, -9.8], ['boxes', 13.2, 0.8],                                          // 1-2
+  ['piano', -14.5, 20.8], ['speaker', -19.2, 9.6], ['speaker', -3, 9.6], ['drum', -6, 20.8], ['drum', -4.8, 20.6],   // 음악실
+  ['globe', -0.9, 14.8], ['medicine', 3, 21.4], ['medicine', 8, 21.4], ['skeleton', 11.2, 20.5],                     // 과학실
+  ['medicine', 15, 21.4], ['medicine', 16.6, 21.4], ['screen', 17.6, 10], ['plant', 19.2, 14],                       // 보건실
+]);
+add(FLOORS[1], [
+  ['statue', -18.6, -11], ['statue', -18.6, -9.8], ['easel', -18.5, 0], ['statue', -3, 0.5], ['supplies', -12, 0.9],  // 미술실
+  ['globe', 2, -2.5], ['cart', 2.5, 0.9], ['bookshelf', -1.4, -6], ['plant', -1.2, -11.2],                           // 도서실
+  ['piano', -17.5, 10.5], ['globe', -3, 12],                                                                          // 2-1
+  ['speaker', -1.2, 11], ['copier', 10.8, 21.2], ['medicine', 11.2, 14.5],                                            // 컴퓨터실
+  ['copier', 12.8, 10], ['water', 19.3, 9.4], ['bookshelf', 12.6, 14],                                                // 교무실
+]);
+add(third, [
+  ['videoCam', 5, -7], ['videoCam', 9, -7.2], ['speaker', -1.2, -11.2], ['speaker', 15.2, -11.2], ['screen', 12.6, -2], // 방송실
+  ['globe', -17.2, -11.3], ['boxes', -3, 0.8],                                                                          // 3-1
+  ['globe', -3, 10.5], ['globe', -18.8, 10.5], ['bookshelf', -2.5, 17], ['tv', -15, 21.3], ['speaker', -19.2, 19],    // 영어실
+  ['piano', 5, 9.8], ['toyBox', 11, 10],                                                                              // 3-2
+  ['fan', 12.8, 9.8], ['toyBox', 17, 21.3], ['cushion', 15.5, 14], ['cushion', 16.8, 14.6], ['plant', 19.2, 9],       // 상담실
+]);
+add(fourth, [
+  ['globe', 1, -9.8], ['bookshelf', 11.4, -8],                                                                        // 4-1
+  ['piano', -11, 11], ['speaker', -19.2, 10], ['speaker', -3, 10], ['drum', -5, 20.5],                                // 음악 연습실
+  ['boxes', -0.8, 9.6], ['boxes', -0.8, 21.2], ['boxes', 10.8, 9.6], ['vault', 1.5, 21], ['mat', 8, 21],              // 창고
+  ['vending', 12.7, 21.3], ['vending', 14, 21.3], ['sofa', 19.3, 16], ['tv', 16, 9],                                  // 휴게실
+]);
 // mapData를 메시와 충돌 상자(AABB)로 바꾼다.
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -908,6 +962,92 @@ function legs(group, x, z, w, d, baseY, height, material) {
 }
 
 const propBuilders = {
+  piano(group, p, y, { w, d, h }) {
+    const black = solid(0x1d1d22, 0.35);
+    box(group, w, h * 0.35, d * 0.8, p.x, y + h * 0.72, p.z - d * 0.1, black);
+    box(group, w * 0.86, 0.06, 0.24, p.x, y + h * 0.6, p.z + d * 0.38, solid(0xf7f7f7, 0.5));
+    for (let i = 0; i < 10; i++) box(group, 0.07, 0.03, 0.13, p.x - w * 0.38 + i * w * 0.084, y + h * 0.65, p.z + d * 0.34, black);
+    legs(group, p.x, p.z, w, d * 0.8, y, h * 0.55, black);
+  },
+  globe(group, p, y, { h }) {
+    shape(group, unitCyl, 0.45, 0.06, 0.45, p.x, y + 0.03, p.z, solid(0x8a5a3b));
+    shape(group, unitCyl, 0.08, h - 0.5, 0.08, p.x, y + (h - 0.5) / 2, p.z, solid(0x8a5a3b));
+    shape(group, unitBall, 0.55, 0.55, 0.55, p.x, y + h - 0.28, p.z, solid(0x3d8fd6, 0.4));
+    shape(group, unitBall, 0.3, 0.24, 0.1, p.x + 0.08, y + h - 0.22, p.z + 0.23, solid(0x5cae4e));
+    shape(group, unitBall, 0.18, 0.2, 0.1, p.x - 0.14, y + h - 0.38, p.z + 0.21, solid(0x5cae4e));
+  },
+  statue(group, p, y, { h }) {
+    const white = solid(0xeeeae0, 0.6);
+    box(group, 0.55, h * 0.5, 0.55, p.x, y + h * 0.25, p.z, solid(0x9a8f80));
+    shape(group, unitBall, 0.55, 0.4, 0.36, p.x, y + h * 0.6, p.z, white);
+    shape(group, unitBall, 0.36, 0.42, 0.36, p.x, y + h * 0.82, p.z, white);
+  },
+  medicine(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xf4f6f7, 0.5));
+    box(group, 0.4, 0.12, 0.02, p.x, y + h * 0.7, p.z + d / 2 + 0.012, solid(0xd9342b));
+    box(group, 0.12, 0.4, 0.02, p.x, y + h * 0.7, p.z + d / 2 + 0.014, solid(0xd9342b));
+    for (const s of [-1, 1]) box(group, 0.06, 0.16, 0.04, p.x + s * 0.08, y + h * 0.35, p.z + d / 2 + 0.03, solid(0x8a9299));
+  },
+  copier(group, p, y, { w, d, h }) {
+    box(group, w, h * 0.75, d, p.x, y + h * 0.375, p.z, solid(0xd7d9dc));
+    box(group, w, h * 0.18, d * 0.85, p.x, y + h * 0.86, p.z, solid(0x55595f));
+    box(group, 0.4, 0.03, 0.3, p.x - 0.15, y + h * 0.97, p.z, solid(0xffffff));
+    box(group, 0.22, 0.05, 0.16, p.x + 0.3, y + h * 0.97, p.z + 0.2, solid(0x35c9ff));
+  },
+  videoCam(group, p, y, { h }) {
+    const dark = solid(0x2b2d33);
+    legs(group, p.x, p.z, 0.55, 0.55, y, h * 0.65, solid(CONFIG.color.metal, 0.4));
+    shape(group, unitCyl, 0.07, h * 0.75, 0.07, p.x, y + h * 0.4, p.z, dark);
+    box(group, 0.34, 0.28, 0.46, p.x, y + h * 0.88, p.z, dark);
+    const lens = shape(group, unitCyl, 0.2, 0.18, 0.2, p.x, y + h * 0.88, p.z + 0.3, solid(0x111111, 0.2));
+    lens.rotation.x = Math.PI / 2;
+    box(group, 0.07, 0.07, 0.07, p.x + 0.1, y + h * 1.03, p.z, solid(0xff3b30));
+  },
+  speaker(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0x2f3138));
+    for (const [size, at] of [[0.4, 0.32], [0.24, 0.72]]) {
+      const cone = shape(group, unitCyl, size, 0.03, size, p.x, y + h * at, p.z + d / 2 + 0.02, solid(0x808790, 0.4));
+      cone.rotation.x = Math.PI / 2;
+    }
+  },
+  hoop(group, p, y, { h }) {
+    shape(group, unitCyl, 0.16, h, 0.16, p.x, y + h / 2, p.z, solid(CONFIG.color.metal, 0.4));
+    box(group, 1.6, 0.9, 0.08, p.x, y + h - 0.1, p.z + 0.18, solid(0xffffff, 0.4));
+    box(group, 0.6, 0.36, 0.02, p.x, y + h - 0.22, p.z + 0.23, solid(0xd9342b));
+    box(group, 0.46, 0.24, 0.02, p.x, y + h - 0.22, p.z + 0.245, solid(0xffffff));
+    const rim = shape(group, new THREE.TorusGeometry(0.3, 0.035, 8, 20), 1, 1, 1, p.x, y + h - 0.45, p.z + 0.55, solid(0xff7a1a, 0.4));
+    rim.rotation.x = Math.PI / 2;
+  },
+  vault(group, p, y, { w, d, h }) {
+    const tiers = 4;
+    for (let i = 0; i < tiers; i++) {
+      const shrink = 1 - i * 0.07;
+      box(group, w * shrink, h / tiers - 0.02, d * shrink, p.x, y + (i + 0.5) * (h / tiers), p.z,
+        solid(i === tiers - 1 ? 0xe8e0cf : i % 2 ? 0xd9a066 : 0xc08a52));
+    }
+  },
+  mat(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0x3f79c9));
+    for (const s of [-1, 1]) box(group, 0.08, 0.02, d, p.x + s * w * 0.25, y + h + 0.01, p.z, solid(0xffffff));
+  },
+  boxes(group, p, y, { w, d }) {
+    const card = solid(0xc59a62);
+    const tape = solid(0x8f6a3a);
+    for (const [dx, dy, s] of [[-w * 0.25, 0.25, 0.52], [w * 0.25, 0.22, 0.46], [-w * 0.15, 0.72, 0.42]]) {
+      box(group, s, s * 0.9, d * 0.8, p.x + dx, y + dy, p.z, card);
+      box(group, s * 0.2, 0.02, d * 0.8, p.x + dx, y + dy + s * 0.46, p.z, tape);
+    }
+  },
+  vending(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xd94a3d, 0.4));
+    box(group, w * 0.7, h * 0.5, 0.03, p.x - w * 0.08, y + h * 0.66, p.z + d / 2 + 0.02, solid(0x24303c, 0.2));
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        box(group, 0.1, 0.18, 0.02, p.x - w * 0.35 + c * 0.18, y + h * 0.5 + r * 0.3, p.z + d / 2 + 0.04, solid(BOOK_COLORS[(r + c) % 5]));
+      }
+    }
+    box(group, w * 0.6, 0.18, 0.03, p.x, y + h * 0.18, p.z + d / 2 + 0.02, solid(0x222222));
+  },
   desk(group, p, y, { w, d, h }) {
     box(group, w, 0.1, d, p.x, y + h - 0.05, p.z, solid(CONFIG.color.deskTop, 0.6));
     const n = Math.abs(Math.round(p.x * 2 + p.z));               // 책상마다 다른 물건
@@ -1602,6 +1742,8 @@ function createAudio() {
     reload: (v) => tone('triangle', 660, 990, 0.08, 0.35 * v),
     freeze: (v) => { noise('highpass', 2000, 8000, 0.5, 0.5 * v); tone('sine', 900, 2200, 0.5, 0.3 * v); },
     shatter: (v) => { noise('highpass', 5000, 1500, 0.45, v); [2100, 2800, 3500].forEach((f, i) => tone('triangle', f, f * 0.7, 0.18, 0.4 * v, i * 0.05)); },
+    glass: (v) => { noise('highpass', 6000, 3000, 0.3, 0.8 * v); [3200, 4100].forEach((f, i) => tone('triangle', f, f * 0.8, 0.12, 0.35 * v, i * 0.04)); },
+    bounce: (v) => tone('sine', 180, 90, 0.12, 0.7 * v),
     empty: (v) => tone('square', 140, 120, 0.07, 0.25 * v),
     win: (v) => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.25, 0.6 * v, i * 0.14)),
     lose: (v) => [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f, 0.3, 0.6 * v, i * 0.18)),
@@ -1836,6 +1978,167 @@ function createIce(scene, onShatter = () => {}) {
   }
 
   return { start, update, done, reset };
+}
+// 8단계 장치: 체육관의 미끄럼 바닥과 농구공, 과학실의 깨지는 비커와 시간제 장판
+
+const COURT = CONFIG.gym;
+const LAB = CONFIG.lab;
+const hoopBall = new THREE.SphereGeometry(COURT.ballRadius, 18, 12);
+const seamRing = new THREE.TorusGeometry(COURT.ballRadius * 1.01, 0.012, 6, 24);
+const orange = new THREE.MeshStandardMaterial({ color: 0xe8761f, roughness: 0.6 });
+const seam = new THREE.MeshBasicMaterial({ color: 0x3a1d08 });
+const glass = new THREE.MeshStandardMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.45, roughness: 0.05, depthWrite: false });
+const flaskBody = new THREE.CylinderGeometry(0.1, 0.18, 0.26, 14);
+const flaskNeck = new THREE.CylinderGeometry(0.06, 0.06, 0.12, 12);
+const liquidShape = new THREE.CylinderGeometry(0.12, 0.17, 0.13, 14);
+const puddleShape = new THREE.CircleGeometry(LAB.puddleRadius, 28);
+const LIQUIDS = [0x7ddc3a, 0xb46bff, 0xff5fa2, 0x35c9ff, 0xffb52e, 0x2fe0b0];
+
+const inGym = (pos) => Math.abs(pos.y - COURT.y) < 1.2 &&
+  pos.x > COURT.x[0] && pos.x < COURT.x[1] && pos.z > COURT.z[0] && pos.z < COURT.z[1];
+
+function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = () => {}) {
+  const basketballs = COURT.balls.map(([x, z]) => {
+    const mesh = new THREE.Group();
+    mesh.add(new THREE.Mesh(hoopBall, orange));
+    for (const turn of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) {
+      const ring = new THREE.Mesh(seamRing, seam);
+      ring.rotation.set(turn[0], turn[1], 0);
+      mesh.add(ring);
+    }
+    scene.add(mesh);
+    return { mesh, home: { x, z }, x, z, vx: 0, vz: 0 };
+  });
+
+  const beakers = LAB.beakers.map(([x, z], i) => {
+    const group = new THREE.Group();
+    const color = LIQUIDS[i % LIQUIDS.length];
+    const liquid = new THREE.Mesh(liquidShape, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35 }));
+    const body = new THREE.Mesh(flaskBody, glass);
+    const neck = new THREE.Mesh(flaskNeck, glass);
+    liquid.position.y = 0.07;
+    body.position.y = 0.13;
+    neck.position.y = 0.32;
+    group.add(liquid, body, neck);
+    group.scale.setScalar(1.5);                              // 장식 플라스크보다 크게
+    group.position.set(x, LAB.y, z);
+    scene.add(group);
+    return { group, color, pos: group.position, broken: 0 };
+  });
+  const puddles = [];
+
+  function reset() {
+    for (const b of basketballs) {
+      const angle = Math.random() * Math.PI * 2;
+      Object.assign(b, { x: b.home.x, z: b.home.z, vx: Math.cos(angle) * 2, vz: Math.sin(angle) * 2 });
+    }
+    for (const k of beakers) k.broken = 0;
+    for (const p of puddles.splice(0)) scene.remove(p.mesh);
+  }
+  reset();
+
+  function breakBeaker(k) {
+    if (k.broken > 0) return;
+    k.broken = LAB.respawn;
+    const mesh = new THREE.Mesh(puddleShape, new THREE.MeshBasicMaterial({ color: k.color, transparent: true, opacity: 0.6, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(k.pos.x, LAB.floorY + 0.03 + puddles.length * 0.002, k.pos.z);
+    scene.add(mesh);
+    puddles.push({ mesh, life: LAB.puddleTime });
+    onBreak(k.pos);
+  }
+
+  // 눈덩이가 부서진 자리 근처의 비커가 깨진다.
+  function impact(point) {
+    for (const k of beakers) {
+      if (Math.hypot(point.x - k.pos.x, point.z - k.pos.z) < 1.55 && Math.abs(point.y - k.pos.y - 0.2) < 0.9) breakBeaker(k);
+    }
+  }
+
+  // 조준한 곳 가까이에 비커가 있으면 그 비커를 돌려준다.
+  const beakerAt = (mark) => beakers.find((k) => k.broken <= 0 &&
+    Math.hypot(mark.x - k.pos.x, mark.z - k.pos.z) < 0.6 && Math.abs(mark.y - k.pos.y) < 0.8);
+
+  const onPuddle = (pos) => puddles.some((p) =>
+    Math.abs(pos.y - LAB.floorY) < 0.5 && Math.hypot(pos.x - p.mesh.position.x, pos.z - p.mesh.position.z) < LAB.puddleRadius);
+
+  const blocked = (x, z) => {
+    const r = COURT.ballRadius;
+    return x - r < COURT.x[0] || x + r > COURT.x[1] || z - r < COURT.z[0] || z + r > COURT.z[1] ||
+      colliders.some((c) => c.type !== 'slab' && c.type !== 'ramp' && c.min.y < COURT.y + 2 * r && c.max.y > COURT.y + 0.05 &&
+        x + r > c.min.x && x - r < c.max.x && z + r > c.min.z && z - r < c.max.z);
+  };
+
+  function updateBasketball(b, dt, characters, snowballs) {
+    const speed = Math.hypot(b.vx, b.vz);
+    if (speed < 0.8) {                                          // 멈추지 않고 계속 굴러다닌다
+      const angle = Math.random() * Math.PI * 2;
+      b.vx += Math.cos(angle) * 2.5;
+      b.vz += Math.sin(angle) * 2.5;
+    }
+    const keep = 1 - COURT.ballFriction * dt;
+    b.vx *= keep;
+    b.vz *= keep;
+    if (blocked(b.x + b.vx * dt, b.z)) b.vx *= -0.85; else b.x += b.vx * dt;
+    if (blocked(b.x, b.z + b.vz * dt)) b.vz *= -0.85; else b.z += b.vz * dt;
+
+    for (const s of snowballs) {                                // 눈덩이에 맞으면 튕겨 나간다
+      const p = s.mesh.position;
+      if (Math.hypot(p.x - b.x, p.z - b.z) < COURT.ballRadius + 0.25 && p.y > COURT.y - 0.1 && p.y < COURT.y + 1.4) {
+        b.vx = s.dir.x * COURT.kick;
+        b.vz = s.dir.z * COURT.kick;
+        onBounce(b);
+        s.left = 0;
+      }
+    }
+    for (const ch of characters) {
+      const dx = b.x - ch.pos.x, dz = b.z - ch.pos.z;
+      const d = Math.hypot(dx, dz);
+      const reach = CONFIG.character.radius + COURT.ballRadius;
+      if (ch.hp <= 0 || d >= reach || d === 0 || ch.pos.y > COURT.y + 2 * COURT.ballRadius || ch.pos.y < COURT.y - 0.5) continue;
+      const nx = dx / d, nz = dz / d;
+      const closing = (ch.vel.x - b.vx) * nx + (ch.vel.z - b.vz) * nz;
+      if (closing <= 0) continue;
+      const ballSpeed = -(b.vx * nx + b.vz * nz);                // 공이 캐릭터 쪽으로 오던 빠르기
+      if (ballSpeed > COURT.bumpSpeed && ch.stun <= 0) {         // 빠른 공에 부딪히면 잠깐 비틀거린다(피해 없음)
+        ch.stun = 0.25;
+        ch.vel.x = -nx * 5;
+        ch.vel.z = -nz * 5;
+      }
+      b.vx = nx * (closing + 1.5);
+      b.vz = nz * (closing + 1.5);
+      onBounce(b);
+    }
+  }
+
+  function update(dt, characters, snowballs) {
+    for (const b of basketballs) updateBasketball(b, dt, characters, snowballs);
+    for (const k of beakers) {
+      if (k.broken > 0) { k.broken -= dt; continue; }
+      const touched = characters.some((ch) => Math.hypot(ch.pos.x - k.pos.x, ch.pos.z - k.pos.z) < 0.55 && Math.abs(ch.pos.y - k.pos.y) < 0.35);
+      if (touched) breakBeaker(k);                              // 책상에 올라 건드려도 깨진다
+    }
+    for (let i = puddles.length - 1; i >= 0; i--) {
+      const p = puddles[i];
+      p.life -= dt;
+      p.mesh.material.opacity = 0.6 * Math.min(1, p.life / 1.5);
+      if (p.life <= 0) { scene.remove(p.mesh); puddles.splice(i, 1); }
+    }
+  }
+
+  // 지금 층의 것만 보여 준다.
+  function draw(level) {
+    const levelAt = (y) => Math.floor((y + 0.3) / CONFIG.floorHeight) + 1;
+    for (const b of basketballs) {
+      b.mesh.position.set(b.x, COURT.y + COURT.ballRadius, b.z);
+      b.mesh.rotation.set(b.z / COURT.ballRadius, 0, -b.x / COURT.ballRadius);
+      b.mesh.visible = levelAt(COURT.y) === level;
+    }
+    for (const k of beakers) k.group.visible = k.broken <= 0 && levelAt(LAB.floorY) === level;
+    for (const p of puddles) p.mesh.visible = levelAt(LAB.floorY) === level;
+  }
+
+  return { update, draw, reset, impact, beakerAt, onPuddle, basketballs, beakers, puddles };
 }
 // 마우스가 가리키는 곳과 눈덩이가 날아갈 방향(높이 포함)
 
@@ -2210,7 +2513,7 @@ flashScreen.style.backgroundImage = `url(${frostImage()})`;
 
 // 눈덩이가 맞거나 부서질 때: 소리, 화면 흔들림, 피해 숫자
 const combat = createCombat(scene, (type, target, pos) => {
-  if (type === 'splash') { audio.play('splash', volumeAt(pos)); return; }
+  if (type === 'splash') { audio.play('splash', volumeAt(pos)); gimmicks.impact(pos); return; }
   const mine = target === player;
   audio.play(mine ? 'hurt' : 'hit', mine ? 1 : volumeAt(pos));
   shake = Math.max(shake, mine ? 0.35 : 0.15);
@@ -2238,6 +2541,10 @@ function updateEffects(dt) {
     if (p.age > 0.8) { p.el.remove(); popups.splice(i, 1); }
   }
 }
+
+const gimmicks = createGimmicks(scene, colliders,
+  (pos) => audio.play('glass', volumeAt(pos)),
+  (ball) => audio.play('bounce', volumeAt({ x: ball.x, y: CONFIG.gym.y, z: ball.z }) * 0.6));
 
 const aimRing = new THREE.Mesh(
   new THREE.RingGeometry(0.22, 0.32, 24),
@@ -2311,8 +2618,10 @@ function updateAim() {
     characters.filter((c) => c !== player && levelOf(c.pos.y) === level));
   if (!found) return;
   aim = found;
+  const beaker = !found.onTarget && gimmicks.beakerAt(found.mark);   // 비커를 가리키면 비커 높이로 던진다
+  if (beaker) aim.point.set(beaker.pos.x, beaker.pos.y + 0.2, beaker.pos.z);
   aimRing.position.set(aim.mark.x, aim.mark.y + 0.05, aim.mark.z);
-  aimRing.material.color.set(aim.onTarget ? 0xff4d4d : 0xffffff);
+  aimRing.material.color.set(aim.onTarget ? 0xff4d4d : beaker ? 0x7ddc3a : 0xffffff);
 }
 
 // 연습용: 상대를 조준 고리 자리로 옮긴다.
@@ -2357,13 +2666,15 @@ function updateCharacter(ch, inputX, inputZ, jump, dt, pace = 1) {
   const { throwTime, stopTime } = CONFIG.combat;           // 이동사격 불가: 던지는 순간에만 멈춤
   if (ch.throwing > throwTime - stopTime) { inputX = 0; inputZ = 0; jump = false; }
   if (ch.stun > 0 || ch.hp <= 0) {                        // 밀려나는 중
-    const keep = Math.max(0, 1 - CONFIG.combat.friction * dt);
+    const keep = Math.max(0, 1 - (inGym(ch.pos) ? CONFIG.gym.slide : CONFIG.combat.friction) * dt);
     ch.vel.x *= keep;
     ch.vel.z *= keep;
   } else {
     const length = Math.hypot(inputX, inputZ) || 1;       // 대각선도 같은 속도
-    ch.vel.x = (inputX / length) * CONFIG.character.speed * pace;
-    ch.vel.z = (inputZ / length) * CONFIG.character.speed * pace;
+    const speed = CONFIG.character.speed * pace * (gimmicks.onPuddle(ch.pos) ? CONFIG.lab.slow : 1);
+    const grip = inGym(ch.pos) ? Math.min(1, CONFIG.gym.grip * dt) : 1;   // 체육관에서만 관성이 남는다
+    ch.vel.x += ((inputX / length) * speed - ch.vel.x) * grip;
+    ch.vel.z += ((inputZ / length) * speed - ch.vel.z) * grip;
     if (jump && ch.grounded) {
       ch.vel.y = CONFIG.character.jumpVelocity;
       ch.grounded = false;
@@ -2388,6 +2699,7 @@ function update(dt) {
   updateCharacter(dummy, order.x, order.z, order.jump, dt, CONFIG.bot.speed);
   jumpQueued = false;
   fighters.forEach((f) => updateThrow(f, dt));
+  gimmicks.update(dt, characters, combat.balls);
   combat.update(dt, colliders, winner ? [] : characters);
   for (const ch of characters) {                           // 밀려난 뒤 땅에 닿으면 얼어붙는다
     if (ch.hp <= 0 && !ch.frozen && ch.stun <= 0 && ch.grounded) {
@@ -2411,6 +2723,7 @@ function restart() {
   winner = null;
   bot.reset();
   combat.clear();
+  gimmicks.reset();
   ice.reset();
   popups.splice(0).forEach((p) => p.el.remove());
   shake = 0;
@@ -2513,6 +2826,7 @@ renderer.setAnimationLoop((now) => {
     c.group.visible = c.shadow.visible = !c.shattered;
   });
   ice.update(step);
+  gimmicks.draw(level);
   updateCamera(step);
   updateFloors();
   audio.setMusic(paused || winner ? 0 : level);

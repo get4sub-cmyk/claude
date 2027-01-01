@@ -26,6 +26,18 @@ export const CONFIG = {
     stun: 0.45, invulnerable: 0.6,
   },
 
+  gym: {                                                     // 4층 체육관
+    y: 12, x: [-19.8, -2.2], z: [-11.8, 1.8],
+    grip: 2.2, slide: 1.6,                                   // 미끄럼: 방향이 바뀌는 빠르기, 밀려날 때 마찰
+    balls: [[-15, -6], [-11, -2], [-7, -7], [-13, -9], [-6, -3]],
+    ballRadius: 0.3, ballFriction: 0.25, kick: 9, bumpSpeed: 4.5,
+  },
+  lab: {                                                     // 1층 과학실
+    floorY: 0, y: 0.85,
+    beakers: [[1.2, 12.8], [1.2, 17], [5, 12.8], [5, 17], [8.8, 12.8], [8.8, 17]],
+    puddleRadius: 1.7, puddleTime: 6, respawn: 12, slow: 0.5,
+  },
+
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6 },
 
   prop: {
@@ -68,6 +80,18 @@ export const CONFIG = {
     cabinet:   { w: 0.8, d: 1.8, h: 1.6 },
     bed:       { w: 1.5, d: 2.6, h: 0.6 },
     screen:    { w: 0.2, d: 2.0, h: 1.5 },
+    piano:     { w: 2.0, d: 1.0, h: 1.1 },
+    globe:     { w: 0.6, d: 0.6, h: 1.1 },
+    statue:    { w: 0.6, d: 0.6, h: 1.6 },
+    medicine:  { w: 1.2, d: 0.5, h: 1.6 },
+    copier:    { w: 1.0, d: 0.7, h: 1.0 },
+    videoCam:  { w: 0.6, d: 0.6, h: 1.4 },
+    speaker:   { w: 0.6, d: 0.6, h: 1.2 },
+    hoop:      { w: 0.5, d: 0.5, h: 3.0 },
+    vault:     { w: 1.8, d: 0.9, h: 0.9 },
+    mat:       { w: 2.4, d: 1.4, h: 0.2 },
+    boxes:     { w: 1.2, d: 0.9, h: 1.0 },
+    vending:   { w: 1.0, d: 0.8, h: 2.0 },
   },
 
   color: {

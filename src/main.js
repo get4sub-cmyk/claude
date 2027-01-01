@@ -9,6 +9,7 @@ import { findAim, throwDirection } from './aim.js';
 import { createNav, createBot } from './bot.js';
 import { createAudio } from './audio.js';
 import { createIce } from './ice.js';
+import { createGimmicks, inGym } from './gimmicks.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -95,7 +96,7 @@ flashScreen.style.backgroundImage = `url(${frostImage()})`;
 
 // 눈덩이가 맞거나 부서질 때: 소리, 화면 흔들림, 피해 숫자
 const combat = createCombat(scene, (type, target, pos) => {
-  if (type === 'splash') { audio.play('splash', volumeAt(pos)); return; }
+  if (type === 'splash') { audio.play('splash', volumeAt(pos)); gimmicks.impact(pos); return; }
   const mine = target === player;
   audio.play(mine ? 'hurt' : 'hit', mine ? 1 : volumeAt(pos));
   shake = Math.max(shake, mine ? 0.35 : 0.15);
@@ -123,6 +124,10 @@ function updateEffects(dt) {
     if (p.age > 0.8) { p.el.remove(); popups.splice(i, 1); }
   }
 }
+
+const gimmicks = createGimmicks(scene, colliders,
+  (pos) => audio.play('glass', volumeAt(pos)),
+  (ball) => audio.play('bounce', volumeAt({ x: ball.x, y: CONFIG.gym.y, z: ball.z }) * 0.6));
 
 const aimRing = new THREE.Mesh(
   new THREE.RingGeometry(0.22, 0.32, 24),
@@ -196,8 +201,10 @@ function updateAim() {
     characters.filter((c) => c !== player && levelOf(c.pos.y) === level));
   if (!found) return;
   aim = found;
+  const beaker = !found.onTarget && gimmicks.beakerAt(found.mark);   // 비커를 가리키면 비커 높이로 던진다
+  if (beaker) aim.point.set(beaker.pos.x, beaker.pos.y + 0.2, beaker.pos.z);
   aimRing.position.set(aim.mark.x, aim.mark.y + 0.05, aim.mark.z);
-  aimRing.material.color.set(aim.onTarget ? 0xff4d4d : 0xffffff);
+  aimRing.material.color.set(aim.onTarget ? 0xff4d4d : beaker ? 0x7ddc3a : 0xffffff);
 }
 
 // 연습용: 상대를 조준 고리 자리로 옮긴다.
@@ -242,13 +249,15 @@ function updateCharacter(ch, inputX, inputZ, jump, dt, pace = 1) {
   const { throwTime, stopTime } = CONFIG.combat;           // 이동사격 불가: 던지는 순간에만 멈춤
   if (ch.throwing > throwTime - stopTime) { inputX = 0; inputZ = 0; jump = false; }
   if (ch.stun > 0 || ch.hp <= 0) {                        // 밀려나는 중
-    const keep = Math.max(0, 1 - CONFIG.combat.friction * dt);
+    const keep = Math.max(0, 1 - (inGym(ch.pos) ? CONFIG.gym.slide : CONFIG.combat.friction) * dt);
     ch.vel.x *= keep;
     ch.vel.z *= keep;
   } else {
     const length = Math.hypot(inputX, inputZ) || 1;       // 대각선도 같은 속도
-    ch.vel.x = (inputX / length) * CONFIG.character.speed * pace;
-    ch.vel.z = (inputZ / length) * CONFIG.character.speed * pace;
+    const speed = CONFIG.character.speed * pace * (gimmicks.onPuddle(ch.pos) ? CONFIG.lab.slow : 1);
+    const grip = inGym(ch.pos) ? Math.min(1, CONFIG.gym.grip * dt) : 1;   // 체육관에서만 관성이 남는다
+    ch.vel.x += ((inputX / length) * speed - ch.vel.x) * grip;
+    ch.vel.z += ((inputZ / length) * speed - ch.vel.z) * grip;
     if (jump && ch.grounded) {
       ch.vel.y = CONFIG.character.jumpVelocity;
       ch.grounded = false;
@@ -273,6 +282,7 @@ function update(dt) {
   updateCharacter(dummy, order.x, order.z, order.jump, dt, CONFIG.bot.speed);
   jumpQueued = false;
   fighters.forEach((f) => updateThrow(f, dt));
+  gimmicks.update(dt, characters, combat.balls);
   combat.update(dt, colliders, winner ? [] : characters);
   for (const ch of characters) {                           // 밀려난 뒤 땅에 닿으면 얼어붙는다
     if (ch.hp <= 0 && !ch.frozen && ch.stun <= 0 && ch.grounded) {
@@ -296,6 +306,7 @@ function restart() {
   winner = null;
   bot.reset();
   combat.clear();
+  gimmicks.reset();
   ice.reset();
   popups.splice(0).forEach((p) => p.el.remove());
   shake = 0;
@@ -398,6 +409,7 @@ renderer.setAnimationLoop((now) => {
     c.group.visible = c.shadow.visible = !c.shattered;
   });
   ice.update(step);
+  gimmicks.draw(level);
   updateCamera(step);
   updateFloors();
   audio.setMusic(paused || winner ? 0 : level);
