@@ -1,0 +1,4 @@
+supabase
+*.md
+build.py
+play.html

@@ -12,9 +12,11 @@ import { createIce } from './ice.js';
 import { createGimmicks, inGym } from './gimmicks.js';
 import { createLobby } from './lobby.js';
 import { colorFor } from './portrait.js';
+import { createTouch } from './touch.js';
 
+const handheld = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // 태블릿은 가볍게 그린다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, handheld ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -32,7 +34,7 @@ sun.position.set(-12, 34, 22);
 sun.target.position.set(0, 0, 5);
 scene.add(sun.target);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.mapSize.set(handheld ? 2048 : 4096, handheld ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 30, bottom: -30, near: 5, far: 95 });
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.05;
@@ -212,7 +214,8 @@ window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
 // 조준 고리는 마우스 위치와 1:1로 움직인다(감도 고정).
 const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-window.addEventListener('pointermove', place);
+window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' || e.target === renderer.domElement) place(e); });
+window.addEventListener('pointerup', () => audio.unlock());       // 태블릿은 손을 뗄 때 소리를 켤 수 있다
 window.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (e.button !== 0 || paused || lobby.blocking) return;
@@ -243,6 +246,47 @@ function updateAim() {
   if (beaker) aim.point = { x: beaker.pos.x, y: beaker.pos.y + 0.2, z: beaker.pos.z };
   aimRing.position.set(aim.mark.x, aim.mark.y + 0.05, aim.mark.z);
   aimRing.material.color.set(aim.onTarget ? 0xff4d4d : beaker ? 0x7ddc3a : 0xffffff);
+}
+
+const touch = createTouch({
+  onPress: (name) => {
+    if (lobby.blocking) return;
+    audio.unlock();
+    if (role === 'solo' && name === 'restart') { setPaused(false); restart(); return; }
+    if (role === 'solo' && name === 'pause') { setPaused(!paused); return; }
+    if (!me || paused) return;
+    if (name === 'jump') jumpQueued = true;
+    if (name === 'dash') { if (role === 'guest') sent.d += 1; else startDash(me); }
+  },
+});
+
+// 오른쪽 조이스틱 방향을 화면의 조준 위치로 바꾼다. 살짝 눌렀다 떼면 가까운 상대에게 던진다.
+function touchAim() {
+  const shot = touch.takeShot();
+  const stick = shot || touch.aiming;
+  if (!stick || !me || me.ch.hp <= 0 || paused) return;
+  const { pos, facing } = me.ch;
+  const length = Math.hypot(stick.x, stick.y);
+  const point = new THREE.Vector3();
+  if (length > 0.25) {
+    const distance = CONFIG.combat.ballRange * length;
+    point.set(pos.x + (stick.x / length) * distance, pos.y, pos.z + (stick.y / length) * distance);
+  } else {
+    const near = (f) => Math.hypot(f.ch.pos.x - pos.x, f.ch.pos.z - pos.z);
+    const foe = fighters.filter((f) => f !== me && f.ch.hp > 0 && levelOf(f.ch.pos.y) === level && near(f) <= CONFIG.combat.ballRange)
+      .sort((a, b) => near(a) - near(b))[0];
+    if (foe) point.copy(foe.ch.pos).y += CONFIG.combat.chest;
+    else point.set(pos.x + Math.sin(facing) * 4, pos.y, pos.z + Math.cos(facing) * 4);
+  }
+  point.project(camera);
+  pointer.set(point.x, point.y);
+  if (shot) clicked = true;
+}
+
+// 이동 방향: 조이스틱이 우선, 아니면 WASD.
+function moveInput() {
+  if (touch.move.x || touch.move.z) return { x: touch.move.x, z: touch.move.z };
+  return { x: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), z: (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0) };
 }
 
 // 연습용: 상대를 조준 고리 자리로 옮긴다.
@@ -323,9 +367,7 @@ function nearestFoe(f) {
 const idle = { x: 0, z: 0, jump: false, target: null };
 function orderFor(f, dt) {
   if (f.kind === 'local') {
-    const x = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-    const z = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
-    return { x, z, jump: jumpQueued, target: clicked && aim ? aim.point : null };
+    return { ...moveInput(), jump: jumpQueued, target: clicked && aim ? aim.point : null };
   }
   if (f.kind === 'remote') {                                 // 학생이 보낸 조작
     const { input, used } = f;
@@ -422,8 +464,7 @@ function guestStep(dt) {
   sendClock += dt;
   if (sendClock >= 1 / 30) {
     sendClock = 0;
-    net.send({ type: 'input', x: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
-      z: (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0), ...sent });
+    net.send({ type: 'input', ...moveInput(), ...sent });
   }
   const k = 1 - Math.exp(-18 * dt);
   for (const f of fighters) if (!f.ch.frozen) f.ch.pos.lerp(f.goal, k);
@@ -449,6 +490,7 @@ function spawnPoints(count) {
 
 // list: [{ id, name, kind, color, spawn }], myIndex: 내 번호(-1이면 관전)
 function buildFighters(list, myIndex) {
+  touch.reset();
   ice.reset();
   for (const f of fighters) {
     scene.remove(f.ch.group, f.ch.shadow);
@@ -484,6 +526,8 @@ function buildFighters(list, myIndex) {
   shake = flash = 0;
   follow(me || fighters[0]);
   document.getElementById('soloKeys').hidden = role !== 'solo';
+  document.body.classList.toggle('solo', role === 'solo');
+  document.body.classList.toggle('player', !!me);
 }
 
 function startSolo() {
@@ -566,7 +610,7 @@ function updateHud() {
   const { ch, weapon, dash } = shown;
   const active = dash.left > 0;
   dashBox.className = active ? 'active' : dash.cooldown > 0 ? '' : 'ready';
-  dashText.textContent = active ? `대시 중 ${Math.ceil(dash.left)}초` : dash.cooldown > 0 ? `대시 ${Math.ceil(dash.cooldown)}초 뒤` : '대시 준비 (Shift)';
+  dashText.textContent = active ? `대시 중 ${Math.ceil(dash.left)}초` : dash.cooldown > 0 ? `대시 ${Math.ceil(dash.cooldown)}초 뒤` : touch.enabled ? '대시 준비' : '대시 준비 (Shift)';
   dashFill.style.width = `${active ? (dash.left / CONFIG.dash.time) * 100 : (1 - dash.cooldown / CONFIG.dash.cooldown) * 100}%`;
   document.getElementById('hpName').textContent = shown === me ? '내 체력' : `관전: ${shown.name}`;
   hpText.textContent = ch.hp;
@@ -591,7 +635,7 @@ function updateHud() {
     f.bar.lastChild.firstChild.style.width = `${(f.ch.hp / CONFIG.combat.maxHp) * 100}%`;
   }
   resultTitle.textContent = !winner ? '' : winner === me ? '승리!' : role === 'solo' ? '패배' : `${winner.name} 승리!`;
-  document.getElementById('resultHint').textContent = role === 'solo' ? 'R 키를 누르면 다시 시작합니다'
+  document.getElementById('resultHint').textContent = role === 'solo' ? (touch.enabled ? '↻ 단추를 누르면 다시 시작합니다' : 'R 키를 누르면 다시 시작합니다')
     : role === 'host' ? '아래 버튼으로 대기실에 돌아갑니다' : '선생님이 대기실로 돌리면 다음 판을 시작합니다';
   result.style.display = winner && winnerAge > 2.2 ? 'grid' : 'none';
 }
@@ -623,7 +667,10 @@ let pending = 0;
 function frame(now) {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
+  touchAim();
   updateAim();
+  aimRing.visible = !touch.enabled || !!touch.aiming;
+  document.body.classList.toggle('playing', !lobby.blocking);
   const running = !paused && !(role === 'solo' && lobby.blocking);
   const step = running ? dt * CONFIG.gameSpeed : 0;
   if (role === 'guest') guestStep(step);

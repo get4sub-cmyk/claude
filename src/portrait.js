@@ -12,6 +12,10 @@ export const colorFor = (p) => shirtColor(p.bot ? 100 + (parseInt(String(p.name)
 export function portrait(color, throwing = false) {
   const key = `${color}:${throwing}`;
   if (portraits.has(key)) return portraits.get(key);
+  try { return draw(color, throwing, key); } catch { return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; }
+}
+
+function draw(color, throwing, key) {
   if (!studio) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(220, 260);
