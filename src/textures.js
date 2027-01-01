@@ -121,6 +121,10 @@ const painters = {
     g.fillStyle = '#333333'; g.font = '26px sans-serif';
     ['먼저 인사하기', '고운 말 쓰기', '차례 지키기', '정리 정돈하기'].forEach((line, i) => g.fillText(line, w / 2, 100 + i * 42));
   },
+  musicBoard(g, w, h) { sign(g, w, h, '#2f5d46', '♪ 음악실 ♬', '즐겁게 노래해요', '#ffffff'); },
+  scienceBoard(g, w, h) { sign(g, w, h, '#1d4e6b', '과학실', '보안경을 쓰고 실험해요', '#ffffff'); },
+  classBoard(g, w, h) { sign(g, w, h, '#2f5d46', '2학년 1반', '서로 돕는 우리', '#ffffff'); },
+  computerBoard(g, w, h) { sign(g, w, h, '#37306b', '컴퓨터실', '음식물 반입 금지', '#ffffff'); },
   artBoard(g, w, h) { sign(g, w, h, '#3b3b52', '미술실', '물감은 제자리에', '#ffd166'); },
   libraryBoard(g, w, h) { sign(g, w, h, '#5a3d2b', '도서실', '쉿! 조용히', '#ffffff'); },
   board(g, w, h) {

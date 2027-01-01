@@ -43,6 +43,13 @@ export const CONFIG = {
     computer:  { w: 1.6, d: 0.7, h: 0.75 },
     sofa:      { w: 0.9, d: 2.2, h: 0.45 },
     cart:      { w: 1.0, d: 0.6, h: 0.9 },
+    standBoard: { w: 3.8, d: 0.4, h: 1.8 },
+    labTable:  { w: 2.4, d: 1.3, h: 0.85 },
+    drum:      { w: 0.8, d: 0.8, h: 0.7 },
+    skeleton:  { w: 0.6, d: 0.5, h: 1.7 },
+    cabinet:   { w: 0.8, d: 1.8, h: 1.6 },
+    bed:       { w: 1.5, d: 2.6, h: 0.6 },
+    screen:    { w: 0.2, d: 2.0, h: 1.5 },
   },
 
   color: {

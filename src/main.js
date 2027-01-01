@@ -10,6 +10,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;      // 움직이지 않는 사물만 그림자를 만든다
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -19,12 +20,14 @@ const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, window.innerWidth 
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.4));
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.8);
-sun.position.set(-12, 30, 14);
+sun.position.set(-12, 34, 22);
+sun.target.position.set(0, 0, 5);
+scene.add(sun.target);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 22, bottom: -22, near: 5, far: 70 });
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 30, bottom: -30, near: 5, far: 95 });
 sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.02;
+sun.shadow.normalBias = 0.05;
 scene.add(sun);
 
 const floors = buildMap(scene);
@@ -88,13 +91,17 @@ const target = new THREE.Vector3();
 
 // 내가 있는 층만 보여 준다. 경계에서 깜빡이지 않게 올라갈 때와 내려갈 때 기준을 다르게 둔다.
 let level = 1;
+let shownLevel = 0;
 const label = document.getElementById('floor');
 function updateFloors() {
   const h = CONFIG.floorHeight;
   if (player.pos.y > level * h - 0.4) level += 1;
   else if (player.pos.y < (level - 1) * h - 0.7) level -= 1;
   level = THREE.MathUtils.clamp(level, 1, floors.length);
+  if (level === shownLevel) return;
+  shownLevel = level;
   floors.forEach((f) => { f.group.visible = f.number === level; });
+  renderer.shadowMap.needsUpdate = true;
   label.textContent = `${level}층`;
 }
 

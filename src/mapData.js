@@ -52,10 +52,9 @@ export const FLOORS = [
       { x1: 16,  z1: -12, x2: 20,  z2: -12, h: 3.2 },
       { x1: -20, z1: -12, x2: -20, z2: 8,   h: 2.0 },  // 왼쪽
       { x1: 20,  z1: -12, x2: 20,  z2: 8,   h: 2.0 },  // 오른쪽
-      { x1: -20, z1: 8,   x2: 20,  z2: 8,   h: 0.5 },  // 앞(카메라 쪽)
       { x1: -2,  z1: -12, x2: -2,  z2: 2,   h: 1.4 },  // 교실 사이
       { x1: 16,  z1: -12, x2: 16,  z2: 2,   h: 1.4 },  // 계단 자리 옆
-      ...wallWithDoors(2, -20, 20, 0.9, [
+      ...wallWithDoors(2, -20, 20, 1.5, [
         [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [11.6, 14.4], [16.6, 19.4],
       ]),
     ],
@@ -95,10 +94,6 @@ export const FLOORS = [
       { type: 'plant',     x: -19.3, z: 1.2 },
       { type: 'plant',     x: -2.7,  z: -9.8 },
       { type: 'plant',     x: 15.3,  z: 1.2 },
-      // 복도
-      { type: 'water',        x: -10, z: 7.4 },
-      { type: 'bench',        x: -6,  z: 7.4 },
-      { type: 'extinguisher', x: 4,   z: 7.55 },
       { type: 'organ', x: -16.2, z: -11.4 },
       { type: 'tv', x: -6.5, z: -11.45 },
       { type: 'fan', x: -3, z: -1.5 },
@@ -109,18 +104,21 @@ export const FLOORS = [
       { type: 'balls', x: 14.9, z: -8.5 },
       { type: 'fishTank', x: 15.5, z: -1.8 },
       { type: 'blocks', x: -0.9, z: -0.9 },
-      { type: 'milk', x: -15, z: 7.4 },
-      { type: 'sink', x: -2, z: 7.35 },
-      { type: 'balls', x: 1.6, z: 7.4 },
-      { type: 'trophy', x: 11.6, z: 7.4 },
-      { type: 'measure', x: -17.6, z: 7.5 },
+      // 복도
+      { type: 'measure', x: -18.6, z: 7.5 },
+      { type: 'milk', x: -13, z: 7.4 },
+      { type: 'bins', x: -11, z: 7.45 },
+      { type: 'water', x: -9, z: 7.4 },
+      { type: 'bench', x: -7, z: 7.4 },
+      { type: 'sink', x: -1, z: 7.35 },
+      { type: 'extinguisher', x: 5, z: 7.55 },
+      { type: 'bench', x: 7, z: 7.4 },
+      { type: 'balls', x: 13, z: 7.4 },
+      { type: 'trophy', x: 18.4, z: 7.4 },
       { type: 'cone', x: -8, z: 5.6 },
       { type: 'shoeRack', x: -10.5, z: 2.4 },
       { type: 'shoeRack', x: 4.8, z: 2.4 },
       { type: 'plant', x: -19.3, z: 2.7 },
-      { type: 'bins', x: -13, z: 7.45 },
-      { type: 'bench',        x: 8,   z: 7.4 },
-      { type: 'plant',        x: 15,  z: 7.4 },
     ],
   },
   {
@@ -139,11 +137,10 @@ export const FLOORS = [
       { x1: 12,  z1: -12, x2: 20,  z2: -12, h: 3.2 },
       { x1: -20, z1: -12, x2: -20, z2: 8,   h: 2.0 },
       { x1: 20,  z1: -12, x2: 20,  z2: 8,   h: 2.0 },
-      { x1: -20, z1: 8,   x2: 20,  z2: 8,   h: 0.5 },
       { x1: -2,  z1: -12, x2: -2,  z2: 2,   h: 1.4 },
       { x1: 12,  z1: -12, x2: 12,  z2: 2,   h: 1.4 },
       { x1: 16,  z1: -9,  x2: 16,  z2: 2,   h: 1.0 },      // 계단 난간
-      ...wallWithDoors(2, -20, 20, 0.9, [
+      ...wallWithDoors(2, -20, 20, 1.5, [
         [-17.4, -14.6], [-6.4, -3.6], [-0.9, 1.9], [7.8, 10.6], [12.15, 15.85],
       ]),
     ],
@@ -172,11 +169,6 @@ export const FLOORS = [
       { type: 'desk', x: 0.5, z: -0.5 },
       { type: 'chair', x: 0.5, z: 0.35 },
       { type: 'plant', x: 11,  z: 1.2 },
-      // 복도
-      { type: 'locker', x: -19.55, z: 5 },
-      { type: 'bench',  x: -9, z: 7.4 },
-      { type: 'water',  x: 4,  z: 7.4 },
-      { type: 'plant',  x: 19, z: 7.3 },
       { type: 'supplies', x: -16, z: -11.45 },
       { type: 'sink', x: -7, z: -11.45 },
       { type: 'supplies', x: -3.9, z: -1.2 },
@@ -184,13 +176,86 @@ export const FLOORS = [
       { type: 'computer', x: 10, z: -11.4 },
       { type: 'sofa', x: 10.8, z: -1.8 },
       { type: 'cart', x: 8.6, z: 0.8 },
-      { type: 'trophy', x: -14, z: 7.4 },
-      { type: 'balls', x: -3, z: 7.4 },
-      { type: 'sink', x: 10, z: 7.35 },
-      { type: 'cone', x: 13, z: 6 },
       { type: 'plant', x: 15.4, z: -5 },
+      // 복도
+      { type: 'locker', x: -19.55, z: 5 },
+      { type: 'trophy', x: -12, z: 7.4 },
+      { type: 'bench', x: -9, z: 7.4 },
+      { type: 'balls', x: -7, z: 7.4 },
+      { type: 'water', x: 5, z: 7.4 },
+      { type: 'sink', x: 12.7, z: 7.35 },
+      { type: 'bench', x: 18.4, z: 7.4 },
+      { type: 'cone', x: 13, z: 6 },
       { type: 'plant', x: -19.3, z: 2.7 },
-      { type: 'bench', x: 14, z: 7.4 },
     ],
   },
 ];
+
+// ---- 복도 건너편(남쪽) 교실들. z 8~22
+const at = (type, x, z, extra = {}) => ({ type, x, z, ...extra });
+const deskSet = (x, z) => [at('desk', x, z), at('chair', x, z + 0.85)];
+const grid = (xs, zs, make) => xs.flatMap((x) => zs.flatMap((z) => make(x, z)));
+
+function southWing(floor, rooms, doors) {
+  const { walls, slabs, props } = floor;
+  slabs.push(
+    { x: -11, z: 15, w: 18, d: 14, tex: rooms[0] },
+    { x: 5,   z: 15, w: 14, d: 14, tex: rooms[1] },
+    { x: 16,  z: 15, w: 8,  d: 14, tex: rooms[2] },
+  );
+  walls.push(
+    ...wallWithDoors(8, -20, 20, 0.9, doors),
+    { x1: -20, z1: 22, x2: 20,  z2: 22, h: 0.5 },
+    { x1: -20, z1: 8,  x2: -20, z2: 22, h: 2.0 },
+    { x1: 20,  z1: 8,  x2: 20,  z2: 22, h: 2.0 },
+    { x1: -2,  z1: 8,  x2: -2,  z2: 22, h: 1.4 },
+    { x1: 12,  z1: 8,  x2: 12,  z2: 22, h: 1.4 },
+  );
+  return props;
+}
+
+const SOUTH_DOORS = [[-17, -14.2], [-5.5, -2.7], [1, 3.8], [8.6, 11.4], [14, 16.8]];
+
+// 1층: 음악실, 과학실, 보건실
+southWing(FLOORS[0], ['parquet', 'tile', 'wood'], SOUTH_DOORS).push(
+  at('standBoard', -9.8, 9, { tex: 'musicBoard' }),
+  at('organ', -17.5, 11.5), at('organ', -5, 11.5), at('teacher', -11, 11.5),
+  ...grid([-15, -12.5, -10, -7.5, -5], [14.5, 16.5, 18.5], (x, z) => [at('chair', x, z)]),
+  at('drum', -18.5, 15), at('drum', -18.5, 17), at('drum', -18.5, 19),
+  at('bookshelf', -2.5, 17), at('plant', -19.2, 21.2), at('plant', -2.9, 21.2),
+
+  at('standBoard', 6.2, 9, { tex: 'scienceBoard' }),
+  ...grid([1.2, 5, 8.8], [12.8, 17], (x, z) => [at('labTable', x, z),
+    at('chair', x - 0.7, z + 1.25), at('chair', x + 0.7, z + 1.25)]),
+  at('skeleton', -1.2, 9.4), at('cabinet', 11.4, 12), at('cabinet', 11.4, 15), at('sink', 5, 21.4),
+
+  at('bed', 18.8, 12), at('bed', 18.8, 16), at('screen', 17.6, 14),
+  at('cabinet', 12.6, 13), at('computer', 13.6, 19), at('chair', 13.6, 20),
+  at('measure', 19.2, 20.8), at('sofa', 19.2, 9.8), at('plant', 12.8, 21.2),
+);
+
+// 2층: 2-1 교실, 컴퓨터실, 교무실
+southWing(FLOORS[1], ['wood', 'tile', 'parquet'], SOUTH_DOORS).push(
+  at('standBoard', -9.8, 9, { tex: 'classBoard' }), at('teacher', -11, 11.3),
+  ...grid([-16, -12.5, -9, -5.5], [13.5, 16.5, 19.5], deskSet),
+  at('coatRack', -19.3, 20), at('cleaning', -19.2, 9), at('bookshelf', -19.5, 13),
+  at('shoeRack', -9.8, 21.4), at('plant', -2.9, 21.2),
+
+  at('standBoard', 6.2, 9, { tex: 'computerBoard' }),
+  ...grid([0.5, 4.5, 8.5], [12.5, 15.8, 19.1], (x, z) => [at('computer', x, z), at('chair', x, z + 0.95)]),
+  at('cabinet', 11.4, 11), at('plant', -1.2, 21.2),
+
+  ...grid([14.4, 17.8], [12, 16.5], (x, z) => [at('computer', x, z), at('chair', x, z + 0.95)]),
+  at('cabinet', 19.4, 11), at('cabinet', 19.4, 14), at('cabinet', 19.4, 19),
+  at('sofa', 13, 20), at('water', 16, 21.4), at('plant', 19.2, 21.2),
+);
+
+// ---- 창문 (불투명 유리). face: 창이 바라보는 방향
+const win = (x, z, face, w, h, y) => ({ x, z, face, w, h, y });
+const sideWindows = [
+  ...[-9, -5, -1, 11, 15, 19].map((z) => win(-19.85, z, 'x+', 2.4, 1.0, 1.35)),
+  ...[11, 15, 19].map((z) => win(19.85, z, 'x-', 2.4, 1.0, 1.35)),
+];
+const corridorWindows = (xs) => xs.map((x) => win(x, 2.15, 'z+', 1.7, 0.7, 1.0));
+FLOORS[0].windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, 3.4, 6.8, 10.2])];
+FLOORS[1].windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, -2.2, 3.4, 6])];

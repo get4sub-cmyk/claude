@@ -57,8 +57,9 @@ function addWall(floor, wall) {
   // 같은 줄의 벽과 이어지는 끝은 늘이지 않는다. 겹친 면은 화면에서 깜빡인다.
   const joined = (px, pz) => floor.walls.some((o) => o !== wall && (o.z1 === o.z2) === alongX &&
     ((o.x1 === px && o.z1 === pz) || (o.x2 === px && o.z2 === pz)));
-  const startExt = joined(wall.x1, wall.z1) ? 0 : t / 2;
-  const endExt = joined(wall.x2, wall.z2) ? 0 : t / 2;
+  const reach = alongX ? t / 2 : t / 2 - 0.02;        // 세로 벽 끝은 가로 벽 면보다 안쪽
+  const startExt = joined(wall.x1, wall.z1) ? 0 : reach;
+  const endExt = joined(wall.x2, wall.z2) ? 0 : reach;
   const length = Math.abs(alongX ? wall.x2 - wall.x1 : wall.z2 - wall.z1) + startExt + endExt;
   const shift = (endExt - startExt) / 2;
   let x = (wall.x1 + wall.x2) / 2;
@@ -144,6 +145,23 @@ function addPoster(floor, p) {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), textured(p.tex));
   face.position.set(p.x, floor.baseY + 1.6, p.z + 0.02);
   floor.group.add(face);
+}
+
+function addWindow(floor, win) {
+  const group = new THREE.Group();
+  const frame = solid(0xffffff, 0.5);
+  const glass = solid(0xbfe0ea, 0.25);                  // 밖이 보이지 않는 불투명 유리
+  const panel = (w, h, depth, dx, dy, material) => {
+    const mesh = box(group, w, h, depth, dx, dy, depth / 2, material);
+    mesh.castShadow = false;
+  };
+  panel(win.w, win.h, 0.04, 0, 0, frame);
+  panel(win.w - 0.14, win.h - 0.14, 0.06, 0, 0, glass);
+  panel(0.07, win.h - 0.1, 0.08, 0, 0, frame);
+  panel(win.w + 0.1, 0.08, 0.14, 0, -win.h / 2, frame);   // 창턱
+  group.position.set(win.x, floor.baseY + win.y, win.z);
+  group.rotation.y = { 'z+': 0, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 }[win.face];
+  floor.group.add(group);
 }
 
 function addRug(floor, r) {
@@ -274,8 +292,8 @@ const propBuilders = {
     box(group, 0.8, 0.06, 0.06, p.x, y + h - 0.1, p.z, metal);
     box(group, 0.06, 0.06, 0.8, p.x, y + h - 0.1, p.z, metal);
     const rand = randomAt(p);
-    for (const [dx, dz] of [[-0.3, 0], [0.3, 0], [0, 0.3]]) {
-      box(group, dx ? 0.18 : 0.5, 0.8, dx ? 0.5 : 0.18, p.x + dx, y + h - 0.55, p.z + dz, solid(pick(rand, BAG_COLORS), 1));
+    for (const [i, [dx, dz]] of [[-0.3, 0], [0.3, 0], [0, 0.3]].entries()) {
+      box(group, dx ? 0.18 : 0.5, 0.8 - i * 0.04, dx ? 0.5 : 0.18, p.x + dx, y + h - 0.55 - i * 0.01, p.z + dz, solid(pick(rand, BAG_COLORS), 1));
     }
     bag(group, p.x + 0.5, y + 0.21, p.z + 0.4, pick(rand, BAG_COLORS));
   },
@@ -294,7 +312,7 @@ const propBuilders = {
     const rand = randomAt(p);
     for (let i = 0; i < 4; i++) {
       box(group, 0.2 + rand() * 0.2, 0.15 + rand() * 0.15, 0.02,
-        p.x - 0.25 + rand() * 0.5, y + 0.85 + rand() * 0.4, p.z + 0.11, solid(pick(rand, BOOK_COLORS)));
+        p.x - 0.25 + rand() * 0.5, y + 0.85 + rand() * 0.4, p.z + 0.11 + i * 0.006, solid(pick(rand, BOOK_COLORS)));
     }
   },
   organ(group, p, y, { w, d, h }) {
@@ -411,6 +429,61 @@ const propBuilders = {
       for (let i = 0; i < 6; i++) box(group, 0.12, 0.28, d * 0.6, p.x - 0.35 + i * 0.14, y + dy + 0.17, p.z, solid(BOOK_COLORS[(i + 1) % 5]));
     }
   },
+  standBoard(group, p, y, { w }) {
+    const frame = solid(CONFIG.color.boardFrame);
+    for (const s of [-1, 1]) {
+      box(group, 0.1, 1.8, 0.1, p.x + s * (w / 2 - 0.05), y + 0.9, p.z, frame);
+      box(group, 0.14, 0.07, 0.4, p.x + s * (w / 2 - 0.05), y + 0.035, p.z, frame);
+    }
+    box(group, w - 0.24, 1.3, 0.08, p.x, y + 1.1, p.z, frame);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.4, 1.16), textured(p.tex));
+    face.position.set(p.x, y + 1.1, p.z + 0.06);
+    group.add(face);
+  },
+  labTable(group, p, y, { w, d, h }) {
+    box(group, w, 0.12, d, p.x, y + h - 0.06, p.z, solid(0x37474f, 0.3));
+    legs(group, p.x, p.z, w, d, y, h - 0.12, solid(CONFIG.color.metal, 0.4));
+    [0x4dd0e1, 0xba68c8, 0x81c784].forEach((color, i) => {
+      const x = p.x - 0.6 + i * 0.5;
+      shape(group, unitBall, 0.24, 0.22, 0.24, x, y + h + 0.11, p.z, solid(color, 0.15));
+      shape(group, unitCyl, 0.08, 0.2, 0.08, x, y + h + 0.3, p.z, solid(0xe0f7fa, 0.1));
+    });
+    box(group, 0.16, 0.3, 0.3, p.x + 0.85, y + h + 0.15, p.z, solid(0x263238));
+  },
+  drum(group, p, y) {
+    shape(group, unitCyl, 0.75, 0.55, 0.75, p.x, y + 0.35, p.z, solid(0xc62828, 0.4));
+    shape(group, unitCyl, 0.78, 0.06, 0.78, p.x, y + 0.65, p.z, solid(0xfafafa));
+    for (const s of [-1, 1]) box(group, 0.08, 0.08, 0.08, p.x + s * 0.28, y + 0.04, p.z, solid(0x333333));
+  },
+  skeleton(group, p, y) {
+    const bone = solid(0xf5f0e1);
+    shape(group, unitCyl, 0.55, 0.08, 0.55, p.x, y + 0.04, p.z, solid(0x444444));
+    box(group, 0.07, 1.3, 0.07, p.x, y + 0.75, p.z, bone);
+    for (let i = 0; i < 4; i++) box(group, 0.44 - i * 0.04, 0.06, 0.2, p.x, y + 1.2 - i * 0.12, p.z + 0.02, bone);
+    shape(group, unitBall, 0.34, 0.38, 0.34, p.x, y + 1.55, p.z, bone);
+    for (const s of [-1, 1]) {
+      shape(group, unitBall, 0.07, 0.09, 0.05, p.x + s * 0.07, y + 1.56, p.z + 0.17, solid(0x222222));
+      box(group, 0.06, 0.6, 0.06, p.x + s * 0.27, y + 0.95, p.z, bone);
+    }
+  },
+  cabinet(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xb0bec5, 0.5));
+    for (const s of [-1, 1]) {
+      box(group, w + 0.04, 0.06, d / 2 - 0.12, p.x, y + 1.1, p.z + s * d / 4, solid(0x546e7a));
+      box(group, w + 0.04, 0.06, d / 2 - 0.12, p.x, y + 0.6, p.z + s * d / 4, solid(0x546e7a));
+    }
+  },
+  bed(group, p, y, { w, d, h }) {
+    box(group, w, 0.3, d, p.x, y + 0.25, p.z, solid(0x90a4ae, 0.5));
+    box(group, w - 0.1, 0.2, d - 0.1, p.x, y + h - 0.1, p.z, solid(0xffffff));
+    box(group, w - 0.4, 0.14, 0.45, p.x, y + h + 0.07, p.z - d / 2 + 0.4, solid(0xe3f2fd));
+    box(group, w - 0.02, 0.08, d * 0.55, p.x, y + h + 0.04, p.z + d * 0.18, solid(0x81d4fa));
+    legs(group, p.x, p.z, w, d, y, 0.12, solid(CONFIG.color.metal, 0.4));
+  },
+  screen(group, p, y, { d, h }) {
+    for (const s of [-1, 1]) box(group, 0.08, h, 0.08, p.x, y + h / 2, p.z + s * d / 2, solid(CONFIG.color.metal, 0.4));
+    box(group, 0.05, h - 0.4, d - 0.08, p.x, y + h / 2 + 0.1, p.z, solid(0xb2dfdb, 1));
+  },
   cushion(group, p, y, { w, d, h }) {
     box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xf2c14e, 1));
     box(group, w * 0.6, 0.04, d * 0.6, p.x, y + h + 0.02, p.z, solid(0xfff1c9, 1));
@@ -449,6 +522,7 @@ export function buildMap(scene) {
     floor.walls = data.walls;
     data.walls.forEach((w) => addWall(floor, w));
     data.rugs.forEach((r) => addRug(floor, r));
+    (data.windows || []).forEach((w) => addWindow(floor, w));
     (data.posters || []).forEach((p) => addPoster(floor, p));
     data.boards.forEach((b) => addBoard(floor, b));
     data.clocks.forEach((c) => addClock(floor, c));
