@@ -42,6 +42,11 @@ export const CONFIG = {
     puddleRadius: 1.7, puddleTime: 6, respawn: 12, slow: 0.5,
   },
 
+  giant: {                                                   // 거대 눈덩이(탄창이 가득할 때 꾹 누르기)
+    show: 0.25, charge: 1.2, guard: 0.3,                     // 모이기 시작, 완성, 완성 직후 잘못 던지기 방지(초)
+    carryPace: 0.6, speed: 0.2, range: 10, damage: 80,       // 들고 걷는 속도, 눈덩이 대비 속도, 거리(m), 피해
+    size: 2.7, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
+  },
   pickup: {                                                  // 교실 아이템(시간은 초)
     every: 30, grab: 0.9, trapReach: 0.8, trapTime: 60,
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,

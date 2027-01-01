@@ -1,6 +1,7 @@
 // 눈덩이 발사, 날아가기, 명중, 넉백, 눈 조각 효과
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { groundBelow } from './physics.js';
 
 const snowSphere = new THREE.SphereGeometry(0.5, 14, 10);
 const snowTip = new THREE.ConeGeometry(0.5, 1, 12);
@@ -15,7 +16,7 @@ function lump(parent, geometry, material, w, h, d, x, y, z) {
 }
 
 // 귀여운 똥 모양 눈덩이: 3단으로 쌓고 끝을 뾰족하게, 눈 두 개
-function createSnowball() {
+export function createSnowball() {
   const group = new THREE.Group();
   lump(group, snowSphere, snowWhite, 0.52, 0.24, 0.52, 0, -0.12, 0);
   lump(group, snowSphere, snowWhite, 0.4, 0.22, 0.4, 0.02, 0.02, 0);
@@ -41,6 +42,8 @@ export function createCombat(scene, onEvent = () => {}) {
   const balls = [];
   const bits = [];
   const ghosts = [];
+  const giants = [];                                       // 굴러가는 거대 눈덩이
+  const giantGhosts = [];
 
   function splash(position, count) {
     for (let i = 0; i < count; i++) {
@@ -81,11 +84,64 @@ export function createCombat(scene, onEvent = () => {}) {
       p.y > ch.pos.y - r && p.y < ch.pos.y + height + r;
   };
 
-  function damage(target, dir, owner) {
+  const lift = 0.65;                                       // 바닥에서 거대 눈덩이 중심까지
+  function addGiant(list) {
+    const mesh = createSnowball();
+    mesh.scale.setScalar(CONFIG.giant.size);
+    scene.add(mesh);
+    const ball = { mesh };
+    list.push(ball);
+    return ball;
+  }
+  const spin = new THREE.Vector3();
+  const turnOver = (mesh, dx, dz) => {                     // 간 만큼 굴린다
+    const moved = Math.hypot(dx, dz);
+    if (moved > 0.0001 && moved < 2) mesh.rotateOnWorldAxis(spin.set(dz / moved, 0, -dx / moved), moved / lift);
+  };
+
+  function roll(owner, dir) {
+    const flat = Math.hypot(dir.x, dir.z) || 1;
+    const ball = addGiant(giants);
+    Object.assign(ball, { owner, dir: { x: dir.x / flat, y: 0, z: dir.z / flat }, y: owner.pos.y,
+      left: CONFIG.giant.range * (owner.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1) });
+    ball.mesh.position.set(owner.pos.x, owner.pos.y + lift, owner.pos.z);
+  }
+
+  function updateGiants(dt, colliders, characters) {
+    if (!giants.length) return;
+    const floor = colliders.filter((c) => c.type === 'slab' || c.type === 'ramp');
+    const { radius, over, damage: amount, speed } = CONFIG.giant;
+    for (let i = giants.length - 1; i >= 0; i--) {
+      const g = giants[i];
+      const p = g.mesh.position;
+      const step = Math.min(g.left, CONFIG.combat.ballSpeed * speed * dt);
+      g.left -= step;
+      const x = p.x + g.dir.x * step, z = p.z + g.dir.z * step;
+      const ground = groundBelow({ x, y: g.y, z }, floor);
+      g.y = Math.max(ground, g.y - 6 * dt);                // 계단은 따라가고, 낭떠러지에서는 떨어진다
+      turnOver(g.mesh, x - p.x, z - p.z);
+      p.set(x, g.y + lift, z);
+      const target = characters.find((ch) => ch !== g.owner && ch.hp > 0 && ch.invulnerable <= 0 &&
+        Math.hypot(ch.pos.x - x, ch.pos.z - z) < radius + CONFIG.character.radius &&
+        ch.pos.y < g.y + radius * 2 && ch.pos.y + CONFIG.character.height > g.y);
+      if (target) damage(target, g.dir, g.owner, amount);
+      const r = radius * 0.8;
+      const wall = colliders.some((c) => c.type !== 'slab' && c.type !== 'ramp' &&
+        c.max.y > g.y + over && c.min.y < g.y + radius * 2 &&
+        x + r > c.min.x && x - r < c.max.x && z + r > c.min.z && z - r < c.max.z);
+      if (target || wall || g.left <= 0 || g.y < -5) {
+        onEvent('splash', null, p, 40);
+        scene.remove(g.mesh);
+        giants.splice(i, 1);
+      }
+    }
+  }
+
+  function damage(target, dir, owner, amount = CONFIG.combat.damage) {
     const c = CONFIG.combat;
     if (target.invulnerable > 0 || target.fx.shield > 0) return;
-    target.hp = Math.max(0, target.hp - c.damage);
-    onEvent('hit', target, target.pos, owner);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
+    target.hp = Math.max(0, target.hp - amount);
+    onEvent('hit', target, target.pos, owner, amount);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
     target.stun = c.stun;
     target.invulnerable = c.stun + c.invulnerable;
     const flat = Math.hypot(dir.x, dir.z) || 1;           // 밀리는 힘은 수평 방향으로
@@ -116,6 +172,7 @@ export function createCombat(scene, onEvent = () => {}) {
         balls.splice(i, 1);
       }
     }
+    updateGiants(dt, colliders, characters);
     tick(dt);
   }
 
@@ -141,7 +198,19 @@ export function createCombat(scene, onEvent = () => {}) {
     list.forEach((p, i) => ghosts[i].mesh.position.set(p[0], p[1], p[2]));
   }
 
+  function mirrorGiants(list) {
+    while (giantGhosts.length < list.length) addGiant(giantGhosts);
+    for (const extra of giantGhosts.splice(list.length)) scene.remove(extra.mesh);
+    list.forEach((v, i) => {
+      const { mesh } = giantGhosts[i];
+      turnOver(mesh, v[0] - mesh.position.x, v[2] - mesh.position.z);
+      mesh.position.set(v[0], v[1], v[2]);
+    });
+  }
+
   function clear() {
+    for (const item of [...giants, ...giantGhosts]) scene.remove(item.mesh);
+    giants.length = giantGhosts.length = 0;
     for (const item of [...balls, ...bits, ...ghosts]) scene.remove(item.mesh);
     ghosts.length = 0;
     balls.length = 0;
@@ -150,10 +219,10 @@ export function createCombat(scene, onEvent = () => {}) {
 
   // 지금 층에 있는 눈덩이만 보여 준다.
   function showLevel(level) {
-    for (const item of [...balls, ...bits, ...ghosts]) {
+    for (const item of [...balls, ...bits, ...ghosts, ...giants, ...giantGhosts]) {
       item.mesh.visible = Math.floor((item.mesh.position.y + 0.3) / CONFIG.floorHeight) + 1 === level;
     }
   }
 
-  return { balls, fire, update, clear, showLevel, splash, tick, mirror };
+  return { balls, giants, fire, roll, update, clear, showLevel, splash, tick, mirror, mirrorGiants };
 }

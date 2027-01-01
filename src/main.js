@@ -69,7 +69,7 @@ let matchNumber = 0;
 let outAge = 0;                // 탈락한 뒤 지난 시간
 let events = [];               // 학생에게 보낼 효과
 let sendClock = 0;
-const sent = { j: 0, d: 0, t: 0, i: 0, point: null };          // 학생이 누른 횟수
+const sent = { j: 0, d: 0, t: 0, i: 0, h: 0, point: null };          // 학생이 누른 횟수
 const audio = createAudio();
 const volumeAt = (pos) => (watched ? Math.max(0, 1 - Math.hypot(pos.x - watched.ch.pos.x, (pos.y - watched.ch.pos.y) * 2, pos.z - watched.ch.pos.z) / 22) : 0);
 const ice = createIce(scene, (ch) => {
@@ -127,10 +127,11 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     if (mine) flash = 1;
     const el = document.createElement('div');
     el.className = mine ? 'popup mine' : 'popup';
-    el.textContent = `-${CONFIG.combat.damage}`;
+    el.textContent = `-${extra || CONFIG.combat.damage}`;
     document.getElementById('bars').appendChild(el);
     popups.push({ el, pos: new THREE.Vector3(x, y, z), age: 0 });
-  } else if (kind === 'pickup') { if (mine) audio.play('reload'); }
+  } else if (kind === 'giant') audio.play('reload', mine ? 1 : volumeAt(at));
+  else if (kind === 'pickup') { if (mine) audio.play('reload'); }
   else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
   else if (kind === 'slip' || kind === 'sticky') audio.play('bounce', mine ? 1 : volumeAt(at));
   else if (kind === 'splash') {
@@ -140,11 +141,11 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
   else if (kind === 'bounce') audio.play('bounce', volumeAt(at) * 0.6);
   else if ((kind === 'dash' || kind === 'empty') && mine) audio.play(kind);
 }
-const combat = createCombat(scene, (type, target, pos, extra) => {
+const combat = createCombat(scene, (type, target, pos, extra, amount) => {
   if (type === 'splash') { effect('splash', -1, pos.x, pos.y, pos.z, extra); gimmicks.impact(pos); return; }
   const victim = fighters.findIndex((f) => f.ch === target);
   score(fighters.find((f) => f.ch === extra), fighters[victim]);
-  effect('hit', victim, pos.x, pos.y, pos.z);
+  effect('hit', victim, pos.x, pos.y, pos.z, amount);
 });
 
 function itemEvent(kind, fighter, item) {
@@ -195,6 +196,7 @@ const keys = new Set();
 let jumpQueued = false;
 let itemQueued = false;                                    // T키나 아이템 단추
 let clicked = false;
+let holding = false;                                       // 탄창이 가득할 때 누른 채(손을 떼면 던진다)
 let paused = false;
 
 function startDash(f) {                                    // 남은 시간은 실제 시간(초) 기준
@@ -211,6 +213,7 @@ function setPaused(value) {
   jumpQueued = false;
   itemQueued = false;
   clicked = false;
+  holding = false;
 }
 const pointer = new THREE.Vector2();
 
@@ -246,17 +249,24 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); holding = false; });
 // 조준 고리는 마우스 위치와 1:1로 움직인다(감도 고정).
 const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
 window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' || e.target === renderer.domElement) place(e); });
-window.addEventListener('pointerup', () => audio.unlock());       // 태블릿은 손을 뗄 때 소리를 켤 수 있다
+window.addEventListener('pointerup', (e) => {
+  audio.unlock();                                           // 태블릿은 손을 뗄 때 소리를 켤 수 있다
+  if (e.button !== 0 || !holding || e.pointerType === 'touch' && e.target !== renderer.domElement) return;
+  holding = false;
+  if (me && !me.ch.giant && !paused) clicked = true;        // 다 모으기 전에 떼면 보통 눈덩이
+});
+window.addEventListener('pointercancel', () => { holding = false; });
 window.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (e.button !== 0 || paused || lobby.blocking) return;
   if (e.target !== renderer.domElement) return;
   place(e);
   if (!me || me.ch.hp <= 0) watchNext();                    // 관전 중 클릭: 다음 친구
+  else if (!me.ch.giant && me.weapon.ammo >= CONFIG.combat.magazine) holding = true;
   else clicked = true;
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -296,11 +306,20 @@ const touch = createTouch({
   },
 });
 
-const reachOf = (f) => CONFIG.combat.ballRange * (f.ch.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1);
+const reachOf = (f) => (f.ch.giant ? CONFIG.giant.range : CONFIG.combat.ballRange) * (f.ch.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1);
 
+let stickDown = false, stickCharge = false, stickHolds = false, stickMade = false;
 // 오른쪽 조이스틱 방향을 화면의 조준 위치로 바꾼다. 살짝 눌렀다 떼면 가까운 상대에게 던진다.
 function touchAim() {
-  const shot = touch.takeShot();
+  let shot = touch.takeShot();
+  const held = touch.aiming;
+  const centred = !!held && Math.hypot(held.x, held.y) <= 0.35;
+  if (held && !stickDown) stickCharge = !!me && !me.ch.giant && me.weapon.ammo >= CONFIG.combat.magazine;
+  if (held && !centred) stickCharge = false;                // 끌면 보통 조준
+  stickDown = !!held;
+  stickHolds = stickDown && stickCharge;
+  if (stickCharge && me && me.ch.giant) { stickMade = true; }
+  if (!held) { if (stickMade) shot = null; stickMade = stickCharge = false; }   // 다 모은 손가락은 떼도 안 던진다
   const stick = shot || touch.aiming;
   if (!stick || !me || me.ch.hp <= 0 || paused) return;
   const { pos, facing } = me.ch;
@@ -338,6 +357,7 @@ function moveDummy() {
 // 던지기: 동작을 시작하고, 중간에 눈덩이가 손을 떠난다. 플레이어와 봇이 같이 쓴다.
 function startThrow(fighter, point) {
   const { ch } = fighter;
+  if (ch.giant) { rollGiant(fighter, point); return; }
   if (fighter.weapon.ammo <= 0 && !fighter.pending) effect('empty', fighters.indexOf(fighter));
   if (fighter.pending || fighter.weapon.ammo <= 0 || fighter.weapon.cooldown > 0 || ch.stun > 0 || ch.hp <= 0) return;
   const dir = point && throwDirection(ch.pos, point);
@@ -347,9 +367,38 @@ function startThrow(fighter, point) {
   ch.throwing = CONFIG.combat.throwTime;
 }
 
+function rollGiant(fighter, point) {
+  const { ch } = fighter;
+  if (fighter.giantGuard > 0 || ch.stun > 0 || ch.hp <= 0) return;
+  const dir = point && throwDirection(ch.pos, point);
+  if (!dir) return;
+  ch.giant = false;
+  ch.facing = Math.atan2(dir.x, dir.z);
+  ch.throwing = CONFIG.combat.throwTime;
+  fighter.weapon.cooldown = CONFIG.combat.cooldown;
+  fighter.stats.throws += 1;
+  combat.roll(ch, dir);
+  effect('throw', fighters.indexOf(fighter), ch.pos.x, ch.pos.y, ch.pos.z);
+}
+
+// 탄창이 가득할 때 누르고 있으면 눈을 모은다. 다 모으면 탄창을 모두 쓴다.
+function gather(fighter, hold, dt) {
+  const { ch, weapon: gun } = fighter;
+  fighter.giantGuard = Math.max(0, fighter.giantGuard - dt);
+  const can = hold && !ch.giant && !fighter.pending && ch.stun <= 0 && ch.hp > 0 && gun.ammo >= CONFIG.combat.magazine;
+  ch.charge = can ? ch.charge + dt / CONFIG.gameSpeed : 0;
+  if (ch.charge < CONFIG.giant.charge) return;
+  ch.giant = true;
+  ch.charge = 0;
+  gun.ammo = 0;
+  gun.reload = 0;
+  fighter.giantGuard = CONFIG.giant.guard;
+  effect('giant', fighters.indexOf(fighter), ch.pos.x, ch.pos.y, ch.pos.z);
+}
+
 function updateThrow(fighter, dt) {
   const { ch, weapon: gun } = fighter;
-  updateWeapon(gun, ch.fx.slow > 0 ? dt * CONFIG.pickup.slowPace : dt);     // 끈적이면 공격도 느리다
+  if (!ch.giant) updateWeapon(gun, ch.fx.slow > 0 ? dt * CONFIG.pickup.slowPace : dt);     // 끈적이면 공격도 느리다
   ch.throwing = Math.max(0, ch.throwing - dt);
   if (fighter.pending && (ch.stun > 0 || ch.hp <= 0)) fighter.pending = null;   // 맞으면 취소
   if (fighter.pending) {
@@ -405,15 +454,15 @@ function nearestFoe(f) {
   return best;
 }
 
-const idle = { x: 0, z: 0, jump: false, item: false, target: null };
+const idle = { x: 0, z: 0, jump: false, item: false, hold: false, target: null };
 function orderFor(f, dt) {
   if (f.kind === 'local') {
-    return { ...moveInput(), jump: jumpQueued, item: itemQueued, target: clicked && aim ? aim.point : null };
+    return { ...moveInput(), jump: jumpQueued, item: itemQueued, hold: holding || stickHolds, target: clicked && aim ? aim.point : null };
   }
   if (f.kind === 'remote') {                                 // 학생이 보낸 조작
     const { input, used } = f;
     if (input.d > used.d) { used.d = input.d; startDash(f); }
-    const order = { x: input.x, z: input.z, jump: input.j > used.j, item: input.i > used.i, target: input.t > used.t ? input.point : null };
+    const order = { x: input.x, z: input.z, jump: input.j > used.j, item: input.i > used.i, hold: !!input.h, target: input.t > used.t ? input.point : null };
     used.j = input.j;
     used.t = input.t;
     used.i = input.i;
@@ -441,11 +490,13 @@ function update(dt) {
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
     if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent);
+    gather(f, order.hold && !winner, dt);
     if (order.target) startThrow(f, order.target);          // 던지기를 먼저 정해야 같은 순간에 멈춘다
     f.dash.left = Math.max(0, f.dash.left - dt / CONFIG.gameSpeed);
     f.dash.cooldown = Math.max(0, f.dash.cooldown - dt / CONFIG.gameSpeed);
     const { fx } = f.ch;
     const pace = (f.kind === 'bot' ? CONFIG.bot.speed : f.dash.left > 0 ? CONFIG.dash.boost : 1)
+      * (f.ch.giant || f.ch.charge > CONFIG.giant.show ? CONFIG.giant.carryPace : 1)
       * (fx.speed > 0 ? CONFIG.pickup.speedBoost : 1) * (fx.slow > 0 ? CONFIG.pickup.slowPace : 1);
     updateCharacter(f.ch, order.x, order.z, order.jump, dt, pace);
   });
@@ -492,6 +543,9 @@ function freezeFallen() {                                   // 밀려난 뒤 땅
     if (ch.hp <= 0 && !ch.frozen && ch.stun <= 0 && ch.grounded) {
       for (const key of Object.keys(ch.fx)) ch.fx[key] = 0;
       ch.aura.visible = ch.goo.visible = false;
+      ch.giant = false;
+      ch.charge = 0;
+      if (ch.big) ch.big.visible = false;
       ice.start(ch);
       audio.play('freeze', volumeAt(ch.pos));
     }
@@ -504,7 +558,7 @@ function receiveInput(id, data) {
   const f = fighters.find((o) => o.id === id);
   if (!f || f.kind !== 'remote' || data.type !== 'input') return;
   const p = data.point;
-  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0,
+  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0, h: data.h | 0,
     point: p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null });
 }
 
@@ -512,7 +566,8 @@ const snapshot = () => ({
   type: 'state',
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
-    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow].map(round2)),
+    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge].map(round2)),
+  G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.item),                          // 가진 아이템
   p: pickups.snapshot(),
   b: combat.balls.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
@@ -527,7 +582,8 @@ function receiveState(data) {
   if (data.type !== 'state' || data.f.length !== fighters.length) return;
   data.f.forEach((v, i) => {
     const f = fighters[i];
-    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow] = v;
+    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow, giant, charge] = v;
+    Object.assign(f.ch, { giant: !!giant, charge });
     Object.assign(f.ch.fx, { shield, range, speed, slow });
     f.item = data.h[i];
     f.goal.set(x, y, z);
@@ -539,6 +595,7 @@ function receiveState(data) {
     Object.assign(f.dash, { left, cooldown });
   });
   combat.mirror(data.b);
+  combat.mirrorGiants(data.G);
   gimmicks.apply(data.g);
   pickups.apply(data.p);
   for (const e of data.e) effect(...e);
@@ -559,7 +616,7 @@ function guestStep(dt) {
   sendClock += dt;
   if (sendClock >= 1 / 30) {
     sendClock = 0;
-    net.send({ type: 'input', ...moveInput(), ...sent });
+    net.send({ type: 'input', ...moveInput(), ...sent, h: holding || stickHolds ? 1 : 0 });
   }
   const k = 1 - Math.exp(-18 * dt);
   for (const f of fighters) if (!f.ch.frozen) f.ch.pos.lerp(f.goal, k);
@@ -606,9 +663,9 @@ function buildFighters(list, myIndex) {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0,
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
-      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
+      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
   });
   me = fighters[myIndex] || null;
@@ -621,6 +678,7 @@ function buildFighters(list, myIndex) {
   events = [];
   Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
   itemQueued = false;
+  holding = stickCharge = stickHolds = stickMade = stickDown = false;
   pickups.reset();
   combat.clear();
   gimmicks.reset();
@@ -722,8 +780,10 @@ function updateItemBox({ item, ch }) {                      // 아이템 칸과 
   setText(document.getElementById('itemTip'), power ? power.tip : '교실에서 주워요');
   itemBox.classList.toggle('full', !!power);
   document.getElementById('itemButton').textContent = power ? power.icon : '템';
-  setText(effectText, Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
-    .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`).join(' · '));
+  const snow = ch.giant ? '⛄ 거대 눈덩이! ' + (touch.enabled ? '❄️로 굴리기' : '클릭해서 굴리기')
+    : ch.charge > CONFIG.giant.show ? `⛄ 눈 모으는 중 ${Math.round((ch.charge / CONFIG.giant.charge) * 100)}%` : '';
+  setText(effectText, [snow, ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
+    .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`)].filter(Boolean).join(' · '));
 }
 
 function updateHud() {

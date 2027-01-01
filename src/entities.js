@@ -1,6 +1,7 @@
 // 캐릭터 모델(기본 도형)과 상태
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { createSnowball } from './combat.js';
 import { mergeParts } from './merge.js';
 import { lookOf } from './items.js';
 import { dress, pajamaColor, BAG_DECOS } from './wardrobe.js';
@@ -95,6 +96,7 @@ export function createCharacter(shirtColor, spawn, wear) {
 
   return {
     group, model, feet, hands, shadow, aura, goo,
+    giant: false, charge: 0, big: null,                  // 거대 눈덩이
     fx: { shield: 0, range: 0, speed: 0, slow: 0 },      // 아이템 효과의 남은 시간
     pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
     vel: new THREE.Vector3(),
@@ -161,6 +163,15 @@ export function drawCharacter(ch, ground, dt) {
   ch.stock.forEach((ball, i) => { ball.visible = i < ch.ammo; });
   animateThrow(ch);
 
+  const { show, charge, size } = CONFIG.giant;
+  const grown = ch.giant ? 1 : ch.charge > show ? Math.min(1, (ch.charge - show) / (charge - show)) : 0;
+  if (grown > 0 || (!ch.giant && ch.charge > show)) {
+    if (!ch.big) { ch.big = createSnowball(); ch.model.add(ch.big); }
+    ch.big.scale.setScalar(size * (0.3 + 0.7 * grown));
+    ch.big.position.set(0, 0.7, 0.95);                   // 몸 앞에 안고 다닌다
+    ch.big.visible = true;
+    ch.hands.forEach((h) => { h.position.z = 0.4; h.position.y = 0.75; });
+  } else if (ch.big) ch.big.visible = false;
   ch.aura.visible = ch.fx.shield > 0;
   ch.goo.visible = ch.fx.slow > 0;
   ch.group.position.copy(ch.pos);
