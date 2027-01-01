@@ -59,6 +59,38 @@ const painters = {
     g.fillStyle = '#9fc7b5';        // 아래쪽 색 띠
     g.fillRect(0, h * 0.72, w, h * 0.28);
   },
+  parquet(g, w, h) {            // 가로·세로가 번갈아 놓인 마루
+    const n = 4, s = w / n;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        for (let i = 0; i < 4; i++) {
+          g.fillStyle = `hsl(36, 42%, ${66 + ((x * 3 + y * 5 + i * 7) % 11)}%)`;
+          const across = (x + y) % 2;
+          g.fillRect(x * s + (across ? 0 : i * s / 4), y * s + (across ? i * s / 4 : 0),
+            across ? s - 1 : s / 4 - 1, across ? s / 4 - 1 : s - 1);
+        }
+      }
+    }
+  },
+  wallWarm(g, w, h) {
+    g.fillStyle = '#fbe9cf';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e9a58a';
+    g.fillRect(0, h * 0.72, w, h * 0.28);
+    g.fillStyle = '#fff3e0';
+    for (let x = 16; x < w; x += 32) g.fillRect(x, h * 0.72, 4, h * 0.28);
+  },
+  whiteboard(g, w, h) {
+    g.fillStyle = '#f7f9fb';
+    g.fillRect(0, 0, w, h);
+    g.textAlign = 'center';
+    g.fillStyle = '#1f5fbf';
+    g.font = 'bold 52px sans-serif';
+    g.fillText('모둠 활동 시간', w / 2, h * 0.45);
+    g.fillStyle = '#d9453f';
+    g.font = '28px sans-serif';
+    g.fillText('발표 순서: 3 → 1 → 2', w / 2, h * 0.76);
+  },
   board(g, w, h) {
     g.fillStyle = '#2f5d46';
     g.fillRect(0, 0, w, h);
@@ -77,7 +109,7 @@ export function getTexture(name, repeatX = 1, repeatY = 1) {
   if (cache.has(key)) return cache.get(key);
 
   if (!cache.has(name)) {
-    const [w, h] = name === 'board' ? [512, 192] : [SIZE, SIZE];
+    const [w, h] = name === 'board' || name === 'whiteboard' ? [512, 192] : [SIZE, SIZE];
     cache.set(name, makeCanvas(w, h, painters[name]));
   }
   const texture = cache.get(name).clone();

@@ -59,7 +59,7 @@ function addWall(floor, wall) {
   const z = (wall.z1 + wall.z2) / 2;
   const w = alongX ? length : t;
   const d = alongX ? t : length;
-  const face = textured('wall', length / 3, 1);
+  const face = textured(wall.tex || 'wall', length / 3, 1);
   const cap = solid(CONFIG.color.wallCap);
   const faces = alongX
     ? [cap, cap, cap, cap, face, face]
@@ -71,7 +71,7 @@ function addWall(floor, wall) {
 function addBoard(floor, b) {
   const y = floor.baseY + 1.9;
   box(floor.group, b.w + 0.3, 1.9, 0.08, b.x, y, b.z, solid(CONFIG.color.boardFrame));
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(b.w, 1.65), textured('board'));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(b.w, 1.65), textured(b.tex || 'board'));
   face.position.set(b.x, y, b.z + 0.06);
   floor.group.add(face);
 }
@@ -108,6 +108,34 @@ function addNotice(floor, n) {
   });
 }
 
+// 물건 위치마다 고정된 난수: 새로고침해도 같은 자리에 같은 짐이 놓인다.
+function randomAt(p) {
+  let seed = Math.abs(Math.round(p.x * 73 + p.z * 151)) + 7;
+  for (let i = 0; i < 3; i++) seed = (seed * 16807) % 2147483647;
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+const BAG_COLORS = [0x2f3b52, 0xc94f7c, 0x3f7f5f, 0x8b5a9f, 0x333333, 0xd9782d];
+const pick = (rand, list) => list[Math.floor(rand() * list.length)];
+
+function bag(group, x, y, z, color) {
+  box(group, 0.28, 0.42, 0.34, x, y, z, solid(color));
+  box(group, 0.32, 0.16, 0.26, x, y - 0.1, z, solid(0xdddddd));
+  box(group, 0.08, 0.14, 0.1, x, y + 0.27, z, solid(color));
+}
+
+function shoes(group, x, y, z, color) {
+  for (const dx of [-0.11, 0.11]) {
+    box(group, 0.15, 0.09, 0.3, x + dx, y + 0.045, z, solid(color));
+    box(group, 0.15, 0.06, 0.1, x + dx, y + 0.11, z - 0.08, solid(color));
+  }
+}
+
+function addRug(floor, r) {
+  const rug = shape(floor.group, unitCyl, r.r * 2, 0.02, r.r * 2, r.x, floor.baseY + 0.011, r.z, solid(r.color, 1));
+  rug.castShadow = false;
+}
+
 // 다리 4개
 function legs(group, x, z, w, d, baseY, height, material) {
   for (const sx of [-1, 1]) {
@@ -125,11 +153,34 @@ const propBuilders = {
     if (n % 3 !== 0) box(group, 0.45, 0.08, 0.32, p.x - 0.25, y + h + 0.04, p.z, solid(BOOK_COLORS[n % 5]));
     if (n % 2 === 0) box(group, 0.4, 0.07, 0.09, p.x + 0.3, y + h + 0.035, p.z + 0.15, solid(0xf2d64b));
     legs(group, p.x, p.z, w, d, y, h - 0.1, solid(CONFIG.color.metal, 0.4));
+    const rand = randomAt(p);
+    const roll = rand();
+    if (roll < 0.35) bag(group, p.x + w / 2 + 0.12, y + 0.45, p.z, pick(rand, BAG_COLORS));        // 옆에 건 가방
+    else if (roll < 0.5) bag(group, p.x - w / 2 - 0.2, y + 0.21, p.z + 0.2, pick(rand, BAG_COLORS));  // 바닥 가방
+    const item = rand();
+    if (item < 0.18) {                                                             // 갑 휴지
+      box(group, 0.34, 0.14, 0.2, p.x + 0.3, y + h + 0.07, p.z - 0.2, solid(0x9fd3e8));
+      box(group, 0.12, 0.12, 0.04, p.x + 0.3, y + h + 0.18, p.z - 0.2, solid(0xffffff));
+    } else if (item < 0.3) {                                                       // 두루마리 휴지
+      shape(group, unitCyl, 0.22, 0.2, 0.22, p.x + 0.35, y + h + 0.1, p.z - 0.2, solid(0xffffff));
+    } else if (item < 0.55) {                                                      // 물통
+      shape(group, unitCyl, 0.13, 0.34, 0.13, p.x + 0.45, y + h + 0.17, p.z - 0.25, solid(pick(rand, BOOK_COLORS), 0.3));
+    }
   },
   chair(group, p, y, { w, d, h }) {
     const seat = solid(CONFIG.color.chair, 0.5);
     box(group, w, 0.08, d, p.x, y + h - 0.04, p.z, seat);
-    box(group, w, 0.4, 0.06, p.x, y + h + 0.2, p.z + d / 2 - 0.03, seat);   // 등받이(충돌 없음)
+    const back = p.flip ? -1 : 1;
+    box(group, w, 0.4, 0.06, p.x, y + h + 0.2, p.z + back * (d / 2 - 0.03), seat);   // 등받이(충돌 없음)
+    const rand = randomAt(p);
+    if (rand() < 0.28) {                                                          // 걸쳐 둔 겉옷
+      const coat = solid(pick(rand, BAG_COLORS), 1);
+      box(group, w + 0.08, 0.34, 0.14, p.x, y + h + 0.27, p.z + back * (d / 2 - 0.02), coat);
+      for (const side of [-1, 1]) {
+        box(group, 0.12, 0.42, 0.1, p.x + side * (w / 2 + 0.05), y + h + 0.1, p.z + back * (d / 2), coat);
+      }
+    }
+    if (rand() < 0.3) shoes(group, p.x, y, p.z + back * 0.15, pick(rand, [0xffffff, 0x4a90d9, 0xe86a92]));
     legs(group, p.x, p.z, w, d, y, h - 0.08, solid(CONFIG.color.metal, 0.4));
   },
   teacher(group, p, y, { w, d, h }) {
@@ -189,6 +240,41 @@ const propBuilders = {
     shape(group, unitCyl, 0.35, 0.65, 0.35, p.x, y + 0.33, p.z, solid(0xd62d2d, 0.35));
     box(group, 0.2, 0.15, 0.1, p.x, y + 0.72, p.z, solid(0x222222));
   },
+  shoeRack(group, p, y, { w, d, h }) {
+    const wood = solid(0xb08968, 0.8);
+    for (const dy of [0.04, 0.42, h]) box(group, w, 0.05, d, p.x, y + dy, p.z, wood);
+    for (const sx of [-1, 1]) box(group, 0.06, h, d, p.x + sx * w / 2, y + h / 2, p.z, wood);
+    const rand = randomAt(p);
+    for (const dy of [0.07, 0.45, h + 0.03]) {
+      for (let i = 0; i < 6; i++) {
+        if (rand() < 0.75) shoes(group, p.x - w / 2 + 0.28 + i * 0.49, y + dy, p.z,
+          pick(rand, [0xffffff, 0x222222, 0x4a90d9, 0xe86a92, 0xd9534f]));
+      }
+    }
+  },
+  coatRack(group, p, y, { h }) {
+    const metal = solid(CONFIG.color.metal, 0.4);
+    shape(group, unitCyl, 0.6, 0.08, 0.6, p.x, y + 0.04, p.z, metal);
+    shape(group, unitCyl, 0.1, h, 0.1, p.x, y + h / 2, p.z, metal);
+    box(group, 0.8, 0.06, 0.06, p.x, y + h - 0.1, p.z, metal);
+    box(group, 0.06, 0.06, 0.8, p.x, y + h - 0.1, p.z, metal);
+    const rand = randomAt(p);
+    for (const [dx, dz] of [[-0.3, 0], [0.3, 0], [0, 0.3]]) {
+      box(group, dx ? 0.18 : 0.5, 0.8, dx ? 0.5 : 0.18, p.x + dx, y + h - 0.55, p.z + dz, solid(pick(rand, BAG_COLORS), 1));
+    }
+    bag(group, p.x + 0.5, y + 0.21, p.z + 0.4, pick(rand, BAG_COLORS));
+  },
+  umbrellas(group, p, y, { w, d }) {
+    box(group, w, 0.4, d, p.x, y + 0.2, p.z, solid(0x666f77, 0.5));
+    [0xd9534f, 0x337ab7, 0xf2d64b].forEach((color, i) => {
+      shape(group, unitCyl, 0.14, 0.75, 0.14, p.x - 0.14 + i * 0.14, y + 0.65, p.z + (i % 2) * 0.12 - 0.06, solid(color, 0.5));
+      box(group, 0.05, 0.16, 0.05, p.x - 0.14 + i * 0.14, y + 1.1, p.z + (i % 2) * 0.12 - 0.06, solid(0x333333));
+    });
+  },
+  cushion(group, p, y, { w, d, h }) {
+    box(group, w, h, d, p.x, y + h / 2, p.z, solid(0xf2c14e, 1));
+    box(group, w * 0.6, 0.04, d * 0.6, p.x, y + h + 0.02, p.z, solid(0xfff1c9, 1));
+  },
 };
 
 function addProp(floor, p) {
@@ -202,6 +288,7 @@ export function buildMap(scene) {
     const floor = { number: data.floor, baseY: data.baseY, group: new THREE.Group(), colliders: [] };
     data.slabs.forEach((s) => addSlab(floor, s));
     data.walls.forEach((w) => addWall(floor, w));
+    data.rugs.forEach((r) => addRug(floor, r));
     data.boards.forEach((b) => addBoard(floor, b));
     data.clocks.forEach((c) => addClock(floor, c));
     data.notices.forEach((n) => addNotice(floor, n));

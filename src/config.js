@@ -18,6 +18,10 @@ export const CONFIG = {
     water:     { w: 0.8, d: 0.7, h: 1.4 },
     bench:     { w: 2.6, d: 0.7, h: 0.5 },
     extinguisher: { w: 0.4, d: 0.4, h: 0.8 },
+    shoeRack:  { w: 3.0, d: 0.5, h: 0.8 },
+    coatRack:  { w: 0.8, d: 0.8, h: 1.8 },
+    umbrellas: { w: 0.5, d: 0.5, h: 0.6 },
+    cushion:   { w: 0.8, d: 0.8, h: 0.2 },
   },
 
   color: {
