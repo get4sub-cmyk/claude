@@ -2,6 +2,64 @@
 export function createAudio() {
   let ctx = null, master = null, noiseBuffer = null;
   let muted = false;
+  let music = null, track = 0, step = 0, nextTime = 0;
+
+  // 층별 곡. 음 높이는 반음 번호(0 = 라 110Hz), null은 쉼표
+  const TRACKS = {
+    1: { bpm: 140, wave: 'square',                              // 1층: 통통 튀는 추격전
+      bass: [0, 0, 12, 0, -4, -4, 8, -4, -2, -2, 10, -2, -5, -5, 7, 2],
+      lead: [24, null, 27, 31, 29, null, 27, null, 22, 26, 29, null, 31, 29, 26, 23] },
+    2: { bpm: 166, wave: 'sawtooth',                            // 2층: 더 빠르고 긴박하게
+      bass: [5, 17, 5, 17, 1, 13, 1, 13, 3, 15, 3, 15, 0, 12, 4, 16],
+      lead: [29, 32, 36, 32, 25, 29, 32, 29, 27, 31, 34, 31, 28, 31, 36, 40] },
+  };
+  const hz = (n) => 110 * 2 ** (n / 12);
+
+  function note(wave, freq, start, length, volume) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    osc.connect(gain);
+    gain.connect(music);
+    osc.start(start);
+    osc.stop(start + length + 0.02);
+  }
+
+  function drum(start, filterType, freq, length, volume) {
+    const source = ctx.createBufferSource();
+    source.buffer = noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.value = freq;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(music);
+    source.start(start);
+    source.stop(start + length + 0.02);
+  }
+
+  function schedule() {                                          // 조금 앞의 음을 미리 예약한다
+    const song = TRACKS[track];
+    if (!song || muted || ctx.state !== 'running') return;
+    const beat = 60 / song.bpm / 2;
+    if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
+    while (nextTime < ctx.currentTime + 0.15) {
+      const i = step % 16;
+      note('triangle', hz(song.bass[i]), nextTime, beat * 0.9, 0.5);
+      if (song.lead[i] !== null && step % 64 >= 16) note(song.wave, hz(song.lead[i]), nextTime, beat * 0.8, 0.14);
+      if (i % 4 === 0) drum(nextTime, 'lowpass', 150, 0.14, 0.9);
+      if (i % 8 === 4) drum(nextTime, 'bandpass', 1800, 0.1, 0.5);
+      drum(nextTime, 'highpass', 7000, 0.03, i % 2 ? 0.2 : 0.1);
+      nextTime += beat;
+      step += 1;
+    }
+  }
 
   function unlock() {
     if (!ctx) {
@@ -14,6 +72,10 @@ export function createAudio() {
       noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      music = ctx.createGain();
+      music.gain.value = 0.16;                                   // 효과음이 묻히지 않게 작게
+      music.connect(ctx.destination);
+      setInterval(schedule, 40);
     }
     if (ctx.state === 'suspended') ctx.resume();
   }
@@ -59,6 +121,8 @@ export function createAudio() {
     hurt: (v) => { noise('lowpass', 1500, 100, 0.3, v); tone('square', 180, 60, 0.28, 0.5 * v); },
     jump: (v) => tone('sine', 260, 520, 0.14, 0.4 * v),
     reload: (v) => tone('triangle', 660, 990, 0.08, 0.35 * v),
+    freeze: (v) => { noise('highpass', 2000, 8000, 0.5, 0.5 * v); tone('sine', 900, 2200, 0.5, 0.3 * v); },
+    shatter: (v) => { noise('highpass', 5000, 1500, 0.45, v); [2100, 2800, 3500].forEach((f, i) => tone('triangle', f, f * 0.7, 0.18, 0.4 * v, i * 0.05)); },
     empty: (v) => tone('square', 140, 120, 0.07, 0.25 * v),
     win: (v) => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.25, 0.6 * v, i * 0.14)),
     lose: (v) => [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f, 0.3, 0.6 * v, i * 0.18)),
@@ -66,7 +130,12 @@ export function createAudio() {
 
   return {
     unlock,
+    setMusic(level) { if (level !== track) { track = level; step = 0; } },   // 0이면 정지
     play(name, volume = 1) { if (ctx && !muted && volume > 0.02) sounds[name](volume); },
-    toggleMute() { muted = !muted; return muted; },
+    toggleMute() {
+      muted = !muted;
+      if (music) music.gain.value = muted ? 0 : 0.16;
+      return muted;
+    },
   };
 }

@@ -99,7 +99,7 @@ export function drawCharacter(ch, ground, dt) {
     ch.model.rotation.y += turn * Math.min(1, (ch.throwing > 0 ? 25 : 9) * dt);
     ch.model.rotation.z = 0;
   }
-  ch.model.rotation.x = ch.hp <= 0 && ch.stun <= 0 ? -Math.PI / 2 : 0;   // 쓰러짐
+  ch.model.rotation.x = 0;
   ch.model.visible = ch.invulnerable <= 0 || ch.stun > 0 || Math.floor(ch.invulnerable * 12) % 2 === 0;
 
   ch.walk = speed > 0.1 && ch.grounded ? ch.walk + dt * 14 : 0;

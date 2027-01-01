@@ -8,6 +8,7 @@ import { createCombat, createWeapon, updateWeapon } from './combat.js';
 import { findAim, throwDirection } from './aim.js';
 import { createNav, createBot } from './bot.js';
 import { createAudio } from './audio.js';
+import { createIce } from './ice.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -50,10 +51,47 @@ const fighters = [{ ch: player, weapon, pending: null }, { ch: dummy, weapon: bo
 let winner = null;
 const audio = createAudio();
 const volumeAt = (pos) => Math.max(0, 1 - Math.hypot(pos.x - player.pos.x, (pos.y - player.pos.y) * 2, pos.z - player.pos.z) / 22);
+const ice = createIce(scene, (ch) => {
+  audio.play('shatter', volumeAt(ch.pos));
+  shake = Math.max(shake, 0.3);
+});
 let shake = 0;
 let flash = 0;
 const flashScreen = document.getElementById('flash');
 const popups = [];
+
+// 화면 가장자리에 낄 서리 무늬를 한 번 그려 둔다.
+function frostImage() {
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = 960, t = canvas.height = 600;
+  const g = canvas.getContext('2d');
+  const fog = g.createRadialGradient(w / 2, t / 2, t * 0.5, w / 2, t / 2, w * 0.64);
+  fog.addColorStop(0, 'rgba(210,240,255,0)');
+  fog.addColorStop(0.6, 'rgba(210,240,255,0.12)');
+  fog.addColorStop(1, 'rgba(225,245,255,0.75)');
+  g.fillStyle = fog;
+  g.fillRect(0, 0, w, t);
+  g.lineCap = 'round';
+  const crystal = (x, y, angle, length, depth) => {       // 가지를 치며 자라는 얼음 결정
+    const ex = x + Math.cos(angle) * length, ey = y + Math.sin(angle) * length;
+    g.lineWidth = depth;
+    g.strokeStyle = `rgba(245,252,255,${0.35 + depth * 0.18})`;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+    if (depth <= 1) return;
+    for (const k of [0.4, 0.75]) {
+      for (const side of [-1, 1]) crystal(x + (ex - x) * k, y + (ey - y) * k, angle + side * 1.05, length * 0.42, depth - 1);
+    }
+  };
+  for (let i = 0; i < 70; i++) {
+    const side = i % 4, k = Math.random();
+    const x = side === 0 ? 0 : side === 1 ? w : k * w;
+    const y = side === 2 ? 0 : side === 3 ? t : k * t;
+    const inward = [0, Math.PI, Math.PI / 2, -Math.PI / 2][side];
+    crystal(x, y, inward + (Math.random() - 0.5) * 1.3, 18 + Math.random() * 40, 3);
+  }
+  return canvas.toDataURL();
+}
+flashScreen.style.backgroundImage = `url(${frostImage()})`;
 
 // 눈덩이가 맞거나 부서질 때: 소리, 화면 흔들림, 피해 숫자
 const combat = createCombat(scene, (type, target, pos) => {
@@ -71,8 +109,8 @@ const combat = createCombat(scene, (type, target, pos) => {
 
 function updateEffects(dt) {
   shake = Math.max(0, shake - dt * 1.4);
-  flash = Math.max(0, flash - dt * 3);
-  flashScreen.style.opacity = flash;
+  flash = Math.max(player.hp <= 0 ? 1 : 0, flash - dt * 0.7);     // 서리가 서서히 녹는다
+  flashScreen.style.opacity = Math.min(0.85, flash * 1.4);
   for (let i = popups.length - 1; i >= 0; i--) {
     const p = popups[i];
     p.age += dt;
@@ -201,7 +239,8 @@ function updateThrow(fighter, dt) {
 function updateCharacter(ch, inputX, inputZ, jump, dt, pace = 1) {
   ch.stun = Math.max(0, ch.stun - dt);
   ch.invulnerable = Math.max(0, ch.invulnerable - dt);
-  if (ch.throwing > 0) { inputX = 0; inputZ = 0; jump = false; }   // 이동사격 불가: 던지는 동안 멈춤
+  const { throwTime, stopTime } = CONFIG.combat;           // 이동사격 불가: 던지는 순간에만 멈춤
+  if (ch.throwing > throwTime - stopTime) { inputX = 0; inputZ = 0; jump = false; }
   if (ch.stun > 0 || ch.hp <= 0) {                        // 밀려나는 중
     const keep = Math.max(0, 1 - CONFIG.combat.friction * dt);
     ch.vel.x *= keep;
@@ -235,6 +274,12 @@ function update(dt) {
   jumpQueued = false;
   fighters.forEach((f) => updateThrow(f, dt));
   combat.update(dt, colliders, winner ? [] : characters);
+  for (const ch of characters) {                           // 밀려난 뒤 땅에 닿으면 얼어붙는다
+    if (ch.hp <= 0 && !ch.frozen && ch.stun <= 0 && ch.grounded) {
+      ice.start(ch);
+      audio.play('freeze', volumeAt(ch.pos));
+    }
+  }
   if (!winner && (player.hp <= 0 || dummy.hp <= 0)) {
     winner = player.hp > 0 ? player : dummy;
     audio.play(winner === player ? 'win' : 'lose');
@@ -251,6 +296,7 @@ function restart() {
   winner = null;
   bot.reset();
   combat.clear();
+  ice.reset();
   popups.splice(0).forEach((p) => p.el.remove());
   shake = 0;
   flash = 0;
@@ -315,7 +361,7 @@ function updateHud() {
   }
   const loser = winner === player ? dummy : player;
   resultTitle.textContent = winner === player ? '승리!' : '패배';
-  result.style.display = winner && loser.stun <= 0 ? 'grid' : 'none';
+  result.style.display = winner && ice.done(loser) ? 'grid' : 'none';
 }
 
 const focus = new THREE.Vector3().copy(CONFIG.spawn);
@@ -344,9 +390,14 @@ renderer.setAnimationLoop((now) => {
     update(CONFIG.fixedStep);
     pending -= CONFIG.fixedStep;
   }
-  characters.forEach((c) => drawCharacter(c, groundBelow(c.pos, colliders), step));
+  characters.forEach((c) => {
+    if (!c.frozen) { drawCharacter(c, groundBelow(c.pos, colliders), step); return; }
+    c.group.visible = c.shadow.visible = !c.shattered;
+  });
+  ice.update(step);
   updateCamera(step);
   updateFloors();
+  audio.setMusic(paused || winner ? 0 : level);
   updateHud();
   updateEffects(step);
   renderer.render(scene, camera);
