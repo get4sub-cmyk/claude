@@ -460,3 +460,58 @@ begin
   if exists (select 1 from public.players where room_code = p_code and not ready) then raise exception '아직 준비하지 않은 학생이 있습니다.'; end if;
   update public.rooms set status = 'playing' where code = p_code;
 end $$;
+
+-- ===== 8차: 덩이(포인트) 적립 =====
+alter table public.accounts add column dung int not null default 0;
+alter table public.teachers add column dung int not null default 0;
+alter table public.rooms add column scored boolean not null default true;   -- 이번 판의 덩이를 이미 줬는지
+
+create or replace function public.host_start(p_code text, p_host uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  if (select count(*) from public.players where room_code = p_code) < 1 then raise exception '참가자가 없습니다.'; end if;
+  if exists (select 1 from public.players where room_code = p_code and not ready) then raise exception '아직 준비하지 않은 학생이 있습니다.'; end if;
+  update public.rooms set status = 'playing', scored = false where code = p_code;
+end $$;
+
+-- 방장이 순위를 보내면 서버가 점수를 정해 한 판에 한 번만 적립하고, 누적 덩이를 돌려준다.
+-- p_ranks: [{"id": 참가자 id 또는 "teacher", "rank": 등수}]
+create function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; item record; total int; totals jsonb := '{}';
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + case when fresh then case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end else 0 end
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + case when fresh then case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end else 0 end
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;
+
+create or replace function public.room_state(p_code text, p_token uuid default null, p_host uuid default null) returns json language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; me uuid;
+begin
+  select * into r from public.rooms where code = p_code;
+  if not found then return null; end if;
+  if p_token is not null then
+    update public.players set seen_at = now() where room_code = r.code and token = p_token returning id into me;
+  end if;
+  if me is null and (p_host is null or p_host <> r.host_key) then return null; end if;
+  return json_build_object('status', r.status, 'you', me,
+    'title', (select school || ' ' || class_name from public.teachers where room_code = r.code),
+    'host_dung', (select dung from public.teachers where room_code = r.code),
+    'players', coalesce((
+    select json_agg(json_build_object('id', p.id, 'number', p.number, 'name', p.name, 'ready', p.ready, 'bot', p.is_bot,
+             'dung', a.dung, 'online', p.is_bot or p.seen_at > now() - interval '10 seconds') order by p.is_bot, p.number, p.joined_at)
+    from public.players p left join public.accounts a on a.id = p.account_id where p.room_code = r.code), '[]'::json));
+end $$;

@@ -48,9 +48,27 @@
     .tag { position: fixed; left: 0; top: 0; width: 80px; margin: -14px 0 0 -40px; text-align: center; pointer-events: none; color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
     .bar { width: 64px; height: 8px; margin: 0 auto; border: 2px solid #222; border-radius: 6px; background: #555; overflow: hidden; }
     .bar i { display: block; height: 100%; background: #ff5d5d; }
-    #result { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
-              color: #fff; background: rgba(0,0,0,.4); font-size: 22px; }
-    #result b { font-size: 56px; }
+    #timer { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 1; padding: 4px 18px; border-radius: 12px;
+             background: rgba(0,0,0,.65); color: #fff; font-size: 26px; font-weight: bold; font-variant-numeric: tabular-nums; }
+    #timer.hurry { color: #ff6b57; }
+    #result { position: fixed; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; text-align: center;
+              color: #fff; background: rgba(0,0,0,.55); font-size: 15px; }
+    #result .card { display: flex; flex-direction: column; gap: 8px; width: min(760px, 94vw); max-height: 86vh; padding: 14px 16px;
+                    box-sizing: border-box; border-radius: 16px; background: rgba(16,38,62,.96); }
+    #resultTitle { font-size: 38px; color: #ffd45c; }
+    #awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    #awards li { padding: 4px 10px; border-radius: 10px; background: rgba(255,255,255,.14); font-weight: bold; }
+    #result .scroll { overflow: auto; min-height: 90px; }
+    #ranking { width: 100%; border-collapse: collapse; }
+    #ranking th { position: sticky; top: 0; background: #1d456e; }
+    #ranking th, #ranking td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.15); white-space: nowrap; }
+    #ranking tr.me td { background: rgba(255,212,92,.28); font-weight: bold; }
+    #saved:empty { display: none; }
+    #again { align-self: center; padding: 8px 20px; border: 0; border-radius: 10px; font: inherit; font-weight: bold; cursor: pointer; }
+    html body.over #roomBanner { top: auto; bottom: 8px; left: 50%; right: auto; transform: translateX(-50%); text-align: center; z-index: 4; }
+    html body.over #roomBanner span, html body.over #roomBanner br { display: none; }
+    body.over #touch { display: none; }
+    body.over #result .card { max-height: 80vh; margin-bottom: 40px; }
     #pause { position: fixed; inset: 0; display: none; place-content: center; text-align: center;
              color: #fff; background: rgba(0,0,0,.45); font-size: 22px; }
     #pause b { font-size: 48px; }
@@ -148,7 +166,6 @@
     #rotate { display: none; position: fixed; left: 50%; top: 150px; transform: translateX(-50%); z-index: 2; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.7); color: #fff; white-space: nowrap; }
     @media (orientation: portrait) { #rotate { display: block; } body.touch #status { bottom: 220px; } }
     @media (max-width: 900px) { body.touch #status { bottom: 220px; } }
-    #result { pointer-events: none; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }
@@ -284,7 +301,17 @@
   </div>
   <div id="bars"></div>
   <div id="pause"><b>일시정지</b><br>P 키를 누르면 계속합니다</div>
-  <div id="result"><b id="resultTitle">승리!</b><br><span id="resultHint"></span></div>
+  <div id="timer">⏱ 5:00</div>
+  <div id="result">
+    <div class="card">
+      <b id="resultTitle"></b>
+      <ul id="awards"></ul>
+      <div class="scroll"><table id="ranking"></table></div>
+      <div id="saved"></div>
+      <span id="resultHint"></span>
+      <button id="again">↻ 다시 시작</button>
+    </div>
+  </div>
   <script>
     // 모듈을 불러오지 못해도 원인이 화면에 보이도록 한다.
     window.addEventListener('error', (e) => {
@@ -314,6 +341,7 @@ const CONFIG = {
   wallThickness: 0.3,
   gravity: 25,
   fixedStep: 1 / 60,
+  matchTime: 300,                                            // 한 판 시간(초)
   gameSpeed: 0.9,                                            // 전체 속도감
   character: { radius: 0.4, height: 1.4, speed: 5.4, jumpVelocity: 7.5, stepUp: 0.3 },
   spawn: { x: -11, y: 0, z: 4.5 },
@@ -2334,8 +2362,8 @@ function createCombat(scene, onEvent = () => {}) {
   function damage(target, dir, owner) {
     const c = CONFIG.combat;
     if (target.invulnerable > 0) return;
-    onEvent('hit', target, target.pos, owner);
     target.hp = Math.max(0, target.hp - c.damage);
+    onEvent('hit', target, target.pos, owner);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
     target.stun = c.stun;
     target.invulnerable = c.stun + c.invulnerable;
     const flat = Math.hypot(dir.x, dir.z) || 1;           // 밀리는 힘은 수평 방향으로
@@ -3194,6 +3222,78 @@ function createMinimap(floors, canvas) {
   }
   return { draw };
 }
+// 순위와 상, 포인트(덩이)를 정한다. 화면과 무관한 계산만 한다.
+const POINTS = [5, 4, 3];                                  // 1~3등, 그 밖은 1덩이
+const accuracy = (p) => (p.throws ? p.hits / p.throws : 0);
+// 1) 생존 2) 얼린 횟수 3) 타격 횟수 4) 명중률
+const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
+
+function rankPlayers(players) {
+  const sorted = [...players].sort(better);
+  const topKills = Math.max(0, ...players.map((p) => p.kills));
+  const deaths = players.filter((p) => !p.alive && !p.left).map((p) => p.diedAt);   // 접속이 끊긴 사람은 빼고
+  const firstDeath = deaths.length ? Math.min(...deaths) : null;
+  let rank = 0;
+  return sorted.map((p, i) => {
+    if (i === 0 || better(sorted[i - 1], p) !== 0) rank = i + 1;     // 모두 같으면 공동 순위
+    const awards = [];
+    if (rank === 1) awards.push('🏆 승리상');
+    if (p.alive && p.taken === 0) awards.push('🍃 회피상');
+    if (p.alive && p.hits === 0) awards.push('🕊️ 평화상');
+    if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('⚡ 번개상');
+    if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
+    return { id: p.id, name: p.name, bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
+      acc: Math.round(accuracy(p) * 100), rank, awards, points: p.bot ? 0 : POINTS[rank - 1] || 1, total: null };
+  });
+}
+// 경기 결과표
+const AWARDS = ['🏆 승리상', '🍃 회피상', '🕊️ 평화상', '⚡ 번개상', '🥊 타격상'];
+
+function createResults() {
+  const $ = (id) => document.getElementById(id);
+  let drawn = '';
+
+  function cell(row, text, tag = 'td') {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    row.appendChild(el);
+    return el;
+  }
+
+  // rows: rankPlayers의 결과, myId: 내 줄, saving: 적립 상태 안내
+  function draw(rows, myId, { saved, scored }) {
+    const signature = JSON.stringify([rows, myId, saved, scored]);
+    if (signature === drawn) return;
+    drawn = signature;
+    $('awards').replaceChildren(...AWARDS.map((award) => {
+      const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
+      const li = document.createElement('li');
+      li.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
+      return li;
+    }));
+    const head = document.createElement('tr');
+    for (const title of ['순위', '이름', '상태', '얼림', '타격', '명중률', ...(scored ? ['덩이', '모은 덩이'] : [])]) cell(head, title, 'th');
+    $('ranking').replaceChildren(head, ...rows.map((r) => {
+      const tr = document.createElement('tr');
+      if (r.id === myId) tr.className = 'me';
+      cell(tr, `${r.rank}등`);
+      cell(tr, r.name);
+      cell(tr, r.alive ? '생존' : '얼음');
+      cell(tr, r.kills);
+      cell(tr, r.hits);
+      cell(tr, `${r.acc}%`);
+      if (scored) {
+        cell(tr, r.bot ? '-' : `+${r.points}`);
+        cell(tr, r.total === null ? '-' : r.total);
+      }
+      return tr;
+    }));
+    $('saved').textContent = saved;
+    const mine = $('ranking').querySelector('tr.me');
+    if (mine) mine.scrollIntoView({ block: 'center' });       // 사람이 많아도 내 줄이 보이게
+  }
+  return { draw };
+}
 // 학급방 입장, 선생님 로그인, 관리자 승인, 대기실. 서버 상태는 Supabase 함수로 읽는다.
 
 async function rpc(name, args = {}) {
@@ -3341,7 +3441,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
   // ---------- 대기실 ----------
   // 선생님이 직접 뛰는지는 이 컴퓨터에 기억한다. 서버 명단에는 넣지 않는다.
   const playing = saved.get(keepStore, 'brawl-teacher') || { play: false, name: '선생님' };
-  const teacherEntry = () => ({ id: 'teacher', number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
+  const teacherEntry = () => ({ id: 'teacher', dung: state.host_dung, number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
   const savePlaying = () => { saved.set(keepStore, 'brawl-teacher', playing); drawn = ''; if (state) draw(); };
   $('teacherPlay').checked = playing.play;
   $('teacherName').value = playing.name;
@@ -3358,7 +3458,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     const who = document.createElement('b');
     who.textContent = p.name;
     const sub = document.createElement('small');
-    sub.textContent = p.teacher ? '선생님' : p.bot ? '연습 봇' : `${p.number}번`;
+    sub.textContent = p.bot ? '연습 봇' : `${p.teacher ? '선생님' : `${p.number}번`} · ${p.dung || 0}덩이`;
     const mark = document.createElement('em');
     mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
     li.append(face, who, sub, mark);
@@ -3587,6 +3687,9 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     });
   };
 
+  // 경기 결과를 서버에 보내 덩이를 적립하고, 참가자별 누적 덩이를 돌려받는다.
+  lobby.saveResults = (ranks) => rpc('host_save_result', { ...auth(), p_ranks: ranks });
+
   show('entry');
   student = saved.get(tabStore, 'brawl-student');        // 학생: 새로고침하면 이어서 입장
   login = savedLogin();                                  // 선생님: 자동 로그인
@@ -3639,6 +3742,10 @@ let me = null;                 // 내가 조종하는 참가자(선생님은 없
 let watched = null;            // 화면이 따라가는 참가자
 let winner = null;
 let winnerAge = 0;
+let timeLeft = CONFIG.matchTime;
+let board = null;              // 경기가 끝나면 순위표
+let saveNote = '';             // 덩이 적립 상태 안내
+let matchNumber = 0;
 let outAge = 0;                // 탈락한 뒤 지난 시간
 let events = [];               // 학생에게 보낼 효과
 let sendClock = 0;
@@ -3712,8 +3819,21 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
 }
 const combat = createCombat(scene, (type, target, pos, extra) => {
   if (type === 'splash') { effect('splash', -1, pos.x, pos.y, pos.z, extra); gimmicks.impact(pos); return; }
-  effect('hit', fighters.findIndex((f) => f.ch === target), pos.x, pos.y, pos.z);
+  const victim = fighters.findIndex((f) => f.ch === target);
+  score(fighters.find((f) => f.ch === extra), fighters[victim]);
+  effect('hit', victim, pos.x, pos.y, pos.z);
 });
+
+// 맞힌 사람과 맞은 사람의 기록
+function score(attacker, victim) {
+  if (!victim) return;
+  victim.stats.taken += 1;
+  if (attacker) attacker.stats.hits += 1;
+  if (victim.ch.hp <= 0) {
+    victim.stats.diedAt = CONFIG.matchTime - timeLeft;
+    if (attacker) attacker.stats.kills += 1;
+  }
+}
 
 function updateEffects(dt) {
   shake = Math.max(0, shake - dt * 1.4);
@@ -3901,7 +4021,10 @@ function updateThrow(fighter, dt) {
   if (fighter.pending) {
     ch.facing = Math.atan2(fighter.pending.x, fighter.pending.z);
     if (CONFIG.combat.throwTime - ch.throwing >= CONFIG.combat.release) {
-      if (combat.fire(ch, gun, fighter.pending)) effect('throw', fighters.indexOf(fighter), ch.pos.x, ch.pos.y, ch.pos.z);
+      if (combat.fire(ch, gun, fighter.pending)) {
+        fighter.stats.throws += 1;
+        effect('throw', fighters.indexOf(fighter), ch.pos.x, ch.pos.y, ch.pos.z);
+      }
       fighter.pending = null;
     }
   }
@@ -3983,9 +4106,32 @@ function update(dt) {
   combat.update(dt, colliders, winner ? [] : characters);
   freezeFallen();
   const alive = fighters.filter((f) => f.ch.hp > 0);
-  if (!winner && fighters.length > 1 && alive.length <= 1) {
-    winner = alive[0] || fighters[0];
-    audio.play(me && winner !== me ? 'lose' : 'win');
+  if (!winner) {
+    timeLeft = Math.max(0, timeLeft - dt / CONFIG.gameSpeed);
+    if (timeLeft === 0 || (fighters.length > 1 && alive.length <= 1)) finish();
+  }
+}
+
+// 경기 끝: 순위를 정하고, 여럿이 한 경기면 덩이를 적립한다.
+function finish() {
+  board = rankPlayers(fighters.map((f) => ({ id: f.id, name: f.name, bot: f.kind === 'bot', alive: f.ch.hp > 0,
+    left: f.left, ...f.stats })));
+  winner = fighters.find((f) => f.id === board[0].id);
+  audio.play(me && (board.find((r) => r.id === me.id).rank > 1) ? 'lose' : 'win');
+  if (role === 'host') savePoints(board, matchNumber, 1);
+}
+
+async function savePoints(rows, match, attempt) {
+  saveNote = '덩이를 적립하는 중…';
+  try {
+    const totals = await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank })));
+    if (match !== matchNumber) return;
+    for (const row of rows) if (row.id in totals) row.total = totals[row.id];
+    saveNote = '덩이가 계정에 적립되었습니다.';
+  } catch (error) {
+    if (match !== matchNumber) return;
+    if (attempt < 4) { setTimeout(() => savePoints(rows, match, attempt + 1), 2000 * attempt); return; }
+    saveNote = `덩이를 적립하지 못했습니다: ${error.message}`;
   }
 }
 
@@ -4015,6 +4161,8 @@ const snapshot = () => ({
   b: combat.balls.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   g: gimmicks.snapshot(),
   w: winner ? fighters.indexOf(winner) : -1,
+  c: round2(timeLeft),
+  r: board && { rows: board, note: saveNote },
   e: events.splice(0),
 });
 
@@ -4034,9 +4182,11 @@ function receiveState(data) {
   combat.mirror(data.b);
   gimmicks.apply(data.g);
   for (const e of data.e) effect(...e);
+  timeLeft = data.c;
+  if (data.r) { board = data.r.rows; saveNote = data.r.note; }
   if (data.w >= 0 && !winner) {
     winner = fighters[data.w];
-    audio.play(winner === me ? 'win' : 'lose');
+    audio.play(me && board && board.find((r) => r.id === me.id).rank === 1 ? 'win' : 'lose');
   }
 }
 
@@ -4096,12 +4246,17 @@ function buildFighters(list, myIndex) {
       document.getElementById('bars').appendChild(bar);
     }
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 },
+      left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, point: null }, used: { j: 0, d: 0, t: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
   });
   me = fighters[myIndex] || null;
   winner = null;
   winnerAge = outAge = 0;
+  timeLeft = CONFIG.matchTime;
+  board = null;
+  saveNote = '';
+  matchNumber += 1;
   events = [];
   Object.assign(sent, { j: 0, d: 0, t: 0, point: null });
   combat.clear();
@@ -4137,7 +4292,7 @@ function startHost(hostNet, players) {
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster });      // 다시 연결된 학생
   net.onClose = (id) => {                                   // 나간 학생은 탈락
     const f = fighters.find((o) => o.id === id);
-    if (f && !winner) f.ch.hp = 0;
+    if (f && !winner && f.ch.hp > 0) { f.ch.hp = 0; f.left = true; f.stats.diedAt = CONFIG.matchTime - timeLeft; }
   };
   for (const f of fighters) if (f.kind === 'remote') net.onOpen(f.id);
   return true;
@@ -4185,6 +4340,9 @@ const result = document.getElementById('result');
 const resultTitle = document.getElementById('resultTitle');
 const screen = new THREE.Vector3();
 const aliveText = document.getElementById('alive');
+const timerText = document.getElementById('timer');
+const results = createResults();
+document.getElementById('again').addEventListener('click', () => { setPaused(false); startSolo(); });
 const outText = document.getElementById('out');
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
@@ -4222,10 +4380,19 @@ function updateHud() {
     f.bar.style.transform = `translate(${((screen.x + 1) / 2) * window.innerWidth}px, ${((1 - screen.y) / 2) * window.innerHeight}px)`;
     f.bar.lastChild.firstChild.style.width = `${(f.ch.hp / CONFIG.combat.maxHp) * 100}%`;
   }
-  resultTitle.textContent = !winner ? '' : winner === me ? '승리!' : role === 'solo' ? '패배' : `${winner.name} 승리!`;
-  document.getElementById('resultHint').textContent = role === 'solo' ? (touch.enabled ? '↻ 단추를 누르면 다시 시작합니다' : 'R 키를 누르면 다시 시작합니다')
-    : role === 'host' ? '아래 버튼으로 대기실에 돌아갑니다' : '선생님이 대기실로 돌리면 다음 판을 시작합니다';
-  result.style.display = winner && winnerAge > 2.2 ? 'grid' : 'none';
+  const seconds = Math.ceil(timeLeft);
+  setText(timerText, `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+  timerText.classList.toggle('hurry', seconds <= 30);
+  const over = !!board && winnerAge > 2.2;
+  result.style.display = over ? 'flex' : 'none';
+  document.body.classList.toggle('over', over);
+  if (!over) return;
+  const mine = me && board.find((r) => r.id === me.id);
+  setText(resultTitle, mine && mine.rank === 1 ? '우승!' : mine ? `${mine.rank}등` : `${board[0].name} 우승!`);
+  setText(document.getElementById('resultHint'), role === 'solo' ? '연습 경기는 덩이가 쌓이지 않습니다.'
+    : role === 'host' ? '아래의 대기실로 돌아가기 버튼을 누르면 다음 판을 할 수 있습니다.' : '선생님이 대기실로 돌리면 다음 판을 시작합니다.');
+  document.getElementById('again').hidden = role !== 'solo';
+  results.draw(board, me && me.id, { saved: saveNote, scored: role !== 'solo' });
 }
 
 const focus = new THREE.Vector3().copy(CONFIG.spawn);

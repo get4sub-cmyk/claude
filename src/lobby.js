@@ -149,7 +149,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
   // ---------- 대기실 ----------
   // 선생님이 직접 뛰는지는 이 컴퓨터에 기억한다. 서버 명단에는 넣지 않는다.
   const playing = saved.get(keepStore, 'brawl-teacher') || { play: false, name: '선생님' };
-  const teacherEntry = () => ({ id: 'teacher', number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
+  const teacherEntry = () => ({ id: 'teacher', dung: state.host_dung, number: 0, name: playing.name.trim() || '선생님', ready: true, bot: false, online: true, teacher: true });
   const savePlaying = () => { saved.set(keepStore, 'brawl-teacher', playing); drawn = ''; if (state) draw(); };
   $('teacherPlay').checked = playing.play;
   $('teacherName').value = playing.name;
@@ -166,7 +166,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     const who = document.createElement('b');
     who.textContent = p.name;
     const sub = document.createElement('small');
-    sub.textContent = p.teacher ? '선생님' : p.bot ? '연습 봇' : `${p.number}번`;
+    sub.textContent = p.bot ? '연습 봇' : `${p.teacher ? '선생님' : `${p.number}번`} · ${p.dung || 0}덩이`;
     const mark = document.createElement('em');
     mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
     li.append(face, who, sub, mark);
@@ -394,6 +394,9 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
       await openAccount();
     });
   };
+
+  // 경기 결과를 서버에 보내 덩이를 적립하고, 참가자별 누적 덩이를 돌려받는다.
+  lobby.saveResults = (ranks) => rpc('host_save_result', { ...auth(), p_ranks: ranks });
 
   show('entry');
   student = saved.get(tabStore, 'brawl-student');        // 학생: 새로고침하면 이어서 입장

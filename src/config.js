@@ -8,6 +8,7 @@ export const CONFIG = {
   wallThickness: 0.3,
   gravity: 25,
   fixedStep: 1 / 60,
+  matchTime: 300,                                            // 한 판 시간(초)
   gameSpeed: 0.9,                                            // 전체 속도감
   character: { radius: 0.4, height: 1.4, speed: 5.4, jumpVelocity: 7.5, stepUp: 0.3 },
   spawn: { x: -11, y: 0, z: 4.5 },

@@ -84,8 +84,8 @@ export function createCombat(scene, onEvent = () => {}) {
   function damage(target, dir, owner) {
     const c = CONFIG.combat;
     if (target.invulnerable > 0) return;
-    onEvent('hit', target, target.pos, owner);
     target.hp = Math.max(0, target.hp - c.damage);
+    onEvent('hit', target, target.pos, owner);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
     target.stun = c.stun;
     target.invulnerable = c.stun + c.invulnerable;
     const flat = Math.hypot(dir.x, dir.z) || 1;           // 밀리는 힘은 수평 방향으로
