@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { getTexture } from './textures.js';
 import { FLOORS } from './mapData.js';
+import { mergeParts } from './merge.js';
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const materials = new Map();
@@ -598,6 +599,49 @@ function addProp(floor, p) {
   collider(floor.colliders, p.type, p.x, p.z, size.w, size.d, floor.baseY, floor.baseY + size.h);
 }
 
+// 층의 조각들을 '단색 전체'와 '그림별'로 합친다(그림자를 만드는 것과 아닌 것은 따로).
+const plain = [true, false].map(() => new THREE.MeshLambertMaterial({ vertexColors: true }));
+const painted = new Map();
+
+function bake(group) {
+  group.updateMatrixWorld(true);
+  const buckets = new Map();
+  group.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const total = mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count;
+    const ranges = Array.isArray(mesh.material) ? mesh.geometry.groups : [{ start: 0, count: total, materialIndex: 0 }];
+    for (const range of ranges) {
+      const material = list[range.materialIndex];
+      const map = material.map;
+      const key = `${map ? map.source.uuid : 'color'}:${mesh.castShadow}`;
+      if (!buckets.has(key)) {
+        let shared = plain[mesh.castShadow ? 0 : 1];
+        if (map) {
+          if (!painted.has(map.source.uuid)) {
+            const texture = map.clone();
+            texture.repeat.set(1, 1);                       // 반복 횟수는 꼭짓점의 uv에 담는다
+            painted.set(map.source.uuid, new THREE.MeshLambertMaterial({ map: texture, vertexColors: true }));
+          }
+          shared = painted.get(map.source.uuid);
+        }
+        buckets.set(key, { material: shared, cast: mesh.castShadow, parts: [] });
+      }
+      buckets.get(key).parts.push({ geometry: mesh.geometry, matrix: mesh.matrixWorld, start: range.start, count: range.count,
+        color: map ? null : material.color, uvScale: map ? [map.repeat.x, map.repeat.y] : null });
+    }
+  });
+  const merged = [...buckets.values()].map(({ material, cast, parts }) => {
+    const mesh = new THREE.Mesh(mergeParts(parts), material);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+  });
+  group.clear();
+  group.add(...merged);
+}
+
 export function buildMap(scene) {
   return FLOORS.map((data) => {
     const floor = { number: data.floor, baseY: data.baseY, group: new THREE.Group(), colliders: [], stairs: new THREE.Group() };
@@ -613,6 +657,8 @@ export function buildMap(scene) {
     data.clocks.forEach((c) => addClock(floor, c));
     data.notices.forEach((n) => addNotice(floor, n));
     data.props.forEach((p) => addProp(floor, p));
+    bake(floor.group);
+    bake(floor.stairs);
     scene.add(floor.group);
     return floor;
   });

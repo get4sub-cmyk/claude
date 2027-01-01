@@ -13,10 +13,12 @@ import { createGimmicks, inGym } from './gimmicks.js';
 import { createLobby } from './lobby.js';
 import { colorFor } from './portrait.js';
 import { createTouch } from './touch.js';
+import { createMinimap } from './minimap.js';
 
 const handheld = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // 태블릿은 가볍게 그린다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, handheld ? 1.5 : 2));
+let pixelRatio = Math.min(window.devicePixelRatio, handheld ? 1.25 : 1.5);
+renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -34,7 +36,7 @@ sun.position.set(-12, 34, 22);
 sun.target.position.set(0, 0, 5);
 scene.add(sun.target);
 sun.castShadow = true;
-sun.shadow.mapSize.set(handheld ? 2048 : 4096, handheld ? 2048 : 4096);
+sun.shadow.mapSize.set(handheld ? 1024 : 2048, handheld ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 30, bottom: -30, near: 5, far: 95 });
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.05;
@@ -45,6 +47,7 @@ const helpers = createColliderHelpers(floors);
 scene.add(helpers);
 
 const colliders = floors.flatMap((f) => f.colliders);
+const minimap = createMinimap(floors, document.getElementById('minimap'));
 const nav = createNav(floors);
 
 // 경기 참가자. role: 'solo'(혼자 연습) | 'host'(선생님: 계산과 관전) | 'guest'(학생: 조작과 표시)
@@ -600,6 +603,9 @@ const ammoFills = [...document.querySelectorAll('#ammo i')];
 const result = document.getElementById('result');
 const resultTitle = document.getElementById('resultTitle');
 const screen = new THREE.Vector3();
+const aliveText = document.getElementById('alive');
+const outText = document.getElementById('out');
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
 const dashBox = document.getElementById('dash');
 const dashFill = document.getElementById('dashFill');
@@ -622,16 +628,17 @@ function updateHud() {
     el.style.height = `${amount * 100}%`;
     el.parentElement.classList.toggle('ready', amount === 1);
   });
-  document.getElementById('alive').textContent = role === 'solo' ? ''
-    : `남은 ${fighters.filter((f) => f.ch.hp > 0).length}명${me && me.ch.hp <= 0 ? ' · 탈락! 클릭하면 다른 친구를 봅니다' : ''}`;
+  const survivors = `${fighters.length}명 중 ${fighters.filter((f) => f.ch.hp > 0).length}명 생존`;
+  setText(aliveText, survivors);
+  setText(outText, role !== 'solo' && me && me.ch.hp <= 0 ? '탈락! 클릭하면 다른 친구를 봅니다' : '');
+  minimap.draw(level, me && me.ch.hp > 0 && !lobby.blocking ? me.ch : null);   // 내 위치만
   for (const f of fighters) {
     if (!f.bar) continue;
     screen.copy(f.ch.pos);
     screen.y += 1.9;
     screen.project(camera);
     f.bar.style.display = levelOf(f.ch.pos.y) === level && f.ch.hp > 0 && screen.z < 1 ? 'block' : 'none';
-    f.bar.style.left = `${((screen.x + 1) / 2) * window.innerWidth}px`;
-    f.bar.style.top = `${((1 - screen.y) / 2) * window.innerHeight}px`;
+    f.bar.style.transform = `translate(${((screen.x + 1) / 2) * window.innerWidth}px, ${((1 - screen.y) / 2) * window.innerHeight}px)`;
     f.bar.lastChild.firstChild.style.width = `${(f.ch.hp / CONFIG.combat.maxHp) * 100}%`;
   }
   resultTitle.textContent = !winner ? '' : winner === me ? '승리!' : role === 'solo' ? '패배' : `${winner.name} 승리!`;
@@ -664,7 +671,21 @@ startSolo();                                                // 입장 화면 뒤
 updateCamera(1);
 let last = performance.now();
 let pending = 0;
+// 느린 기기에서는 해상도를 한 단계씩 낮춰 부드러움을 지킨다.
+let slowTime = 0;
+let frames = 0;
+function tune(seconds) {
+  if (document.hidden || seconds > 0.5) return;             // 가려졌던 창은 빼고 센다
+  slowTime += seconds;
+  if (++frames < 90) return;
+  if (slowTime / frames > 1 / 45 && pixelRatio > 0.75) {
+    pixelRatio = Math.max(0.75, pixelRatio - 0.25);
+    renderer.setPixelRatio(pixelRatio);
+  }
+  slowTime = frames = 0;
+}
 function frame(now) {
+  tune((now - last) / 1000);
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
   touchAim();
