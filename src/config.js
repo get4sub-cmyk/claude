@@ -3,8 +3,12 @@ export const CONFIG = {
   floorHeight: 4.0,
   slabThickness: 0.3,
   wallThickness: 0.3,
+  gravity: 25,
+  fixedStep: 1 / 60,
+  character: { radius: 0.4, height: 1.4, speed: 6, jumpVelocity: 7.5, stepUp: 0.3 },
+  spawn: { x: -11, y: 0, z: 4.5 },
 
-  camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6, panSpeed: 12 },
+  camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6 },
 
   prop: {
     desk:    { w: 1.4, d: 0.9, h: 0.8 },

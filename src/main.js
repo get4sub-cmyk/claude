@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { buildMap, createColliderHelpers } from './map.js';
+import { stepBody, groundBelow } from './physics.js';
+import { createCharacter, drawCharacter } from './entities.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -29,14 +31,21 @@ const floors = buildMap(scene);
 const helpers = createColliderHelpers(floors);
 scene.add(helpers);
 
-// 2단계에서 플레이어 위치로 바꾼다.
-const focus = new THREE.Vector3(-11, 0, -4);
+const colliders = floors.flatMap((f) => f.colliders);
+const player = createCharacter(0xff6b57, CONFIG.spawn);
+scene.add(player.group, player.shadow);
+
 const keys = new Set();
+let jumpQueued = false;
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'F1') {
     e.preventDefault();
     helpers.visible = !helpers.visible;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) jumpQueued = true;
   }
   keys.add(e.code);
 });
@@ -56,25 +65,45 @@ window.addEventListener('wheel', (e) => {
   zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * step, min, max);
 }, { passive: true });
 
-function updateCamera(dt) {
-  const { followSpeed, panSpeed } = CONFIG.camera;
-  offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
+function updatePlayer(dt) {
   const dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
   const dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
-  focus.x = THREE.MathUtils.clamp(focus.x + dx * panSpeed * dt, -18, 18);
-  focus.z = THREE.MathUtils.clamp(focus.z + dz * panSpeed * dt, -9, 6);
-
-  const target = new THREE.Vector3(focus.x + offset.x, focus.y + offset.y, focus.z + offset.z);
-  camera.position.lerp(target, 1 - Math.exp(-followSpeed * dt));
-  camera.lookAt(camera.position.x - offset.x, camera.position.y - offset.y, camera.position.z - offset.z);
+  const length = Math.hypot(dx, dz) || 1;               // 대각선도 같은 속도
+  player.vel.x = (dx / length) * CONFIG.character.speed;
+  player.vel.z = (dz / length) * CONFIG.character.speed;
+  if (jumpQueued && player.grounded) {
+    player.vel.y = CONFIG.character.jumpVelocity;
+    player.grounded = false;
+  }
+  jumpQueued = false;
+  stepBody(player, colliders, dt);
+  if (player.pos.y < -5) {                              // 맵 밖으로 떨어지면 처음 위치로
+    player.pos.copy(CONFIG.spawn);
+    player.vel.set(0, 0, 0);
+  }
 }
 
-camera.position.set(focus.x + CONFIG.camera.offset.x, CONFIG.camera.offset.y, focus.z + CONFIG.camera.offset.z);
+const focus = new THREE.Vector3().copy(CONFIG.spawn);
+const target = new THREE.Vector3();
+
+function updateCamera(dt) {
+  focus.lerp(player.pos, 1 - Math.exp(-CONFIG.camera.followSpeed * dt));
+  offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
+  camera.position.copy(target.copy(focus).add(offset));
+  camera.lookAt(focus);
+}
 
 let last = performance.now();
+let pending = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
+  pending += dt;
+  while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
+    updatePlayer(CONFIG.fixedStep);
+    pending -= CONFIG.fixedStep;
+  }
+  drawCharacter(player, groundBelow(player.pos, colliders), dt);
   updateCamera(dt);
   renderer.render(scene, camera);
 });

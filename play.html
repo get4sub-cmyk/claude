@@ -17,7 +17,7 @@
   </script>
 </head>
 <body>
-  <div id="hud">1단계 미리보기 · WASD: 화면 이동 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
+  <div id="hud">2단계 · WASD: 이동 · Space: 점프 · 마우스 휠: 확대/축소 · F1: 충돌 상자 보기</div>
   <div id="error"></div>
   <script>
     // 모듈을 불러오지 못해도 원인이 화면에 보이도록 한다.
@@ -34,8 +34,12 @@ const CONFIG = {
   floorHeight: 4.0,
   slabThickness: 0.3,
   wallThickness: 0.3,
+  gravity: 25,
+  fixedStep: 1 / 60,
+  character: { radius: 0.4, height: 1.4, speed: 6, jumpVelocity: 7.5, stepUp: 0.3 },
+  spawn: { x: -11, y: 0, z: 4.5 },
 
-  camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6, panSpeed: 12 },
+  camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6 },
 
   prop: {
     desk:    { w: 1.4, d: 0.9, h: 0.8 },
@@ -599,6 +603,128 @@ function createColliderHelpers(floors) {
   }
   return group;
 }
+// 이동과 충돌. 캐릭터 위치(pos)는 발 높이 기준이며, 몸은 AABB로 계산한다.
+
+const EPS = 0.001;
+
+// 가로 방향(x, z)으로 겹치는지
+function overlapsXZ(pos, r, c) {
+  return pos.x + r > c.min.x + EPS && pos.x - r < c.max.x - EPS &&
+         pos.z + r > c.min.z + EPS && pos.z - r < c.max.z - EPS;
+}
+
+function moveAxis(body, colliders, axis, delta) {
+  const { radius, height, stepUp } = CONFIG.character;
+  const { pos } = body;
+  pos[axis] += delta;
+  for (const c of colliders) {
+    if (!overlapsXZ(pos, radius, c)) continue;
+    if (pos.y >= c.max.y - EPS || pos.y + height <= c.min.y + EPS) continue;
+    if (body.grounded && c.max.y - pos.y <= stepUp) {   // 낮은 턱은 걸어서 오른다
+      pos.y = c.max.y;
+      continue;
+    }
+    pos[axis] = delta > 0 ? c.min[axis] - radius - EPS : c.max[axis] + radius + EPS;
+  }
+}
+
+// 발 아래에서 가장 높은 바닥. 없으면 -Infinity
+function groundBelow(pos, colliders) {
+  let top = -Infinity;
+  for (const c of colliders) {
+    if (c.max.y <= pos.y + EPS && c.max.y > top && overlapsXZ(pos, CONFIG.character.radius, c)) top = c.max.y;
+  }
+  return top;
+}
+
+function stepBody(body, colliders, dt) {
+  // 빠르게 움직여도 벽을 뚫지 않도록 잘게 나눈다.
+  const count = Math.max(1, Math.ceil(Math.max(Math.abs(body.vel.x), Math.abs(body.vel.z)) * dt / 0.2));
+  for (let i = 0; i < count; i++) {
+    moveAxis(body, colliders, 'x', body.vel.x * dt / count);
+    moveAxis(body, colliders, 'z', body.vel.z * dt / count);
+  }
+
+  body.vel.y -= CONFIG.gravity * dt;
+  const ground = groundBelow(body.pos, colliders);
+  const nextY = body.pos.y + body.vel.y * dt;
+  if (body.vel.y <= 0 && nextY <= ground) {
+    body.pos.y = ground;
+    body.vel.y = 0;
+    body.grounded = true;
+  } else {
+    body.pos.y = nextY;
+    body.grounded = false;
+  }
+}
+// 캐릭터 모델(기본 도형)과 상태
+
+const ballGeometry = new THREE.SphereGeometry(0.5, 20, 14);
+const bodyGeometry = new THREE.CapsuleGeometry(0.28, 0.24, 4, 16);
+
+function part(parent, geometry, color, w, h, d, x, y, z) {
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
+  mesh.scale.set(w, h, d);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+// 모델의 앞쪽은 +z
+function createCharacter(shirtColor, spawn) {
+  const group = new THREE.Group();
+  const model = new THREE.Group();
+  group.add(model);
+
+  part(model, bodyGeometry, shirtColor, 1, 1, 1, 0, 0.48, 0);
+  part(model, ballGeometry, 0xffd9b3, 0.72, 0.68, 0.68, 0, 1.05, 0);              // 머리
+  part(model, ballGeometry, 0x4a3222, 0.76, 0.46, 0.74, 0, 1.22, -0.04);          // 머리카락
+  for (const s of [-1, 1]) {
+    part(model, ballGeometry, 0x222222, 0.09, 0.13, 0.06, s * 0.13, 1.05, 0.33);  // 눈
+    part(model, ballGeometry, 0xff9a9a, 0.11, 0.07, 0.04, s * 0.22, 0.94, 0.30);  // 볼
+  }
+  const feet = [-1, 1].map((s) => part(model, ballGeometry, 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
+  const hands = [-1, 1].map((s) => part(model, ballGeometry, 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(CONFIG.character.radius, 24),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+
+  return {
+    group, model, feet, hands, shadow,
+    pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
+    vel: new THREE.Vector3(),
+    grounded: true,
+    facing: 0,
+    walk: 0,
+  };
+}
+
+// 물리 상태를 화면에 반영한다.
+function drawCharacter(ch, ground, dt) {
+  const speed = Math.hypot(ch.vel.x, ch.vel.z);
+  if (speed > 0.1) ch.facing = Math.atan2(ch.vel.x, ch.vel.z);
+  const turn = Math.atan2(Math.sin(ch.facing - ch.model.rotation.y), Math.cos(ch.facing - ch.model.rotation.y));
+  ch.model.rotation.y += turn * Math.min(1, 15 * dt);
+
+  ch.walk = speed > 0.1 && ch.grounded ? ch.walk + dt * 14 : 0;
+  const swing = Math.sin(ch.walk);
+  ch.feet.forEach((f, i) => { f.position.z = 0.04 + (i ? -swing : swing) * 0.16; });
+  ch.hands.forEach((h, i) => {
+    h.position.z = (i ? swing : -swing) * 0.16;
+    h.position.y = ch.grounded ? 0.55 : 0.85;            // 점프하면 만세
+  });
+  ch.model.position.y = Math.abs(swing) * 0.05;
+
+  ch.group.position.copy(ch.pos);
+  ch.shadow.visible = Number.isFinite(ground);
+  if (ch.shadow.visible) {
+    ch.shadow.position.set(ch.pos.x, ground + 0.03, ch.pos.z);
+    ch.shadow.scale.setScalar(Math.max(0.4, 1 - (ch.pos.y - ground) * 0.3));
+  }
+}
 // 장면, 조명, 카메라, 게임 루프
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -627,14 +753,21 @@ const floors = buildMap(scene);
 const helpers = createColliderHelpers(floors);
 scene.add(helpers);
 
-// 2단계에서 플레이어 위치로 바꾼다.
-const focus = new THREE.Vector3(-11, 0, -4);
+const colliders = floors.flatMap((f) => f.colliders);
+const player = createCharacter(0xff6b57, CONFIG.spawn);
+scene.add(player.group, player.shadow);
+
 const keys = new Set();
+let jumpQueued = false;
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'F1') {
     e.preventDefault();
     helpers.visible = !helpers.visible;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) jumpQueued = true;
   }
   keys.add(e.code);
 });
@@ -654,25 +787,45 @@ window.addEventListener('wheel', (e) => {
   zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * step, min, max);
 }, { passive: true });
 
-function updateCamera(dt) {
-  const { followSpeed, panSpeed } = CONFIG.camera;
-  offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
+function updatePlayer(dt) {
   const dx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
   const dz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
-  focus.x = THREE.MathUtils.clamp(focus.x + dx * panSpeed * dt, -18, 18);
-  focus.z = THREE.MathUtils.clamp(focus.z + dz * panSpeed * dt, -9, 6);
-
-  const target = new THREE.Vector3(focus.x + offset.x, focus.y + offset.y, focus.z + offset.z);
-  camera.position.lerp(target, 1 - Math.exp(-followSpeed * dt));
-  camera.lookAt(camera.position.x - offset.x, camera.position.y - offset.y, camera.position.z - offset.z);
+  const length = Math.hypot(dx, dz) || 1;               // 대각선도 같은 속도
+  player.vel.x = (dx / length) * CONFIG.character.speed;
+  player.vel.z = (dz / length) * CONFIG.character.speed;
+  if (jumpQueued && player.grounded) {
+    player.vel.y = CONFIG.character.jumpVelocity;
+    player.grounded = false;
+  }
+  jumpQueued = false;
+  stepBody(player, colliders, dt);
+  if (player.pos.y < -5) {                              // 맵 밖으로 떨어지면 처음 위치로
+    player.pos.copy(CONFIG.spawn);
+    player.vel.set(0, 0, 0);
+  }
 }
 
-camera.position.set(focus.x + CONFIG.camera.offset.x, CONFIG.camera.offset.y, focus.z + CONFIG.camera.offset.z);
+const focus = new THREE.Vector3().copy(CONFIG.spawn);
+const target = new THREE.Vector3();
+
+function updateCamera(dt) {
+  focus.lerp(player.pos, 1 - Math.exp(-CONFIG.camera.followSpeed * dt));
+  offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
+  camera.position.copy(target.copy(focus).add(offset));
+  camera.lookAt(focus);
+}
 
 let last = performance.now();
+let pending = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
+  pending += dt;
+  while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
+    updatePlayer(CONFIG.fixedStep);
+    pending -= CONFIG.fixedStep;
+  }
+  drawCharacter(player, groundBelow(player.pos, colliders), dt);
   updateCamera(dt);
   renderer.render(scene, camera);
 });
