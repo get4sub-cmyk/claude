@@ -1192,7 +1192,7 @@ begin
     from public.players p left join public.accounts a on a.id = p.account_id where p.room_code = r.code), '[]'::json));
 end $$;
 
--- ===== 18차: 팀전 덩이는 이긴 팀 3, 진 팀 1 =====
+-- ===== 18차: 팀전 덩이는 이긴 팀 3, 진 팀 1 (상 덤은 따로 더함) =====
 create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
 declare fresh boolean; humans int; item record; total int; totals jsonb := '{}'; pay int;
 begin
@@ -1205,10 +1205,9 @@ begin
   for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank, e->'awards' as awards, (e->>'won')::boolean as won from jsonb_array_elements(p_ranks) e loop
     total := null;
     if item.rank is null or item.rank < 1 then continue; end if;
-    pay := case when not fresh then 0
-      when item.won is not null then case when item.won then 3 else 1 end      -- 팀전
-      else
-      (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end)
+    pay := case when not fresh then 0 else
+      (case when item.won is not null then (case when item.won then 3 else 1 end)      -- 팀전은 승패
+        else (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end) end)
       + (case when item.awards ? 'dodge' or item.awards ? 'peace' then 2 else 0 end)
       + (case when item.awards ? 'hit' then 1 else 0 end) end;
     if item.id = 'teacher' then
