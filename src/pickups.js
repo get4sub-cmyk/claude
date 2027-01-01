@@ -34,6 +34,19 @@ export function roomSpots(floors, walkable) {
   });
 }
 
+// 층마다 한가운데에서 가장 가까운 빈자리(사물이 있으면 바로 옆). 팀전 고정 구급키트 자리.
+export function centerSpots(floors, walkable) {
+  return floors.map((floor) => {
+    const slabs = floor.colliders.filter((c) => c.type === 'slab');
+    const mid = (axis) => (Math.min(...slabs.map((c) => c.min[axis])) + Math.max(...slabs.map((c) => c.max[axis]))) / 2;
+    const x = mid('x'), z = mid('z');
+    const things = floor.colliders.filter((c) => c.type !== 'slab' && c.type !== 'ramp');
+    const far = (p) => Math.hypot(p.x - x, p.z - z);
+    return walkable.filter((p) => Math.abs(p.y - floor.baseY) < 0.1 && !things.some((c) => c.max.y > p.y + 0.05 && c.min.y < p.y + 1.4 &&
+      p.x + 0.5 > c.min.x && p.x - 0.5 < c.max.x && p.z + 0.5 > c.min.z && p.z - 0.5 < c.max.z)).sort((a, b) => far(a) - far(b))[0];
+  }).filter(Boolean);
+}
+
 function badge(kind) {                                      // 큰 그림과 이름표
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 320;
@@ -125,12 +138,13 @@ function wallModel(axis) {
 }
 
 // solids: 몸과 눈덩이를 막는 상자 목록(눈 방벽이 여기에 들어갔다 나온다)
-export function createPickups(scene, spots, solids) {
+export function createPickups(scene, spots, solids, centers = []) {
   const cfg = CONFIG.pickup;
   const badges = {};
   const boxes = [];                                          // 바닥에 놓인 아이템
   const traps = [];
   let clock = 0, nextId = 1, age = 0, kinds = KINDS;
+  let dropIn = 0;                                            // 고정 구급키트까지 남은 시간(0이면 없음)
 
   function addBox(id, kind, x, y, z) {
     const mesh = new THREE.Sprite(badges[kind] || (badges[kind] = badge(kind)));
@@ -183,7 +197,7 @@ export function createPickups(scene, spots, solids) {
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
     spots.forEach((list) => {
-      if (!list.length || boxes.filter((b) => Math.abs(b.y - list[0].y) < 1).length >= cfg.most) return;
+      if (!list.length || boxes.filter((b) => !b.fixed && Math.abs(b.y - list[0].y) < 1).length >= cfg.most) return;
       let p;
       for (let tries = 0; tries < 20; tries++) {
         p = list[Math.floor(Math.random() * list.length)];
@@ -195,6 +209,7 @@ export function createPickups(scene, spots, solids) {
 
   function reset(team = false) {
     kinds = team ? TEAM_KINDS : KINDS;
+    dropIn = team ? CONFIG.team.kitDrop : 0;
     while (boxes.length) removeAt(boxes, 0);
     while (traps.length) removeAt(traps, 0);
     clock = 0;
@@ -206,6 +221,9 @@ export function createPickups(scene, spots, solids) {
   function update(dt, fighters, onEvent) {
     clock -= dt;
     if (clock <= 0) { spawn(); clock += cfg.every; }
+    if (dropIn > 0 && (dropIn -= dt) <= 0) {                // 층마다 동시에, 한 번만
+      for (const p of centers) { addBox(nextId++, 'kit', p.x, p.y, p.z); boxes[boxes.length - 1].fixed = true; }
+    }
     for (const f of fighters) {
       const { ch } = f;
       for (const key of Object.keys(ch.fx)) ch.fx[key] = Math.max(0, ch.fx[key] - dt);

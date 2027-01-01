@@ -16,7 +16,7 @@ import { createTouch } from './touch.js';
 import { createMinimap } from './minimap.js';
 import { rankPlayers, teamWinner, TEAMS, AWARD_KEYS } from './score.js';
 import { createResults } from './results.js';
-import { POWERS, revivable, roomSpots, createPickups } from './pickups.js';
+import { POWERS, revivable, roomSpots, centerSpots, createPickups } from './pickups.js';
 import { lookOf } from './items.js';
 
 const handheld = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // 태블릿은 가볍게 그린다
@@ -51,7 +51,8 @@ const floors = buildMap(scene);
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
 const nav = createNav(floors);
-const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)), colliders);
+const walkable = nav.reachable(CONFIG.spawn);
+const pickups = createPickups(scene, roomSpots(floors, walkable), colliders, centerSpots(floors, walkable));
 
 // 경기 참가자. role: 'solo'(혼자 연습) | 'host'(선생님: 계산과 관전) | 'guest'(학생: 조작과 표시)
 let role = 'solo';
@@ -756,6 +757,7 @@ function buildFighters(list, myIndex) {
   timeLeft = CONFIG.matchTime;
   board = null;
   saveNote = '';
+  kitNoticed = false;
   matchNumber += 1;
   events = [];
   Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
@@ -785,6 +787,17 @@ function showTeam() {                                      // 경기 시작 때 
   const t = TEAMS[me.ch.team];
   intro.className = me.ch.team;
   intro.textContent = `${t.icon} 당신은 ${t.name}팀!`;
+  introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
+}
+let kitNoticed = false;
+function noticeKits() {                                     // 고정 구급키트가 나타난 순간 알린다(방장·학생 공통)
+  if (kitNoticed || !teamMode || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
+  kitNoticed = true;
+  const intro = document.getElementById('teamIntro');
+  clearTimeout(introTimer);
+  intro.className = me.ch.team;
+  intro.textContent = '⛑️ 층마다 가운데에 구급키트 등장!';
+  intro.hidden = false;
   introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
 }
 
@@ -937,6 +950,7 @@ function updateHud() {
     f.bar.style.transform = `translate(${((screen.x + 1) / 2) * window.innerWidth}px, ${((1 - screen.y) / 2) * window.innerHeight}px)`;
     f.bar.lastChild.firstChild.style.width = `${(f.ch.hp / CONFIG.combat.maxHp) * 100}%`;
   }
+  noticeKits();
   const seconds = Math.ceil(timeLeft);
   setText(timerText, `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
   timerText.classList.toggle('hurry', seconds <= 30);

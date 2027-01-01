@@ -517,7 +517,7 @@ const CONFIG = {
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },
-  team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초)
+  team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 60 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },
@@ -4176,6 +4176,19 @@ function roomSpots(floors, walkable) {
   });
 }
 
+// 층마다 한가운데에서 가장 가까운 빈자리(사물이 있으면 바로 옆). 팀전 고정 구급키트 자리.
+function centerSpots(floors, walkable) {
+  return floors.map((floor) => {
+    const slabs = floor.colliders.filter((c) => c.type === 'slab');
+    const mid = (axis) => (Math.min(...slabs.map((c) => c.min[axis])) + Math.max(...slabs.map((c) => c.max[axis]))) / 2;
+    const x = mid('x'), z = mid('z');
+    const things = floor.colliders.filter((c) => c.type !== 'slab' && c.type !== 'ramp');
+    const far = (p) => Math.hypot(p.x - x, p.z - z);
+    return walkable.filter((p) => Math.abs(p.y - floor.baseY) < 0.1 && !things.some((c) => c.max.y > p.y + 0.05 && c.min.y < p.y + 1.4 &&
+      p.x + 0.5 > c.min.x && p.x - 0.5 < c.max.x && p.z + 0.5 > c.min.z && p.z - 0.5 < c.max.z)).sort((a, b) => far(a) - far(b))[0];
+  }).filter(Boolean);
+}
+
 function badge(kind) {                                      // 큰 그림과 이름표
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 320;
@@ -4267,12 +4280,13 @@ function wallModel(axis) {
 }
 
 // solids: 몸과 눈덩이를 막는 상자 목록(눈 방벽이 여기에 들어갔다 나온다)
-function createPickups(scene, spots, solids) {
+function createPickups(scene, spots, solids, centers = []) {
   const cfg = CONFIG.pickup;
   const badges = {};
   const boxes = [];                                          // 바닥에 놓인 아이템
   const traps = [];
   let clock = 0, nextId = 1, age = 0, kinds = KINDS;
+  let dropIn = 0;                                            // 고정 구급키트까지 남은 시간(0이면 없음)
 
   function addBox(id, kind, x, y, z) {
     const mesh = new THREE.Sprite(badges[kind] || (badges[kind] = badge(kind)));
@@ -4325,7 +4339,7 @@ function createPickups(scene, spots, solids) {
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
     spots.forEach((list) => {
-      if (!list.length || boxes.filter((b) => Math.abs(b.y - list[0].y) < 1).length >= cfg.most) return;
+      if (!list.length || boxes.filter((b) => !b.fixed && Math.abs(b.y - list[0].y) < 1).length >= cfg.most) return;
       let p;
       for (let tries = 0; tries < 20; tries++) {
         p = list[Math.floor(Math.random() * list.length)];
@@ -4337,6 +4351,7 @@ function createPickups(scene, spots, solids) {
 
   function reset(team = false) {
     kinds = team ? TEAM_KINDS : KINDS;
+    dropIn = team ? CONFIG.team.kitDrop : 0;
     while (boxes.length) removeAt(boxes, 0);
     while (traps.length) removeAt(traps, 0);
     clock = 0;
@@ -4348,6 +4363,9 @@ function createPickups(scene, spots, solids) {
   function update(dt, fighters, onEvent) {
     clock -= dt;
     if (clock <= 0) { spawn(); clock += cfg.every; }
+    if (dropIn > 0 && (dropIn -= dt) <= 0) {                // 층마다 동시에, 한 번만
+      for (const p of centers) { addBox(nextId++, 'kit', p.x, p.y, p.z); boxes[boxes.length - 1].fixed = true; }
+    }
     for (const f of fighters) {
       const { ch } = f;
       for (const key of Object.keys(ch.fx)) ch.fx[key] = Math.max(0, ch.fx[key] - dt);
@@ -5402,7 +5420,8 @@ const floors = buildMap(scene);
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
 const nav = createNav(floors);
-const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)), colliders);
+const walkable = nav.reachable(CONFIG.spawn);
+const pickups = createPickups(scene, roomSpots(floors, walkable), colliders, centerSpots(floors, walkable));
 
 // 경기 참가자. role: 'solo'(혼자 연습) | 'host'(선생님: 계산과 관전) | 'guest'(학생: 조작과 표시)
 let role = 'solo';
@@ -6107,6 +6126,7 @@ function buildFighters(list, myIndex) {
   timeLeft = CONFIG.matchTime;
   board = null;
   saveNote = '';
+  kitNoticed = false;
   matchNumber += 1;
   events = [];
   Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
@@ -6136,6 +6156,17 @@ function showTeam() {                                      // 경기 시작 때 
   const t = TEAMS[me.ch.team];
   intro.className = me.ch.team;
   intro.textContent = `${t.icon} 당신은 ${t.name}팀!`;
+  introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
+}
+let kitNoticed = false;
+function noticeKits() {                                     // 고정 구급키트가 나타난 순간 알린다(방장·학생 공통)
+  if (kitNoticed || !teamMode || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
+  kitNoticed = true;
+  const intro = document.getElementById('teamIntro');
+  clearTimeout(introTimer);
+  intro.className = me.ch.team;
+  intro.textContent = '⛑️ 층마다 가운데에 구급키트 등장!';
+  intro.hidden = false;
   introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
 }
 
@@ -6288,6 +6319,7 @@ function updateHud() {
     f.bar.style.transform = `translate(${((screen.x + 1) / 2) * window.innerWidth}px, ${((1 - screen.y) / 2) * window.innerHeight}px)`;
     f.bar.lastChild.firstChild.style.width = `${(f.ch.hp / CONFIG.combat.maxHp) * 100}%`;
   }
+  noticeKits();
   const seconds = Math.ceil(timeLeft);
   setText(timerText, `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
   timerText.classList.toggle('hurry', seconds <= 30);
