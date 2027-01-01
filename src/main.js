@@ -140,6 +140,14 @@ const keys = new Set();
 let jumpQueued = false;
 let clicked = false;
 let paused = false;
+const dash = { left: 0, cooldown: 0 };                      // 실제 시간(초) 기준
+
+function startDash() {
+  if (paused || winner || dash.cooldown > 0 || player.hp <= 0) return;
+  dash.left = CONFIG.dash.time;
+  dash.cooldown = CONFIG.dash.cooldown;
+  audio.play('dash');
+}
 const pauseScreen = document.getElementById('pause');
 
 function setPaused(value) {
@@ -164,6 +172,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') { setPaused(false); restart(); }
   if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
   if (e.code === 'KeyT' && !paused) moveDummy();
+  if (e.code.startsWith('Shift') && !e.repeat) startDash();
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -184,13 +193,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// 마우스 휠로 시야 거리 조절
-let zoom = 1;
 const offset = new THREE.Vector3();
-window.addEventListener('wheel', (e) => {
-  const { min, max, step } = CONFIG.camera.zoom;
-  zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * step, min, max);
-}, { passive: true });
 
 // 조준 고리는 마우스 바로 아래의 바닥·책상·상대 위에 놓인다.
 const raycaster = new THREE.Raycaster();
@@ -202,7 +205,7 @@ function updateAim() {
   if (!found) return;
   aim = found;
   const beaker = !found.onTarget && gimmicks.beakerAt(found.mark);   // 비커를 가리키면 비커 높이로 던진다
-  if (beaker) aim.point.set(beaker.pos.x, beaker.pos.y + 0.2, beaker.pos.z);
+  if (beaker) aim.point = { x: beaker.pos.x, y: beaker.pos.y + 0.2, z: beaker.pos.z };
   aimRing.position.set(aim.mark.x, aim.mark.y + 0.05, aim.mark.z);
   aimRing.material.color.set(aim.onTarget ? 0xff4d4d : beaker ? 0x7ddc3a : 0xffffff);
 }
@@ -246,6 +249,7 @@ function updateThrow(fighter, dt) {
 function updateCharacter(ch, inputX, inputZ, jump, dt, pace = 1) {
   ch.stun = Math.max(0, ch.stun - dt);
   ch.invulnerable = Math.max(0, ch.invulnerable - dt);
+  if (ch.frozen) return;                                    // 얼어붙으면 그 자리에 고정
   const { throwTime, stopTime } = CONFIG.combat;           // 이동사격 불가: 던지는 순간에만 멈춤
   if (ch.throwing > throwTime - stopTime) { inputX = 0; inputZ = 0; jump = false; }
   if (ch.stun > 0 || ch.hp <= 0) {                        // 밀려나는 중
@@ -278,7 +282,9 @@ function update(dt) {
   if (clicked && !winner) startThrow(fighters[0], aim && aim.point);
   if (order.target) startThrow(fighters[1], order.target);
   clicked = false;
-  updateCharacter(player, dx, dz, jumpQueued, dt);         // 던지기를 먼저 정해야 같은 순간에 멈춘다
+  dash.left = Math.max(0, dash.left - dt / CONFIG.gameSpeed);
+  dash.cooldown = Math.max(0, dash.cooldown - dt / CONFIG.gameSpeed);
+  updateCharacter(player, dx, dz, jumpQueued, dt, dash.left > 0 ? CONFIG.dash.boost : 1);         // 던지기를 먼저 정해야 같은 순간에 멈춘다
   updateCharacter(dummy, order.x, order.z, order.jump, dt, CONFIG.bot.speed);
   jumpQueued = false;
   fighters.forEach((f) => updateThrow(f, dt));
@@ -307,6 +313,7 @@ function restart() {
   bot.reset();
   combat.clear();
   gimmicks.reset();
+  dash.left = dash.cooldown = 0;
   ice.reset();
   popups.splice(0).forEach((p) => p.el.remove());
   shake = 0;
@@ -354,7 +361,15 @@ const bars = [dummy].map((ch) => {
 });
 const screen = new THREE.Vector3();
 
+const dashBox = document.getElementById('dash');
+const dashFill = document.getElementById('dashFill');
+const dashText = document.getElementById('dashText');
+
 function updateHud() {
+  const active = dash.left > 0;
+  dashBox.className = active ? 'active' : dash.cooldown > 0 ? '' : 'ready';
+  dashText.textContent = active ? `대시 중 ${Math.ceil(dash.left)}초` : dash.cooldown > 0 ? `대시 ${Math.ceil(dash.cooldown)}초 뒤` : '대시 준비 (Shift)';
+  dashFill.style.width = `${active ? (dash.left / CONFIG.dash.time) * 100 : (1 - dash.cooldown / CONFIG.dash.cooldown) * 100}%`;
   hpText.textContent = player.hp;
   const ratio = player.hp / CONFIG.combat.maxHp;
   hpFill.style.width = hpTrail.style.width = `${ratio * 100}%`;   // 흰 잔상은 천천히 따라 줄어든다
@@ -383,7 +398,7 @@ const target = new THREE.Vector3();
 
 function updateCamera(dt) {
   focus.lerp(player.pos, 1 - Math.exp(-CONFIG.camera.followSpeed * dt));
-  offset.copy(CONFIG.camera.offset).multiplyScalar(zoom);
+  offset.copy(CONFIG.camera.offset);
   camera.position.copy(target.copy(focus).add(offset));
   camera.lookAt(focus);
   camera.position.x += (Math.random() - 0.5) * shake;       // 맞았을 때 화면 흔들림

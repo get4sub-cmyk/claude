@@ -28,7 +28,7 @@ export function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = 
       mesh.add(ring);
     }
     scene.add(mesh);
-    return { mesh, home: { x, z }, x, z, vx: 0, vz: 0 };
+    return { mesh, home: { x, z }, x, z, vx: 0, vz: 0, hush: 0 };
   });
 
   const beakers = LAB.beakers.map(([x, z], i) => {
@@ -72,7 +72,7 @@ export function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = 
   // 눈덩이가 부서진 자리 근처의 비커가 깨진다.
   function impact(point) {
     for (const k of beakers) {
-      if (Math.hypot(point.x - k.pos.x, point.z - k.pos.z) < 1.55 && Math.abs(point.y - k.pos.y - 0.2) < 0.9) breakBeaker(k);
+      if (Math.hypot(point.x - k.pos.x, point.z - k.pos.z) < 0.6 && Math.abs(point.y - k.pos.y - 0.2) < 0.9) breakBeaker(k);
     }
   }
 
@@ -91,6 +91,7 @@ export function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = 
   };
 
   function updateBasketball(b, dt, characters, snowballs) {
+    b.hush -= dt;
     const speed = Math.hypot(b.vx, b.vz);
     if (speed < 0.8) {                                          // 멈추지 않고 계속 굴러다닌다
       const angle = Math.random() * Math.PI * 2;
@@ -128,7 +129,10 @@ export function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = 
       }
       b.vx = nx * (closing + 1.5);
       b.vz = nz * (closing + 1.5);
-      onBounce(b);
+      const ox = ch.pos.x + nx * reach, oz = ch.pos.z + nz * reach;
+      if (!blocked(ox, oz)) { b.x = ox; b.z = oz; }              // 공을 몸 밖으로 빼낸다
+      else { ch.pos.x -= nx * (reach - d); ch.pos.z -= nz * (reach - d); b.vx = b.vz = 0; }   // 벽에 낀 공은 캐릭터가 비켜선다
+      if (b.hush <= 0) { onBounce(b); b.hush = 0.3; }
     }
   }
 
@@ -138,6 +142,13 @@ export function createGimmicks(scene, colliders, onBreak = () => {}, onBounce = 
       if (k.broken > 0) { k.broken -= dt; continue; }
       const touched = characters.some((ch) => Math.hypot(ch.pos.x - k.pos.x, ch.pos.z - k.pos.z) < 0.55 && Math.abs(ch.pos.y - k.pos.y) < 0.35);
       if (touched) breakBeaker(k);                              // 책상에 올라 건드려도 깨진다
+      for (const s of snowballs) {                              // 날아가는 눈덩이에 직접 맞으면 깨진다
+        const p = s.mesh.position;
+        if (k.broken <= 0 && Math.hypot(p.x - k.pos.x, p.z - k.pos.z) < 0.45 && Math.abs(p.y - k.pos.y - 0.2) < 0.45) {
+          breakBeaker(k);
+          s.left = 0;
+        }
+      }
     }
     for (let i = puddles.length - 1; i >= 0; i--) {
       const p = puddles[i];

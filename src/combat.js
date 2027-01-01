@@ -67,8 +67,9 @@ export function createCombat(scene, onEvent = () => {}) {
 
   const hitsSolid = (p, colliders) => {
     const r = CONFIG.combat.ballRadius;
+    const low = (c) => (c.type === 'labTable' ? 0.06 : r);     // 실험대 위의 비커까지 눈이 닿게
     return colliders.some((c) => c.type !== 'ramp' &&
-      p.x + r > c.min.x && p.x - r < c.max.x && p.y + r > c.min.y && p.y - r < c.max.y &&
+      p.x + r > c.min.x && p.x - r < c.max.x && p.y + r > c.min.y && p.y - low(c) < c.max.y &&
       p.z + r > c.min.z && p.z - r < c.max.z);
   };
 

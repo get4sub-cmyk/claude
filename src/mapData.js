@@ -175,7 +175,7 @@ export const FLOORS = [
       { type: 'computer', x: 0.4, z: -11.4 },
       { type: 'computer', x: 10, z: -11.4 },
       { type: 'sofa', x: 10.8, z: -1.8 },
-      { type: 'cart', x: 8.6, z: 0.8 },
+      { type: 'cart', x: 10.6, z: -3.9 },
       { type: 'plant', x: 15.4, z: -5 },
       // 복도
       { type: 'locker', x: -27.55, z: 5 },
@@ -345,7 +345,7 @@ const fourth = {
     ...desksAt([0.5, 4, 7.5, 10.5], [-6, -3, 0]), ...types([
       ['hoop', -11, -11.3], ['vault', -17, -9], ['vault', -4.5, -9.8], ['mat', -17.5, -2], ['mat', -17.5, -4.2], ['mat', -4, -1],
       ['balls', -18.5, 0.6], ['cone', -14, -2], ['cone', -8, -7], ['cone', -8, -1], ['bench', -11, 0.6],
-      ['teacher', 5, -9.8], ['plant', 11.45, 1.4], ['plant', -27.2, 2.8], ['trophy', -12, 7.4], ['bench', -6, 7.4], ['sink', 5, 7.35],
+      ['teacher', 5, -9.8], ['plant', 11.45, 1.4], ['plant', -27.2, 2.8], ['trophy', -12, 7.4], ['bench', -8, 7.4], ['sink', 5, 7.35],
       ['water', 13, 7.4], ['locker', -27.55, 5], ['locker', 19.55, 5],
     ]),
   ],
@@ -422,8 +422,8 @@ fourth.windows = [...sideWindows, ...corridorWindows([-12.4, -8.6, -2.2, 3.4, 6]
 // ---- 교실 특징 사물
 const add = (floor, list) => floor.props.push(...list.map(([type, x, z]) => ({ type, x, z })));
 add(FLOORS[0], [
-  ['globe', -6, -9.8], ['medicine', -15.8, 0.9],                                     // 1-1
-  ['globe', 1, -9.8], ['boxes', 13.2, 0.8],                                          // 1-2
+  ['globe', -6, -9.8],                                                              // 1-1
+  ['globe', 1, -9.8], ['boxes', 14.8, -10.3],                                          // 1-2
   ['piano', -14.5, 20.8], ['speaker', -19.2, 9.6], ['speaker', -3, 9.6], ['drum', -6, 20.8], ['drum', -4.8, 20.6],   // 음악실
   ['globe', -0.9, 14.8], ['medicine', 3, 21.4], ['medicine', 8, 21.4], ['skeleton', 11.2, 20.5],                     // 과학실
   ['medicine', 15, 21.4], ['medicine', 16.6, 21.4], ['screen', 17.6, 10], ['plant', 19.2, 14],                       // 보건실
@@ -445,6 +445,6 @@ add(third, [
 add(fourth, [
   ['globe', 1, -9.8], ['bookshelf', 11.4, -8],                                                                        // 4-1
   ['piano', -11, 11], ['speaker', -19.2, 10], ['speaker', -3, 10], ['drum', -5, 20.5],                                // 음악 연습실
-  ['boxes', -0.8, 9.6], ['boxes', -0.8, 21.2], ['boxes', 10.8, 9.6], ['vault', 1.5, 21], ['mat', 8, 21],              // 창고
-  ['vending', 12.7, 21.3], ['vending', 14, 21.3], ['sofa', 19.3, 16], ['tv', 16, 9],                                  // 휴게실
+  ['boxes', -0.8, 9.6], ['boxes', -0.8, 21.2], ['boxes', 10.8, 14], ['vault', 1.5, 21], ['mat', 8, 21],              // 창고
+  ['vending', 12.7, 21.3], ['vending', 14, 21.3], ['sofa', 19.3, 16], ['tv', 18.8, 9],                                  // 휴게실
 ]);

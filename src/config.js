@@ -38,7 +38,9 @@ export const CONFIG = {
     puddleRadius: 1.7, puddleTime: 6, respawn: 12, slow: 0.5,
   },
 
-  camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, zoom: { min: 0.7, max: 1.7, step: 0.1 }, followSpeed: 6 },
+  dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
+
+  camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },
 
   prop: {
     desk:    { w: 1.4, d: 0.9, h: 0.8 },

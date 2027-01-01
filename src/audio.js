@@ -131,6 +131,7 @@ export function createAudio() {
     shatter: (v) => { noise('highpass', 5000, 1500, 0.45, v); [2100, 2800, 3500].forEach((f, i) => tone('triangle', f, f * 0.7, 0.18, 0.4 * v, i * 0.05)); },
     glass: (v) => { noise('highpass', 6000, 3000, 0.3, 0.8 * v); [3200, 4100].forEach((f, i) => tone('triangle', f, f * 0.8, 0.12, 0.35 * v, i * 0.04)); },
     bounce: (v) => tone('sine', 180, 90, 0.12, 0.7 * v),
+    dash: (v) => { noise('bandpass', 300, 3000, 0.35, 0.8 * v); tone('sawtooth', 200, 800, 0.25, 0.25 * v); },
     empty: (v) => tone('square', 140, 120, 0.07, 0.25 * v),
     win: (v) => [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.25, 0.6 * v, i * 0.14)),
     lose: (v) => [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f, 0.3, 0.6 * v, i * 0.18)),
