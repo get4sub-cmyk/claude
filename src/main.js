@@ -59,6 +59,15 @@ scene.add(aimRing);
 const keys = new Set();
 let jumpQueued = false;
 let clicked = false;
+let paused = false;
+const pauseScreen = document.getElementById('pause');
+
+function setPaused(value) {
+  paused = value;
+  pauseScreen.style.display = paused ? 'grid' : 'none';
+  jumpQueued = false;
+  clicked = false;
+}
 const pointer = new THREE.Vector2();
 
 window.addEventListener('keydown', (e) => {
@@ -68,10 +77,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space') {
     e.preventDefault();
-    if (!e.repeat) jumpQueued = true;
+    if (!e.repeat && !paused) jumpQueued = true;
   }
-  if (e.code === 'KeyR') restart();
-  if (e.code === 'KeyT') moveDummy();
+  if (e.code === 'KeyR') { setPaused(false); restart(); }
+  if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
+  if (e.code === 'KeyT' && !paused) moveDummy();
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -80,7 +90,7 @@ window.addEventListener('blur', () => keys.clear());
 const place = (e) => pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
 window.addEventListener('pointermove', place);
 window.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || paused) return;
   place(e);
   clicked = true;
 });
@@ -272,13 +282,14 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
   last = now;
   updateAim();
-  pending += dt;
+  const step = paused ? 0 : dt * CONFIG.gameSpeed;
+  pending += step;
   while (pending >= CONFIG.fixedStep) {                 // 물리는 고정 간격으로
     update(CONFIG.fixedStep);
     pending -= CONFIG.fixedStep;
   }
-  characters.forEach((c) => drawCharacter(c, groundBelow(c.pos, colliders), dt));
-  updateCamera(dt);
+  characters.forEach((c) => drawCharacter(c, groundBelow(c.pos, colliders), step));
+  updateCamera(step);
   updateFloors();
   updateHud();
   renderer.render(scene, camera);

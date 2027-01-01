@@ -159,7 +159,7 @@ export function createBot(nav, colliders) {
   let s;
   const between = ([a, b]) => a + Math.random() * (b - a);
   function reset() {
-    s = { wait: cfg.startDelay, think: 0, path: [], next: 0.5, side: 1, sideTime: 1, last: null, stuckTime: 0 };
+    s = { wait: cfg.startDelay, think: 0, path: [], next: 0.5, side: 1, sideTime: 1, last: null, stuckTime: 0, seen: 0, hp: null, goal: null, goalTime: 0 };
   }
   reset();
 
@@ -169,14 +169,30 @@ export function createBot(nav, colliders) {
     if (s.wait > 0) { s.wait -= dt; return out; }
     const distance = Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z);
 
+    if (s.hp !== null && me.hp < s.hp) s.seen = cfg.memory;   // 맞으면 바로 알아챈다
+    s.hp = me.hp;
+    s.seen = Math.max(0, s.seen - dt);
+    s.goalTime -= dt;
     s.think -= dt;
     if (s.think <= 0) {
       s.think = cfg.think;
       s.visible = Math.abs(foe.pos.y - me.pos.y) < 3 && canSee(me.pos, foe.pos, colliders);
-      s.path = nav.findPath(me.pos, foe.pos);
+      if (s.visible && distance < cfg.sight) s.seen = cfg.memory;
+      if (s.seen > 0) {                                     // 추적
+        s.goal = null;
+        s.path = nav.findPath(me.pos, foe.pos);
+      } else {                                              // 배회: 상대 주변 어딘가를 기웃거린다
+        if (!s.goal || s.goalTime <= 0 || Math.hypot(s.goal.x - me.pos.x, s.goal.z - me.pos.z) < 1) {
+          const angle = Math.random() * Math.PI * 2, r = Math.random() * cfg.wander;
+          s.goal = { x: foe.pos.x + Math.cos(angle) * r, y: foe.pos.y, z: foe.pos.z + Math.sin(angle) * r };
+          s.goalTime = 5;
+        }
+        s.path = nav.findPath(me.pos, s.goal);
+        if (!s.path.length) s.goal = null;
+      }
     }
 
-    if (s.visible && distance < cfg.keepNear + 2) {        // 보이고 가까우면 좌우로 움직이며 견제
+    if (s.seen > 0 && s.visible && distance < cfg.keepNear + 2) {        // 보이고 가까우면 좌우로 움직이며 견제
       s.sideTime -= dt;
       if (s.sideTime <= 0) { s.side = -s.side; s.sideTime = 0.6 + Math.random(); }
       const ux = (foe.pos.x - me.pos.x) / (distance || 1), uz = (foe.pos.z - me.pos.z) / (distance || 1);

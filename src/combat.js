@@ -61,7 +61,7 @@ export function createCombat(scene) {
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
     mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
     scene.add(mesh);
-    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, life: CONFIG.combat.ballLife });
+    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange });
     return true;
   }
 
@@ -95,11 +95,11 @@ export function createCombat(scene) {
   function update(dt, colliders, characters) {
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
-      b.life -= dt;
       // 빠른 눈덩이가 얇은 벽을 건너뛰지 않도록 나눠서 이동한다.
       const count = Math.max(1, Math.ceil(CONFIG.combat.ballSpeed * dt / 0.15));
       let hit = false;
-      for (let s = 0; s < count && !hit; s++) {
+      for (let s = 0; s < count && !hit && b.left > 0; s++) {
+        b.left -= CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.x += b.dir.x * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
@@ -107,7 +107,7 @@ export function createCombat(scene) {
         if (target) damage(target, b.dir);
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }
-      if (hit || b.life <= 0) {
+      if (hit || b.left <= 0) {                    // 맞았거나 사거리 끝
         splash(b.mesh.position, hit ? 10 : 4);
         scene.remove(b.mesh);
         balls.splice(i, 1);
