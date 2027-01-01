@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { buildMap } from './map.js';
 import { stepBody, groundBelow } from './physics.js';
 import { createCharacter, drawCharacter } from './entities.js';
-import { createCombat, createWeapon, updateWeapon } from './combat.js';
+import { createCombat, createWeapon, updateWeapon, BALL_STYLES } from './combat.js';
 import { findAim, throwDirection } from './aim.js';
 import { createNav, createBot } from './bot.js';
 import { createAudio } from './audio.js';
@@ -17,6 +17,7 @@ import { createMinimap } from './minimap.js';
 import { rankPlayers, AWARD_KEYS } from './score.js';
 import { createResults } from './results.js';
 import { POWERS, roomSpots, createPickups } from './pickups.js';
+import { lookOf } from './items.js';
 
 const handheld = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // 태블릿은 가볍게 그린다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -50,7 +51,7 @@ const floors = buildMap(scene);
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
 const nav = createNav(floors);
-const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)));
+const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)), colliders);
 
 // 경기 참가자. role: 'solo'(혼자 연습) | 'host'(선생님: 계산과 관전) | 'guest'(학생: 조작과 표시)
 let role = 'solo';
@@ -134,6 +135,8 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     popup(mine ? 'popup mine' : 'popup', `-${extra || CONFIG.combat.damage}`, x, y, z);
   } else if (kind === 'full') {
     if (mine) popup('popup note', '체력이 가득해요', x, y, z);
+  } else if (kind === 'nowall') {
+    if (mine) popup('popup note', '여기에는 못 세워요', x, y, z);
   } else if (kind === 'giant') audio.play('reload', mine ? 1 : volumeAt(at));
   else if (kind === 'pickup') { if (mine) audio.play('reload'); }
   else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
@@ -500,8 +503,9 @@ function botUses(f, foe, dt) {
   f.itemAge += dt;
   if (f.itemAge < 3) return false;
   if (f.item === 'heal') return f.ch.hp <= 60;
+  if (f.item === 'power' && f.ch.power > 0) return false;
   const gap = Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z);
-  return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (f.item === 'banana' || f.item === 'glue' ? 5 : 8);
+  return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall'].includes(f.item) ? 5 : 8);
 }
 
 function update(dt) {
@@ -511,7 +515,7 @@ function update(dt) {
   itemQueued = false;
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
-    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent);
+    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent, characters);
     gather(f, order.hold && !winner, dt);
     if (order.target) startThrow(f, order.target);          // 던지기를 먼저 정해야 같은 순간에 멈춘다
     f.dash.left = Math.max(0, f.dash.left - dt / CONFIG.gameSpeed);
@@ -566,7 +570,7 @@ function freezeFallen() {                                   // 밀려난 뒤 땅
       for (const key of Object.keys(ch.fx)) ch.fx[key] = 0;
       ch.aura.visible = ch.goo.visible = false;
       ch.giant = false;
-      ch.charge = 0;
+      ch.charge = ch.power = 0;
       if (ch.big) ch.big.visible = false;
       ice.start(ch);
       audio.play('freeze', volumeAt(ch.pos));
@@ -588,11 +592,11 @@ const snapshot = () => ({
   type: 'state',
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
-    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge].map(round2)),
+    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power].map(round2)),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.item),                          // 가진 아이템
   p: pickups.snapshot(),
-  b: combat.balls.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
+  b: combat.balls.map(({ mesh, style }) => [...[mesh.position.x, mesh.position.y, mesh.position.z].map(round2), BALL_STYLES.indexOf(style)]),
   g: gimmicks.snapshot(),
   w: winner ? fighters.indexOf(winner) : -1,
   c: round2(timeLeft),
@@ -604,7 +608,8 @@ function receiveState(data) {
   if (data.type !== 'state' || data.f.length !== fighters.length) return;
   data.f.forEach((v, i) => {
     const f = fighters[i];
-    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow, giant, charge] = v;
+    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow, giant, charge, power] = v;
+    f.ch.power = power;
     Object.assign(f.ch, { giant: !!giant, charge });
     Object.assign(f.ch.fx, { shield, range, speed, slow });
     f.item = data.h[i];
@@ -673,12 +678,15 @@ function buildFighters(list, myIndex) {
   fighters = list.map((entry, i) => {
     const ch = createCharacter(entry.color, entry.spawn, entry.wear);
     scene.add(ch.group, ch.shadow);
+    const look = lookOf(entry.wear);
+    ch.ball = look.ball || '';
     let bar = null;
-    if (i !== myIndex) {
+    if (i !== myIndex || look.tag) {                      // 꾸민 이름표는 내 것도 보인다
       bar = document.createElement('div');
-      bar.className = 'tag';
+      bar.className = i === myIndex ? 'tag self' : 'tag';
       const label = document.createElement('span');
       label.textContent = entry.name;
+      if (look.tag) label.className = `nm nm-${look.tag}`;
       const gauge = document.createElement('div');
       gauge.className = 'bar';
       gauge.appendChild(document.createElement('i'));
@@ -804,7 +812,7 @@ function updateItemBox({ item, ch }) {                      // 아이템 칸과 
   document.getElementById('itemButton').textContent = power ? power.icon : '템';
   const snow = ch.giant ? '⛄ 거대 눈덩이! ' + (touch.enabled ? '❄️로 굴리기' : '클릭해서 굴리기')
     : ch.charge > CONFIG.giant.show ? `⛄ 눈 모으는 중 ${Math.round((ch.charge / CONFIG.giant.charge) * 100)}%` : '';
-  setText(effectText, [snow, ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
+  setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
     .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`)].filter(Boolean).join(' · '));
 }
 

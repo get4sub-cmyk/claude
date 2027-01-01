@@ -1,9 +1,11 @@
 // 대기실에서 여는 화면: 상점, 내 비밀번호, 학생 관리(선생님)
 import { portrait } from './portrait.js';
+import { ITEM_LOOKS } from './items.js';
 import { AWARD_KEYS } from './score.js';
 import { AWARD_ABOUT } from './results.js';
 
-const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', ball: '눈덩이 꾸미기', name: '이름표 꾸미기' };
+const NEED_NAMES = { hit: '타격상', win: '승리상' };
 const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
@@ -55,11 +57,13 @@ export function createPanels({ rpc, auth, me, changed }) {
     const card = (item, price) => {
       const { slot } = item;
       const li = tag('li');
-      const face = tag('img');
+      const deco = slot === 'ball' || slot === 'name';      // 눈덩이·이름표는 그림 대신 견본
+      const look = deco ? ITEM_LOOKS[item.id] || {} : null;
+      const face = !deco ? tag('img') : slot === 'ball' ? tag('i', undefined, `ballDemo ball-${look.ball}`)
+        : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
       const trial = { ...worn, [slot]: item.id };
       if (slot === 'hat' || slot === 'hair' || slot === 'shirt') delete trial.pajama;
-      face.src = portrait(color, false, trial, SLOT_VIEWS[slot]);
-      face.alt = '';
+      if (!deco) { face.src = portrait(color, false, trial, SLOT_VIEWS[slot]); face.alt = ''; }
       li.append(face, tag('b', item.name));
       if (price) li.append(tag('small', `${item.price}덩이`));
       if (worn[slot] === item.id) {
@@ -71,7 +75,10 @@ export function createPanels({ rpc, auth, me, changed }) {
         const buy = button('구매', () => {
           if (window.confirm(`${item.name}을(를) ${item.price}덩이에 살까요?`)) act('shop_buy', { p_item: item.id });
         });
-        buy.disabled = data.dung < item.price;
+        const got = (data.awards || {})[item.need] || 0;
+        const locked = !!item.need && got < item.count;
+        buy.disabled = locked || data.dung < item.price;
+        if (locked) li.append(tag('small', `🔒 ${NEED_NAMES[item.need]} ${got}/${item.count}번`));
         li.append(buy);
       }
       return li;
@@ -89,7 +96,8 @@ export function createPanels({ rpc, auth, me, changed }) {
       button(title, () => { tab = key; run('shop', drawShop); }, key === tab ? 'on' : '')));
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
-    $('shopShelf').replaceChildren(tabs, ...hint, list);
+    const need = { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.' }[tab];
+    $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 
   // 산 물건만 모아 갈아입는다.

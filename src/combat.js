@@ -16,12 +16,35 @@ function lump(parent, geometry, material, w, h, d, x, y, z) {
 }
 
 // 귀여운 똥 모양 눈덩이: 3단으로 쌓고 끝을 뾰족하게, 눈 두 개
-export function createSnowball() {
+// style: 꾸미기 이름(없으면 흰 눈), 'power'는 강화 눈덩이
+const BALL_COLORS = { pink: 0xff9ecb, mint: 0x8ff0cf, gold: 0xffd23f, star: 0xfff3a8, heart: 0xffc2d6, power: 0xff5a36 };
+const RAINBOW = [0xff6b6b, 0xffb347, 0xffe35a, 0x7be07b, 0x6fc3f0, 0xb89cff];
+export const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power'];
+const tints = {};
+const tint = (color) => tints[color] || (tints[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.45, emissive: color, emissiveIntensity: 0.3 }));
+const marks = {};
+function mark(text, color) {                                // 꼬리에 날리는 무늬
+  const key = text + color;
+  if (marks[key]) return marks[key];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d');
+  g.font = '56px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+  g.fillText(text, 32, 36);
+  return (marks[key] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false }));
+}
+const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36] };
+
+export function createSnowball(style = '') {
   const group = new THREE.Group();
-  lump(group, snowSphere, snowWhite, 0.52, 0.24, 0.52, 0, -0.12, 0);
-  lump(group, snowSphere, snowWhite, 0.4, 0.22, 0.4, 0.02, 0.02, 0);
-  lump(group, snowSphere, snowWhite, 0.27, 0.18, 0.27, -0.01, 0.14, 0);
-  lump(group, snowTip, snowWhite, 0.13, 0.17, 0.13, 0.03, 0.27, 0);
+  const color = (i) => style === 'rainbow' ? tint(RAINBOW[i]) : BALL_COLORS[style] ? tint(BALL_COLORS[style]) : snowWhite;
+  lump(group, snowSphere, color(0), 0.52, 0.24, 0.52, 0, -0.12, 0);
+  lump(group, snowSphere, color(2), 0.4, 0.22, 0.4, 0.02, 0.02, 0);
+  lump(group, snowSphere, color(3), 0.27, 0.18, 0.27, -0.01, 0.14, 0);
+  lump(group, snowTip, color(5), 0.13, 0.17, 0.13, 0.03, 0.27, 0);
   for (const s of [-1, 1]) lump(group, snowSphere, snowEye, 0.06, 0.09, 0.05, s * 0.08, 0.03, 0.2);
   return group;
 }
@@ -83,16 +106,32 @@ export function createCombat(scene, onEvent = () => {}) {
     }
   }
 
+  function trail(position, style) {                        // 꾸민 눈덩이의 꼬리
+    const shape = style === 'rainbow' ? ['●', RAINBOW[Math.floor(Math.random() * RAINBOW.length)]] : TRAILS[style];
+    if (!shape) return;
+    const mesh = new THREE.Sprite(mark(...shape));
+    mesh.scale.setScalar(0.28);
+    mesh.position.copy(position);
+    mesh.position.x += (Math.random() - 0.5) * 0.3;
+    mesh.position.y += (Math.random() - 0.5) * 0.3;
+    mesh.position.z += (Math.random() - 0.5) * 0.3;
+    scene.add(mesh);
+    bits.push({ mesh, life: 0.3, float: true, vel: new THREE.Vector3() });
+  }
+
   // dir은 수평 방향(길이 1)
   function fire(owner, weapon, dir) {
     if (weapon.ammo <= 0 || weapon.cooldown > 0 || owner.stun > 0 || owner.hp <= 0) return false;
     weapon.ammo -= 1;
     weapon.cooldown = CONFIG.combat.cooldown;
-    const mesh = createSnowball();
+    const strong = owner.power > 0;                   // 강화 눈덩이: 남은 발수만큼 피해 2배
+    if (strong) owner.power -= 1;
+    const style = strong ? 'power' : owner.ball || '';
+    const mesh = createSnowball(style);
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
-    mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
+    mesh.scale.setScalar(strong ? 1.6 : 1.3);         // 눈은 항상 카메라 쪽(+z)을 본다
     scene.add(mesh);
-    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange * (owner.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1) });
+    balls.push({ mesh, owner, style, age: 0, damage: CONFIG.combat.damage * (strong ? CONFIG.pickup.powerBoost : 1), dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange * (owner.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1) });
     return true;
   }
 
@@ -190,9 +229,11 @@ export function createCombat(scene, onEvent = () => {}) {
         b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
         const target = characters.find((ch) => ch !== b.owner && hitsCharacter(b.mesh.position, ch));
-        if (target) damage(target, b.dir, b.owner);
+        if (target) damage(target, b.dir, b.owner, b.damage);
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }
+      b.age += dt;
+      if (b.age > 0.03) { b.age = 0; trail(b.mesh.position, b.style); }
       if (hit || b.left <= 0) {                    // 맞았거나 사거리 끝
         onEvent('splash', null, b.mesh.position, hit ? 18 : 6);
         scene.remove(b.mesh);
@@ -207,7 +248,7 @@ export function createCombat(scene, onEvent = () => {}) {
     for (let i = bits.length - 1; i >= 0; i--) {
       const bit = bits[i];
       bit.life -= dt;
-      bit.vel.y -= CONFIG.gravity * dt;
+      if (!bit.float) bit.vel.y -= CONFIG.gravity * dt;
       bit.mesh.position.addScaledVector(bit.vel, dt);
       if (bit.life <= 0) { scene.remove(bit.mesh); bits.splice(i, 1); }
     }
@@ -215,14 +256,19 @@ export function createCombat(scene, onEvent = () => {}) {
 
   // 학생 화면: 방장이 보낸 위치에 눈덩이를 그린다.
   function mirror(list) {
-    while (ghosts.length < list.length) {
-      const mesh = createSnowball();
-      mesh.scale.setScalar(1.3);
-      scene.add(mesh);
-      ghosts.push({ mesh });
-    }
     for (const extra of ghosts.splice(list.length)) scene.remove(extra.mesh);
-    list.forEach((p, i) => ghosts[i].mesh.position.set(p[0], p[1], p[2]));
+    list.forEach((p, i) => {
+      const style = BALL_STYLES[p[3]] || '';
+      if (!ghosts[i] || ghosts[i].style !== style) {
+        if (ghosts[i]) scene.remove(ghosts[i].mesh);
+        const mesh = createSnowball(style);
+        mesh.scale.setScalar(style === 'power' ? 1.6 : 1.3);
+        scene.add(mesh);
+        ghosts[i] = { mesh, style };
+      }
+      ghosts[i].mesh.position.set(p[0], p[1], p[2]);
+      trail(ghosts[i].mesh.position, style);
+    });
   }
 
   function mirrorGiants(list) {

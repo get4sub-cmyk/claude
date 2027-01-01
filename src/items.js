@@ -96,6 +96,18 @@ export const ITEM_LOOKS = {
   shoes_green: { shoes: 0x46a758 },
   shoes_bunny: { shoes: 0xffffff, toe: 'bunny' },
   shoes_bear: { shoes: 0x9a6a3c, toe: 'bear' },
+  ball_pink: { ball: 'pink' },
+  ball_mint: { ball: 'mint' },
+  ball_gold: { ball: 'gold' },
+  ball_star: { ball: 'star' },
+  ball_heart: { ball: 'heart' },
+  ball_rainbow: { ball: 'rainbow' },
+  name_gold: { tag: 'gold' },
+  name_pink: { tag: 'pink' },
+  name_sky: { tag: 'sky' },
+  name_fire: { tag: 'fire' },
+  name_star: { tag: 'star' },
+  name_rainbow: { tag: 'rainbow' },
 };
 
 // 입은 물건 { 자리: 물건 } → 모양. 자리 순서대로 덧입힌다.

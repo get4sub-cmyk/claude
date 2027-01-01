@@ -9,6 +9,8 @@ export const POWERS = {
   range:  { icon: '🎯', name: '멀리 던지기', tip: '30초 동안 사거리 +50%', color: '#c7a6ff' },
   speed:  { icon: '⚡', name: '빨리 달리기', tip: '10초 동안 빨라짐', color: '#ffb347' },
   glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
+  wall:   { icon: '🧱', name: '눈 방벽', tip: '앞에 10초 동안 벽 세우기', color: '#bfe4ff' },
+  power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
 };
 const KINDS = Object.keys(POWERS);
 
@@ -91,7 +93,33 @@ function trapModel(kind) {
   return group;
 }
 
-export function createPickups(scene, spots) {
+const block = new THREE.BoxGeometry(1, 1, 1);
+const packedSnow = new THREE.MeshStandardMaterial({ color: 0xeef8ff, roughness: 0.9, emissive: 0x334455, emissiveIntensity: 0.25 });
+
+// axis: 벽이 길게 뻗는 쪽('x' 또는 'z')
+const wallSize = (axis) => {
+  const { wallLong, wallThick } = CONFIG.pickup;
+  return axis === 'x' ? [wallLong, wallThick] : [wallThick, wallLong];
+};
+function wallModel(axis) {
+  const group = new THREE.Group();
+  const [w, d] = wallSize(axis);
+  const high = CONFIG.pickup.wallHigh;
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 4; i++) {
+      const brick = new THREE.Mesh(block, packedSnow);
+      const along = (i - 1.5) * (CONFIG.pickup.wallLong / 4);
+      brick.scale.set(axis === 'x' ? CONFIG.pickup.wallLong / 4 - 0.04 : w, high / 3 - 0.04, axis === 'x' ? d : CONFIG.pickup.wallLong / 4 - 0.04);
+      brick.position.set(axis === 'x' ? along : 0, (row + 0.5) * (high / 3), axis === 'x' ? 0 : along);
+      brick.castShadow = true;
+      group.add(brick);
+    }
+  }
+  return group;
+}
+
+// solids: 몸과 눈덩이를 막는 상자 목록(눈 방벽이 여기에 들어갔다 나온다)
+export function createPickups(scene, spots, solids) {
   const cfg = CONFIG.pickup;
   const badges = {};
   const boxes = [];                                          // 바닥에 놓인 아이템
@@ -109,13 +137,42 @@ export function createPickups(scene, spots) {
     scene.add(mesh, ring);
     boxes.push({ id, kind, x, y, z, mesh, ring });
   }
-  function addTrap(id, kind, x, y, z, owner) {
-    const mesh = trapModel(kind);
+  function addTrap(id, kind, x, y, z, extra) {             // extra: 함정은 놓은 사람, 방벽은 뻗는 쪽
+    const wall = kind === 'wall';
+    const mesh = wall ? wallModel(extra) : trapModel(kind);
     mesh.position.set(x, y, z);
     scene.add(mesh);
-    traps.push({ id, kind, x, y, z, owner, mesh, life: cfg.trapTime });
+    const trap = { id, kind, x, y, z, mesh, owner: wall ? null : extra, axis: wall ? extra : '', life: wall ? cfg.wall : cfg.trapTime };
+    if (wall) {
+      const [w, d] = wallSize(extra);
+      trap.solid = { type: 'snow', min: new THREE.Vector3(x - w / 2, y, z - d / 2), max: new THREE.Vector3(x + w / 2, y + cfg.wallHigh, z + d / 2) };
+      solids.push(trap.solid);
+    }
+    traps.push(trap);
   }
-  const removeAt = (list, i) => { scene.remove(list[i].mesh); if (list[i].ring) scene.remove(list[i].ring); list.splice(i, 1); };
+  function removeAt(list, i) {
+    const { mesh, ring, solid } = list[i];
+    scene.remove(mesh);
+    if (ring) scene.remove(ring);
+    if (solid) solids.splice(solids.indexOf(solid), 1);
+    list.splice(i, 1);
+  }
+
+  // 바라보는 쪽에 방벽을 세울 자리. 사람과 겹치거나 진짜 벽 너머면 null.
+  function wallSpot(ch, ground, others) {
+    const dx = Math.sin(ch.facing), dz = Math.cos(ch.facing);
+    const alongX = Math.abs(dz) >= Math.abs(dx);            // 앞(z)을 보면 좌우(x)로 긴 벽
+    const x = ch.pos.x + (alongX ? 0 : Math.sign(dx) * cfg.wallGap);
+    const z = ch.pos.z + (alongX ? Math.sign(dz) * cfg.wallGap : 0);
+    const axis = alongX ? 'x' : 'z';
+    const [w, d] = wallSize(axis);
+    const r = CONFIG.character.radius;
+    const body = others.some((o) => o.hp > 0 && Math.abs(o.pos.y - ground) < 1.5 &&
+      Math.abs(o.pos.x - x) < w / 2 + r && Math.abs(o.pos.z - z) < d / 2 + r);
+    const behind = solids.some((c) => c.type === 'wall' && c.min.y < ground + 1 && c.max.y > ground + 0.5 &&
+      Math.max(ch.pos.x, x) > c.min.x && Math.min(ch.pos.x, x) < c.max.x && Math.max(ch.pos.z, z) > c.min.z && Math.min(ch.pos.z, z) < c.max.z);
+    return body || behind ? null : { x, z, axis };
+  }
 
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
@@ -155,7 +212,7 @@ export function createPickups(scene, spots) {
           onEvent('pickup', f);
         }
       }
-      const i = traps.findIndex((t) => t.owner !== f && ch.grounded && near(ch, t, cfg.trapReach));
+      const i = traps.findIndex((t) => t.kind !== 'wall' && t.owner !== f && ch.grounded && near(ch, t, cfg.trapReach));
       if (i >= 0 && ch.fx.shield <= 0) {
         if (traps[i].kind === 'banana') {
           const speed = Math.hypot(ch.vel.x, ch.vel.z);
@@ -177,8 +234,8 @@ export function createPickups(scene, spots) {
     }
   }
 
-  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이
-  function use(f, ground, onEvent) {
+  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
+  function use(f, ground, onEvent, others = []) {
     const { ch, item } = f;
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
     if (item === 'heal') {
@@ -187,7 +244,12 @@ export function createPickups(scene, spots) {
     } else if (item === 'banana' || item === 'glue') {
       if (!Number.isFinite(ground)) return;
       addTrap(nextId++, item, ch.pos.x, ground, ch.pos.z, f);
-    } else ch.fx[item] = cfg[item];
+    } else if (item === 'wall') {
+      const spot = Number.isFinite(ground) && wallSpot(ch, ground, others);
+      if (!spot) { onEvent('nowall', f); return; }
+      addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
+    } else if (item === 'power') ch.power = cfg.power;
+    else ch.fx[item] = cfg[item];
     f.item = null;
     onEvent('use', f, item);
   }
@@ -195,7 +257,7 @@ export function createPickups(scene, spots) {
   const round2 = (v) => Math.round(v * 100) / 100;
   const snapshot = () => ({
     b: boxes.map((b) => [b.id, b.kind, round2(b.x), b.y, round2(b.z)]),
-    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z)]),
+    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z), t.axis]),
   });
   // 학생 화면: 방장이 보낸 것과 똑같이 맞춘다.
   function apply(data) {

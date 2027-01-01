@@ -56,6 +56,24 @@
     .popup { position: fixed; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
+    .tag.self .bar { display: none; }
+    .nm { display: inline-block; padding: 1px 8px; border-radius: 9px; border: 2px solid; font-weight: bold; text-shadow: none; }
+    .nm-gold { background: linear-gradient(#fff3a8, #f5b800); border-color: #a87500; color: #4a3200 !important; }
+    .nm-pink { background: #ffc2da; border-color: #e0558f; color: #7a1742 !important; }
+    .nm-sky { background: #c9ecff; border-color: #3f9fe0; color: #0d4470 !important; }
+    .nm-fire { background: linear-gradient(90deg, #ff4d2e, #ff9f1a); border-color: #ffe35a; color: #fff !important; text-shadow: 0 1px 2px #600; }
+    .nm-star { background: #1f2a5c; border-color: #ffd23f; color: #ffe35a !important; }
+    .nm-star::before, .nm-star::after { content: '★'; margin: 0 3px; }
+    .nm-rainbow { background: linear-gradient(90deg, #ff9a9a, #ffd28a, #fff3a8, #b5f0b5, #b8dcff, #d9c6ff); border-color: #fff; color: #222 !important; }
+    .ballDemo { display: grid; place-items: center; width: 58px; height: 58px; margin: 6px auto; border-radius: 50%; font-style: normal; font-size: 28px; box-shadow: inset -6px -6px 10px rgba(0,0,0,.2); }
+    .ball-pink { background: #ff9ecb; }
+    .ball-mint { background: #8ff0cf; }
+    .ball-gold { background: #ffd23f; }
+    .ball-star { background: #fff3a8; }
+    .ball-star::after { content: '★'; color: #e0a200; }
+    .ball-heart { background: #ffc2d6; }
+    .ball-heart::after { content: '♥'; color: #e5397f; }
+    .ball-rainbow { background: conic-gradient(#ff6b6b, #ffb347, #ffe35a, #7be07b, #6fc3f0, #b89cff, #ff6b6b); }
     .popup.note { padding: 4px 12px; border-radius: 10px; background: rgba(0,0,0,.75); color: #ffd45c; font-size: 18px; }
     .tag { position: fixed; left: 0; top: 0; width: 80px; margin: -14px 0 0 -40px; text-align: center; pointer-events: none; color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
     .bar { width: 64px; height: 8px; margin: 0 auto; border: 2px solid #222; border-radius: 6px; background: #555; overflow: hidden; }

@@ -49,6 +49,7 @@ export const CONFIG = {
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
     every: 30, most: 3, grab: 0.9, trapReach: 0.8, trapTime: 60,
+    wall: 10, wallLong: 2.4, wallThick: 0.5, wallHigh: 1.4, wallGap: 1.1, power: 3, powerBoost: 2,
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },

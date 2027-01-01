@@ -97,6 +97,7 @@ export function createCharacter(shirtColor, spawn, wear) {
   return {
     group, model, feet, hands, shadow, aura, goo,
     giant: false, charge: 0, big: null,                  // 거대 눈덩이
+    power: 0, ball: '',                                  // 남은 강화 눈덩이, 눈덩이 꾸미기
     fx: { shield: 0, range: 0, speed: 0, slow: 0 },      // 아이템 효과의 남은 시간
     pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
     vel: new THREE.Vector3(),

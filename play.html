@@ -56,6 +56,24 @@
     .popup { position: fixed; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
+    .tag.self .bar { display: none; }
+    .nm { display: inline-block; padding: 1px 8px; border-radius: 9px; border: 2px solid; font-weight: bold; text-shadow: none; }
+    .nm-gold { background: linear-gradient(#fff3a8, #f5b800); border-color: #a87500; color: #4a3200 !important; }
+    .nm-pink { background: #ffc2da; border-color: #e0558f; color: #7a1742 !important; }
+    .nm-sky { background: #c9ecff; border-color: #3f9fe0; color: #0d4470 !important; }
+    .nm-fire { background: linear-gradient(90deg, #ff4d2e, #ff9f1a); border-color: #ffe35a; color: #fff !important; text-shadow: 0 1px 2px #600; }
+    .nm-star { background: #1f2a5c; border-color: #ffd23f; color: #ffe35a !important; }
+    .nm-star::before, .nm-star::after { content: '★'; margin: 0 3px; }
+    .nm-rainbow { background: linear-gradient(90deg, #ff9a9a, #ffd28a, #fff3a8, #b5f0b5, #b8dcff, #d9c6ff); border-color: #fff; color: #222 !important; }
+    .ballDemo { display: grid; place-items: center; width: 58px; height: 58px; margin: 6px auto; border-radius: 50%; font-style: normal; font-size: 28px; box-shadow: inset -6px -6px 10px rgba(0,0,0,.2); }
+    .ball-pink { background: #ff9ecb; }
+    .ball-mint { background: #8ff0cf; }
+    .ball-gold { background: #ffd23f; }
+    .ball-star { background: #fff3a8; }
+    .ball-star::after { content: '★'; color: #e0a200; }
+    .ball-heart { background: #ffc2d6; }
+    .ball-heart::after { content: '♥'; color: #e5397f; }
+    .ball-rainbow { background: conic-gradient(#ff6b6b, #ffb347, #ffe35a, #7be07b, #6fc3f0, #b89cff, #ff6b6b); }
     .popup.note { padding: 4px 12px; border-radius: 10px; background: rgba(0,0,0,.75); color: #ffd45c; font-size: 18px; }
     .tag { position: fixed; left: 0; top: 0; width: 80px; margin: -14px 0 0 -40px; text-align: center; pointer-events: none; color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
     .bar { width: 64px; height: 8px; margin: 0 auto; border: 2px solid #222; border-radius: 6px; background: #555; overflow: hidden; }
@@ -469,6 +487,7 @@ const CONFIG = {
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
     every: 30, most: 3, grab: 0.9, trapReach: 0.8, trapTime: 60,
+    wall: 10, wallLong: 2.4, wallThick: 0.5, wallHigh: 1.4, wallGap: 1.1, power: 3, powerBoost: 2,
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },
@@ -2018,6 +2037,18 @@ const ITEM_LOOKS = {
   shoes_green: { shoes: 0x46a758 },
   shoes_bunny: { shoes: 0xffffff, toe: 'bunny' },
   shoes_bear: { shoes: 0x9a6a3c, toe: 'bear' },
+  ball_pink: { ball: 'pink' },
+  ball_mint: { ball: 'mint' },
+  ball_gold: { ball: 'gold' },
+  ball_star: { ball: 'star' },
+  ball_heart: { ball: 'heart' },
+  ball_rainbow: { ball: 'rainbow' },
+  name_gold: { tag: 'gold' },
+  name_pink: { tag: 'pink' },
+  name_sky: { tag: 'sky' },
+  name_fire: { tag: 'fire' },
+  name_star: { tag: 'star' },
+  name_rainbow: { tag: 'rainbow' },
 };
 
 // 입은 물건 { 자리: 물건 } → 모양. 자리 순서대로 덧입힌다.
@@ -2513,6 +2544,7 @@ function createCharacter(shirtColor, spawn, wear) {
   return {
     group, model, feet, hands, shadow, aura, goo,
     giant: false, charge: 0, big: null,                  // 거대 눈덩이
+    power: 0, ball: '',                                  // 남은 강화 눈덩이, 눈덩이 꾸미기
     fx: { shield: 0, range: 0, speed: 0, slow: 0 },      // 아이템 효과의 남은 시간
     pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
     vel: new THREE.Vector3(),
@@ -2914,12 +2946,35 @@ function lump(parent, geometry, material, w, h, d, x, y, z) {
 }
 
 // 귀여운 똥 모양 눈덩이: 3단으로 쌓고 끝을 뾰족하게, 눈 두 개
-function createSnowball() {
+// style: 꾸미기 이름(없으면 흰 눈), 'power'는 강화 눈덩이
+const BALL_COLORS = { pink: 0xff9ecb, mint: 0x8ff0cf, gold: 0xffd23f, star: 0xfff3a8, heart: 0xffc2d6, power: 0xff5a36 };
+const RAINBOW = [0xff6b6b, 0xffb347, 0xffe35a, 0x7be07b, 0x6fc3f0, 0xb89cff];
+const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power'];
+const tints = {};
+const tint = (color) => tints[color] || (tints[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.45, emissive: color, emissiveIntensity: 0.3 }));
+const marks = {};
+function mark(text, color) {                                // 꼬리에 날리는 무늬
+  const key = text + color;
+  if (marks[key]) return marks[key];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d');
+  g.font = '56px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+  g.fillText(text, 32, 36);
+  return (marks[key] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false }));
+}
+const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36] };
+
+function createSnowball(style = '') {
   const group = new THREE.Group();
-  lump(group, snowSphere, snowWhite, 0.52, 0.24, 0.52, 0, -0.12, 0);
-  lump(group, snowSphere, snowWhite, 0.4, 0.22, 0.4, 0.02, 0.02, 0);
-  lump(group, snowSphere, snowWhite, 0.27, 0.18, 0.27, -0.01, 0.14, 0);
-  lump(group, snowTip, snowWhite, 0.13, 0.17, 0.13, 0.03, 0.27, 0);
+  const color = (i) => style === 'rainbow' ? tint(RAINBOW[i]) : BALL_COLORS[style] ? tint(BALL_COLORS[style]) : snowWhite;
+  lump(group, snowSphere, color(0), 0.52, 0.24, 0.52, 0, -0.12, 0);
+  lump(group, snowSphere, color(2), 0.4, 0.22, 0.4, 0.02, 0.02, 0);
+  lump(group, snowSphere, color(3), 0.27, 0.18, 0.27, -0.01, 0.14, 0);
+  lump(group, snowTip, color(5), 0.13, 0.17, 0.13, 0.03, 0.27, 0);
   for (const s of [-1, 1]) lump(group, snowSphere, snowEye, 0.06, 0.09, 0.05, s * 0.08, 0.03, 0.2);
   return group;
 }
@@ -2981,16 +3036,32 @@ function createCombat(scene, onEvent = () => {}) {
     }
   }
 
+  function trail(position, style) {                        // 꾸민 눈덩이의 꼬리
+    const shape = style === 'rainbow' ? ['●', RAINBOW[Math.floor(Math.random() * RAINBOW.length)]] : TRAILS[style];
+    if (!shape) return;
+    const mesh = new THREE.Sprite(mark(...shape));
+    mesh.scale.setScalar(0.28);
+    mesh.position.copy(position);
+    mesh.position.x += (Math.random() - 0.5) * 0.3;
+    mesh.position.y += (Math.random() - 0.5) * 0.3;
+    mesh.position.z += (Math.random() - 0.5) * 0.3;
+    scene.add(mesh);
+    bits.push({ mesh, life: 0.3, float: true, vel: new THREE.Vector3() });
+  }
+
   // dir은 수평 방향(길이 1)
   function fire(owner, weapon, dir) {
     if (weapon.ammo <= 0 || weapon.cooldown > 0 || owner.stun > 0 || owner.hp <= 0) return false;
     weapon.ammo -= 1;
     weapon.cooldown = CONFIG.combat.cooldown;
-    const mesh = createSnowball();
+    const strong = owner.power > 0;                   // 강화 눈덩이: 남은 발수만큼 피해 2배
+    if (strong) owner.power -= 1;
+    const style = strong ? 'power' : owner.ball || '';
+    const mesh = createSnowball(style);
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
-    mesh.scale.setScalar(1.3);                        // 눈은 항상 카메라 쪽(+z)을 본다
+    mesh.scale.setScalar(strong ? 1.6 : 1.3);         // 눈은 항상 카메라 쪽(+z)을 본다
     scene.add(mesh);
-    balls.push({ mesh, owner, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange * (owner.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1) });
+    balls.push({ mesh, owner, style, age: 0, damage: CONFIG.combat.damage * (strong ? CONFIG.pickup.powerBoost : 1), dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange * (owner.fx.range > 0 ? CONFIG.pickup.rangeBoost : 1) });
     return true;
   }
 
@@ -3088,9 +3159,11 @@ function createCombat(scene, onEvent = () => {}) {
         b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
         const target = characters.find((ch) => ch !== b.owner && hitsCharacter(b.mesh.position, ch));
-        if (target) damage(target, b.dir, b.owner);
+        if (target) damage(target, b.dir, b.owner, b.damage);
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }
+      b.age += dt;
+      if (b.age > 0.03) { b.age = 0; trail(b.mesh.position, b.style); }
       if (hit || b.left <= 0) {                    // 맞았거나 사거리 끝
         onEvent('splash', null, b.mesh.position, hit ? 18 : 6);
         scene.remove(b.mesh);
@@ -3105,7 +3178,7 @@ function createCombat(scene, onEvent = () => {}) {
     for (let i = bits.length - 1; i >= 0; i--) {
       const bit = bits[i];
       bit.life -= dt;
-      bit.vel.y -= CONFIG.gravity * dt;
+      if (!bit.float) bit.vel.y -= CONFIG.gravity * dt;
       bit.mesh.position.addScaledVector(bit.vel, dt);
       if (bit.life <= 0) { scene.remove(bit.mesh); bits.splice(i, 1); }
     }
@@ -3113,14 +3186,19 @@ function createCombat(scene, onEvent = () => {}) {
 
   // 학생 화면: 방장이 보낸 위치에 눈덩이를 그린다.
   function mirror(list) {
-    while (ghosts.length < list.length) {
-      const mesh = createSnowball();
-      mesh.scale.setScalar(1.3);
-      scene.add(mesh);
-      ghosts.push({ mesh });
-    }
     for (const extra of ghosts.splice(list.length)) scene.remove(extra.mesh);
-    list.forEach((p, i) => ghosts[i].mesh.position.set(p[0], p[1], p[2]));
+    list.forEach((p, i) => {
+      const style = BALL_STYLES[p[3]] || '';
+      if (!ghosts[i] || ghosts[i].style !== style) {
+        if (ghosts[i]) scene.remove(ghosts[i].mesh);
+        const mesh = createSnowball(style);
+        mesh.scale.setScalar(style === 'power' ? 1.6 : 1.3);
+        scene.add(mesh);
+        ghosts[i] = { mesh, style };
+      }
+      ghosts[i].mesh.position.set(p[0], p[1], p[2]);
+      trail(ghosts[i].mesh.position, style);
+    });
   }
 
   function mirrorGiants(list) {
@@ -3735,6 +3813,8 @@ const POWERS = {
   range:  { icon: '🎯', name: '멀리 던지기', tip: '30초 동안 사거리 +50%', color: '#c7a6ff' },
   speed:  { icon: '⚡', name: '빨리 달리기', tip: '10초 동안 빨라짐', color: '#ffb347' },
   glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
+  wall:   { icon: '🧱', name: '눈 방벽', tip: '앞에 10초 동안 벽 세우기', color: '#bfe4ff' },
+  power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
 };
 const KINDS = Object.keys(POWERS);
 
@@ -3817,7 +3897,33 @@ function trapModel(kind) {
   return group;
 }
 
-function createPickups(scene, spots) {
+const block = new THREE.BoxGeometry(1, 1, 1);
+const packedSnow = new THREE.MeshStandardMaterial({ color: 0xeef8ff, roughness: 0.9, emissive: 0x334455, emissiveIntensity: 0.25 });
+
+// axis: 벽이 길게 뻗는 쪽('x' 또는 'z')
+const wallSize = (axis) => {
+  const { wallLong, wallThick } = CONFIG.pickup;
+  return axis === 'x' ? [wallLong, wallThick] : [wallThick, wallLong];
+};
+function wallModel(axis) {
+  const group = new THREE.Group();
+  const [w, d] = wallSize(axis);
+  const high = CONFIG.pickup.wallHigh;
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 4; i++) {
+      const brick = new THREE.Mesh(block, packedSnow);
+      const along = (i - 1.5) * (CONFIG.pickup.wallLong / 4);
+      brick.scale.set(axis === 'x' ? CONFIG.pickup.wallLong / 4 - 0.04 : w, high / 3 - 0.04, axis === 'x' ? d : CONFIG.pickup.wallLong / 4 - 0.04);
+      brick.position.set(axis === 'x' ? along : 0, (row + 0.5) * (high / 3), axis === 'x' ? 0 : along);
+      brick.castShadow = true;
+      group.add(brick);
+    }
+  }
+  return group;
+}
+
+// solids: 몸과 눈덩이를 막는 상자 목록(눈 방벽이 여기에 들어갔다 나온다)
+function createPickups(scene, spots, solids) {
   const cfg = CONFIG.pickup;
   const badges = {};
   const boxes = [];                                          // 바닥에 놓인 아이템
@@ -3835,13 +3941,42 @@ function createPickups(scene, spots) {
     scene.add(mesh, ring);
     boxes.push({ id, kind, x, y, z, mesh, ring });
   }
-  function addTrap(id, kind, x, y, z, owner) {
-    const mesh = trapModel(kind);
+  function addTrap(id, kind, x, y, z, extra) {             // extra: 함정은 놓은 사람, 방벽은 뻗는 쪽
+    const wall = kind === 'wall';
+    const mesh = wall ? wallModel(extra) : trapModel(kind);
     mesh.position.set(x, y, z);
     scene.add(mesh);
-    traps.push({ id, kind, x, y, z, owner, mesh, life: cfg.trapTime });
+    const trap = { id, kind, x, y, z, mesh, owner: wall ? null : extra, axis: wall ? extra : '', life: wall ? cfg.wall : cfg.trapTime };
+    if (wall) {
+      const [w, d] = wallSize(extra);
+      trap.solid = { type: 'snow', min: new THREE.Vector3(x - w / 2, y, z - d / 2), max: new THREE.Vector3(x + w / 2, y + cfg.wallHigh, z + d / 2) };
+      solids.push(trap.solid);
+    }
+    traps.push(trap);
   }
-  const removeAt = (list, i) => { scene.remove(list[i].mesh); if (list[i].ring) scene.remove(list[i].ring); list.splice(i, 1); };
+  function removeAt(list, i) {
+    const { mesh, ring, solid } = list[i];
+    scene.remove(mesh);
+    if (ring) scene.remove(ring);
+    if (solid) solids.splice(solids.indexOf(solid), 1);
+    list.splice(i, 1);
+  }
+
+  // 바라보는 쪽에 방벽을 세울 자리. 사람과 겹치거나 진짜 벽 너머면 null.
+  function wallSpot(ch, ground, others) {
+    const dx = Math.sin(ch.facing), dz = Math.cos(ch.facing);
+    const alongX = Math.abs(dz) >= Math.abs(dx);            // 앞(z)을 보면 좌우(x)로 긴 벽
+    const x = ch.pos.x + (alongX ? 0 : Math.sign(dx) * cfg.wallGap);
+    const z = ch.pos.z + (alongX ? Math.sign(dz) * cfg.wallGap : 0);
+    const axis = alongX ? 'x' : 'z';
+    const [w, d] = wallSize(axis);
+    const r = CONFIG.character.radius;
+    const body = others.some((o) => o.hp > 0 && Math.abs(o.pos.y - ground) < 1.5 &&
+      Math.abs(o.pos.x - x) < w / 2 + r && Math.abs(o.pos.z - z) < d / 2 + r);
+    const behind = solids.some((c) => c.type === 'wall' && c.min.y < ground + 1 && c.max.y > ground + 0.5 &&
+      Math.max(ch.pos.x, x) > c.min.x && Math.min(ch.pos.x, x) < c.max.x && Math.max(ch.pos.z, z) > c.min.z && Math.min(ch.pos.z, z) < c.max.z);
+    return body || behind ? null : { x, z, axis };
+  }
 
   // 층마다 교실 안 빈자리 한 곳에 하나씩
   function spawn() {
@@ -3881,7 +4016,7 @@ function createPickups(scene, spots) {
           onEvent('pickup', f);
         }
       }
-      const i = traps.findIndex((t) => t.owner !== f && ch.grounded && near(ch, t, cfg.trapReach));
+      const i = traps.findIndex((t) => t.kind !== 'wall' && t.owner !== f && ch.grounded && near(ch, t, cfg.trapReach));
       if (i >= 0 && ch.fx.shield <= 0) {
         if (traps[i].kind === 'banana') {
           const speed = Math.hypot(ch.vel.x, ch.vel.z);
@@ -3903,8 +4038,8 @@ function createPickups(scene, spots) {
     }
   }
 
-  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이
-  function use(f, ground, onEvent) {
+  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
+  function use(f, ground, onEvent, others = []) {
     const { ch, item } = f;
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
     if (item === 'heal') {
@@ -3913,7 +4048,12 @@ function createPickups(scene, spots) {
     } else if (item === 'banana' || item === 'glue') {
       if (!Number.isFinite(ground)) return;
       addTrap(nextId++, item, ch.pos.x, ground, ch.pos.z, f);
-    } else ch.fx[item] = cfg[item];
+    } else if (item === 'wall') {
+      const spot = Number.isFinite(ground) && wallSpot(ch, ground, others);
+      if (!spot) { onEvent('nowall', f); return; }
+      addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
+    } else if (item === 'power') ch.power = cfg.power;
+    else ch.fx[item] = cfg[item];
     f.item = null;
     onEvent('use', f, item);
   }
@@ -3921,7 +4061,7 @@ function createPickups(scene, spots) {
   const round2 = (v) => Math.round(v * 100) / 100;
   const snapshot = () => ({
     b: boxes.map((b) => [b.id, b.kind, round2(b.x), b.y, round2(b.z)]),
-    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z)]),
+    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z), t.axis]),
   });
   // 학생 화면: 방장이 보낸 것과 똑같이 맞춘다.
   function apply(data) {
@@ -4258,7 +4398,8 @@ function createResults() {
 }
 // 대기실에서 여는 화면: 상점, 내 비밀번호, 학생 관리(선생님)
 
-const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', ball: '눈덩이 꾸미기', name: '이름표 꾸미기' };
+const NEED_NAMES = { hit: '타격상', win: '승리상' };
 const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
@@ -4310,11 +4451,13 @@ function createPanels({ rpc, auth, me, changed }) {
     const card = (item, price) => {
       const { slot } = item;
       const li = tag('li');
-      const face = tag('img');
+      const deco = slot === 'ball' || slot === 'name';      // 눈덩이·이름표는 그림 대신 견본
+      const look = deco ? ITEM_LOOKS[item.id] || {} : null;
+      const face = !deco ? tag('img') : slot === 'ball' ? tag('i', undefined, `ballDemo ball-${look.ball}`)
+        : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
       const trial = { ...worn, [slot]: item.id };
       if (slot === 'hat' || slot === 'hair' || slot === 'shirt') delete trial.pajama;
-      face.src = portrait(color, false, trial, SLOT_VIEWS[slot]);
-      face.alt = '';
+      if (!deco) { face.src = portrait(color, false, trial, SLOT_VIEWS[slot]); face.alt = ''; }
       li.append(face, tag('b', item.name));
       if (price) li.append(tag('small', `${item.price}덩이`));
       if (worn[slot] === item.id) {
@@ -4326,7 +4469,10 @@ function createPanels({ rpc, auth, me, changed }) {
         const buy = button('구매', () => {
           if (window.confirm(`${item.name}을(를) ${item.price}덩이에 살까요?`)) act('shop_buy', { p_item: item.id });
         });
-        buy.disabled = data.dung < item.price;
+        const got = (data.awards || {})[item.need] || 0;
+        const locked = !!item.need && got < item.count;
+        buy.disabled = locked || data.dung < item.price;
+        if (locked) li.append(tag('small', `🔒 ${NEED_NAMES[item.need]} ${got}/${item.count}번`));
         li.append(buy);
       }
       return li;
@@ -4344,7 +4490,8 @@ function createPanels({ rpc, auth, me, changed }) {
       button(title, () => { tab = key; run('shop', drawShop); }, key === tab ? 'on' : '')));
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
-    $('shopShelf').replaceChildren(tabs, ...hint, list);
+    const need = { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.' }[tab];
+    $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 
   // 산 물건만 모아 갈아입는다.
@@ -4591,6 +4738,8 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     face.alt = '';
     const who = document.createElement('b');
     who.textContent = p.name;
+    const deco = lookOf(p.wear).tag;
+    if (deco) who.className = `nm nm-${deco}`;
     const sub = document.createElement('small');
     sub.textContent = p.bot ? '연습 봇' : `${p.teacher ? '선생님' : `${p.number}번`} · ${p.dung || 0}덩이`;
     const mark = document.createElement('em');
@@ -4878,7 +5027,7 @@ const floors = buildMap(scene);
 const colliders = floors.flatMap((f) => f.colliders);
 const minimap = createMinimap(floors, document.getElementById('minimap'));
 const nav = createNav(floors);
-const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)));
+const pickups = createPickups(scene, roomSpots(floors, nav.reachable(CONFIG.spawn)), colliders);
 
 // 경기 참가자. role: 'solo'(혼자 연습) | 'host'(선생님: 계산과 관전) | 'guest'(학생: 조작과 표시)
 let role = 'solo';
@@ -4962,6 +5111,8 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     popup(mine ? 'popup mine' : 'popup', `-${extra || CONFIG.combat.damage}`, x, y, z);
   } else if (kind === 'full') {
     if (mine) popup('popup note', '체력이 가득해요', x, y, z);
+  } else if (kind === 'nowall') {
+    if (mine) popup('popup note', '여기에는 못 세워요', x, y, z);
   } else if (kind === 'giant') audio.play('reload', mine ? 1 : volumeAt(at));
   else if (kind === 'pickup') { if (mine) audio.play('reload'); }
   else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
@@ -5328,8 +5479,9 @@ function botUses(f, foe, dt) {
   f.itemAge += dt;
   if (f.itemAge < 3) return false;
   if (f.item === 'heal') return f.ch.hp <= 60;
+  if (f.item === 'power' && f.ch.power > 0) return false;
   const gap = Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z);
-  return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (f.item === 'banana' || f.item === 'glue' ? 5 : 8);
+  return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall'].includes(f.item) ? 5 : 8);
 }
 
 function update(dt) {
@@ -5339,7 +5491,7 @@ function update(dt) {
   itemQueued = false;
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
-    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent);
+    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent, characters);
     gather(f, order.hold && !winner, dt);
     if (order.target) startThrow(f, order.target);          // 던지기를 먼저 정해야 같은 순간에 멈춘다
     f.dash.left = Math.max(0, f.dash.left - dt / CONFIG.gameSpeed);
@@ -5394,7 +5546,7 @@ function freezeFallen() {                                   // 밀려난 뒤 땅
       for (const key of Object.keys(ch.fx)) ch.fx[key] = 0;
       ch.aura.visible = ch.goo.visible = false;
       ch.giant = false;
-      ch.charge = 0;
+      ch.charge = ch.power = 0;
       if (ch.big) ch.big.visible = false;
       ice.start(ch);
       audio.play('freeze', volumeAt(ch.pos));
@@ -5416,11 +5568,11 @@ const snapshot = () => ({
   type: 'state',
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
-    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge].map(round2)),
+    ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power].map(round2)),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.item),                          // 가진 아이템
   p: pickups.snapshot(),
-  b: combat.balls.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
+  b: combat.balls.map(({ mesh, style }) => [...[mesh.position.x, mesh.position.y, mesh.position.z].map(round2), BALL_STYLES.indexOf(style)]),
   g: gimmicks.snapshot(),
   w: winner ? fighters.indexOf(winner) : -1,
   c: round2(timeLeft),
@@ -5432,7 +5584,8 @@ function receiveState(data) {
   if (data.type !== 'state' || data.f.length !== fighters.length) return;
   data.f.forEach((v, i) => {
     const f = fighters[i];
-    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow, giant, charge] = v;
+    const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow, giant, charge, power] = v;
+    f.ch.power = power;
     Object.assign(f.ch, { giant: !!giant, charge });
     Object.assign(f.ch.fx, { shield, range, speed, slow });
     f.item = data.h[i];
@@ -5501,12 +5654,15 @@ function buildFighters(list, myIndex) {
   fighters = list.map((entry, i) => {
     const ch = createCharacter(entry.color, entry.spawn, entry.wear);
     scene.add(ch.group, ch.shadow);
+    const look = lookOf(entry.wear);
+    ch.ball = look.ball || '';
     let bar = null;
-    if (i !== myIndex) {
+    if (i !== myIndex || look.tag) {                      // 꾸민 이름표는 내 것도 보인다
       bar = document.createElement('div');
-      bar.className = 'tag';
+      bar.className = i === myIndex ? 'tag self' : 'tag';
       const label = document.createElement('span');
       label.textContent = entry.name;
+      if (look.tag) label.className = `nm nm-${look.tag}`;
       const gauge = document.createElement('div');
       gauge.className = 'bar';
       gauge.appendChild(document.createElement('i'));
@@ -5632,7 +5788,7 @@ function updateItemBox({ item, ch }) {                      // 아이템 칸과 
   document.getElementById('itemButton').textContent = power ? power.icon : '템';
   const snow = ch.giant ? '⛄ 거대 눈덩이! ' + (touch.enabled ? '❄️로 굴리기' : '클릭해서 굴리기')
     : ch.charge > CONFIG.giant.show ? `⛄ 눈 모으는 중 ${Math.round((ch.charge / CONFIG.giant.charge) * 100)}%` : '';
-  setText(effectText, [snow, ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
+  setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
     .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`)].filter(Boolean).join(' · '));
 }
 

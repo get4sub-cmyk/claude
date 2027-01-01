@@ -1,4 +1,5 @@
 // 학급방 입장, 선생님 로그인, 관리자 승인, 대기실. 서버 상태는 Supabase 함수로 읽는다.
+import { lookOf } from './items.js';
 import { CONFIG } from './config.js';
 import { createHostNet, createGuestNet } from './net.js';
 import { portrait, shirtColor, colorFor } from './portrait.js';
@@ -169,6 +170,8 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     face.alt = '';
     const who = document.createElement('b');
     who.textContent = p.name;
+    const deco = lookOf(p.wear).tag;
+    if (deco) who.className = `nm nm-${deco}`;
     const sub = document.createElement('small');
     sub.textContent = p.bot ? '연습 봇' : `${p.teacher ? '선생님' : `${p.number}번`} · ${p.dung || 0}덩이`;
     const mark = document.createElement('em');
