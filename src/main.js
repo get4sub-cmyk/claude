@@ -786,7 +786,7 @@ function won() {                                           // 내가 이겼는�
 async function savePoints(rows, match, attempt, practice) {
   saveNote = '덩이를 적립하는 중…';
   try {
-    await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]), won: r.won, ...(kingMode() ? { mode: 'king', draw: r.draw } : {}) })));
+    await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]), won: r.won, ...(kingMode() ? { mode: 'king', draw: r.draw } : r.won !== undefined && !escapeMode() ? { mode: 'team', draw: r.draw } : {}) })));
     if (match !== matchNumber) return;
     saveNote = practice ? '혼자 한 연습 판은 덩이가 쌓이지 않아요.' : '덩이가 계정에 적립되었습니다.';
   } catch (error) {
