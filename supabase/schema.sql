@@ -1557,3 +1557,54 @@ end $$;
 
 revoke execute on function public.quest_list(), public.today_quest(jsonb), public.mark_quest(jsonb, text[]) from public, anon, authenticated;
 grant execute on function public.claim_quest(text, text, uuid, uuid) to anon, authenticated;
+
+-- ===== 26차: 게임 모드 '왕위 탈취전' (배포할 때 적용) =====
+alter table public.rooms drop constraint rooms_mode_check;
+alter table public.rooms add constraint rooms_mode_check check (mode in ('solo', 'team', 'king'));
+
+create or replace function public.host_set_mode(p_code text, p_host uuid, p_mode text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  if p_mode is null or p_mode not in ('solo', 'team', 'king') then raise exception '알 수 없는 게임 모드입니다.'; end if;
+  update public.rooms set mode = p_mode where code = p_code and status = 'lobby';
+end $$;
+
+create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; humans int; item record; total int; totals jsonb := '{}'; pay int; got jsonb; cleared text[];
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  select count(distinct e->>'id') into humans from jsonb_array_elements(p_ranks) e
+    where e->>'id' = 'teacher' or exists (select 1 from public.players p where p.room_code = p_code and p.id::text = e->>'id' and p.account_id is not null);
+  fresh := fresh and humans >= 2;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank, e->'awards' as awards, (e->>'won')::boolean as won,
+      e->>'mode' as mode, (e->>'draw')::boolean as draw from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    pay := case when not fresh then 0 else
+      (case when item.mode = 'king' then (case when item.draw then 2 when item.won then 4 else 1 end)   -- 왕위 탈취전: 승 4, 패 1, 무 2
+        when item.won is not null then (case when item.won then 3 else 1 end)      -- 팀전은 승패
+        else (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end) end)
+      + (case when item.awards ? 'dodge' or item.awards ? 'peace' then 1 else 0 end)
+      + (case when item.awards ? 'hit' then 2 else 0 end)
+      + (case when item.awards ? 'rescue' then 1 else 0 end) end;
+    got := case when jsonb_typeof(item.awards) = 'array' then item.awards else '[]'::jsonb end
+      || case when item.won then '["teamwin"]'::jsonb else '[]'::jsonb end;
+    -- 오늘의 퀘스트: 참여는 누구나, 승리는 팀전 승리 팀 또는 개인전 3위 안
+    cleared := case when not fresh then '{}'::text[]
+      when coalesce(item.won, item.rank <= 3) then array['play', 'win'] else array['play'] end;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + pay, awards = case when fresh then public.add_awards(awards, got) else awards end,
+        quest = public.mark_quest(quest, cleared)
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + pay, awards = case when fresh then public.add_awards(a.awards, got) else a.awards end,
+        quest = public.mark_quest(a.quest, cleared)
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;

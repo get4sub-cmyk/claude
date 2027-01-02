@@ -55,6 +55,9 @@
     body.touch #itemBox { width: 160px; top: 125px; }
     body.touch.solo #itemBox { top: 190px; }
     #items { display: grid; gap: 6px; }
+    body.noitems #items, body.noitems #itemKeys, body.noitems .pad[data-press=item] { display: none !important; }
+    body.noitems #itemBox { background: none; border: 0; box-shadow: none; }   /* 아이템이 없는 모드 */
+    .tag.king span::before { content: '👑 '; }
     .slot { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; pointer-events: auto; touch-action: none; cursor: pointer; }
     .slot kbd { position: absolute; left: -2px; top: -2px; z-index: 1; min-width: 17px; border-radius: 6px; background: #17324d; border: 1px solid #fff; color: #fff; font: bold 12px sans-serif; text-align: center; }
     .slot .icon { flex: none; width: 48px; height: 48px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 32px; line-height: 1; }
@@ -309,7 +312,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · 1·2 아이템(T: 1번) · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시<span id="itemKeys"> · 1·2 아이템(T: 1번)</span> · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5fd0"/><stop offset=".4" stop-color="#2f9bf0"/><stop offset=".65" stop-color="#a6e4ff"/></linearGradient>
@@ -407,7 +410,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
-        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><span id="modeHint"></span></div>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 왕위 탈취전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
@@ -583,6 +586,7 @@ const CONFIG = {
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.1, slip: 1.2,
   },
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
+  king: { down: 1, respawn: 20, safe: 2 },   // 왕위 탈취전: 얼음(초) 뒤 사망, 부활까지(초), 부활 직후 무적(초)
   cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
@@ -3230,6 +3234,28 @@ function createCharacter(shirtColor, spawn, wear) {
   };
 }
 
+// 왕위 탈취전: 왕의 머리 위 금관
+const crownBand = new THREE.CylinderGeometry(0.27, 0.24, 0.16, 16, 1, true);
+const crownTip = new THREE.ConeGeometry(0.075, 0.2, 8);
+const crownGem = new THREE.SphereGeometry(0.05, 8, 6);
+const gold = new THREE.MeshStandardMaterial({ color: 0xffd23c, metalness: 0.5, roughness: 0.3, emissive: 0x7a5a00, side: THREE.DoubleSide });
+const ruby = new THREE.MeshStandardMaterial({ color: 0xff3355, emissive: 0x66000f });
+function createCrown() {
+  const crown = new THREE.Group();
+  crown.add(new THREE.Mesh(crownBand, gold));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const tip = new THREE.Mesh(crownTip, gold);
+    tip.position.set(Math.sin(a) * 0.23, 0.16, Math.cos(a) * 0.23);
+    crown.add(tip);
+  }
+  const gem = new THREE.Mesh(crownGem, ruby);
+  gem.position.set(0, 0, 0.27);
+  crown.add(gem);
+  crown.position.y = 1.72;
+  return crown;
+}
+
 // 던지기: 팔을 뒤로 젖혔다가(준비) 앞으로 휘두르고 몸을 숙인다.
 function animateThrow(ch) {
   const { throwTime, release } = CONFIG.combat;
@@ -4759,9 +4785,11 @@ function createPickups(scene, spots, solids, centers = []) {
     });
   }
 
-  function reset(team = false) {
+  let off = false;                                          // 아이템이 없는 모드
+  function reset(team = false, none = false) {
+    off = none;
     kinds = team ? TEAM_KINDS : KINDS;
-    dropIn = team ? CONFIG.team.kitDrop : 0;
+    dropIn = team && !none ? CONFIG.team.kitDrop : 0;
     while (boxes.length) removeAt(boxes, 0);
     while (traps.length) removeAt(traps, 0);
     clock = 0;
@@ -4772,7 +4800,7 @@ function createPickups(scene, spots, solids, centers = []) {
   // fighters: { ch, items }, dt: 실제 시간(초). onEvent(kind, fighter)
   function update(dt, fighters, onEvent) {
     clock -= dt;
-    if (clock <= 0) { spawn(); clock += cfg.every; }
+    if (clock <= 0) { if (!off) spawn(); clock += cfg.every; }
     if (dropIn > 0 && (dropIn -= dt) <= 0) {                // 층마다 동시에, 한 번만
       for (const p of centers) { addBox(nextId++, 'kit', p.x, p.y, p.z); boxes[boxes.length - 1].fixed = true; }
     }
@@ -5113,30 +5141,41 @@ const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊�
 const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 1 : 0) + (keys.includes('hit') ? 2 : 0)
   + (keys.includes('rescue') ? 1 : 0);
 
+// 왕위 탈취전: 얼린 횟수 → 적게 죽음 → 타격 횟수 → 명중률
+const betterKing = (a, b) => (b.kills - a.kills) || (a.deaths - b.deaths) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
+const KING_POINTS = { win: 4, lose: 1, draw: 2 };
+
 function rankPlayers(players, random = Math.random) {
+  const king = players.some((p) => p.king);
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
   const sorted = [...players];
   for (let i = sorted.length - 1; i > 0; i--) {
     const k = Math.floor(random() * (i + 1));
     [sorted[i], sorted[k]] = [sorted[k], sorted[i]];
   }
-  sorted.sort(better);
+  sorted.sort(king ? betterKing : better);
   const topKills = Math.max(0, ...players.map((p) => p.kills));
-  const deaths = players.filter((p) => !p.alive && !p.left).map((p) => p.diedAt);   // 접속이 끊긴 사람은 빼고
+  // 왕위 탈취전은 부활하므로 '처음 죽은 때'로 본다
+  const diedWhen = (p) => (king ? p.firstDeath : p.alive ? null : p.diedAt);
+  const deaths = players.filter((p) => !p.left && diedWhen(p) != null).map(diedWhen);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
   const winningTeam = players.some((p) => p.team) ? teamWinner(players) : null;   // 개인전은 null
   return sorted.map((p, i) => {
     const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
     if (rank === 1) awards.push('🏆 승리상');
-    if (p.alive && p.taken === 0) awards.push('🍃 회피상');
-    if (p.alive && p.hits === 0) awards.push('🕊️ 평화상');
-    if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
+    const lived = king ? !p.left && p.deaths === 0 : p.alive;        // 끝까지 생존(왕위 탈취전은 한 번도 안 죽음)
+    if (lived && p.taken === 0) awards.push('🍃 회피상');
+    if (lived && p.hits === 0) awards.push('🕊️ 평화상');
+    if (!p.left && firstDeath !== null && diedWhen(p) === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
-    if (winningTeam !== null && p.saves >= 2) awards.push('⛑️ 구출상');   // 팀전: 2번 이상 살리면 누구나
+    if (!king && winningTeam !== null && p.saves >= 2) awards.push('⛑️ 구출상');   // 팀전: 2번 이상 살리면 누구나
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
-      points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1) : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
+      ...(king ? { king: !!p.king, deaths: p.deaths, draw: winningTeam === '' } : {}),
+      points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1)
+        : king ? KING_POINTS[winningTeam === '' ? 'draw' : p.team === winningTeam ? 'win' : 'lose']
+          : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
         + bonus(awards.map((a) => AWARD_KEYS[a])) };
   });
 }
@@ -5148,11 +5187,22 @@ const TEAMS = {
 
 // 팀전 승패: 남은 인원 → 얼린 횟수 → 타격 횟수. 모두 같으면 ''(무승부)
 function teamWinner(rows) {
+  if (rows.some((r) => r.king)) return kingWinner(rows);
   const total = (team) => rows.filter((r) => r.team === team)
     .reduce(([a, k, h], r) => [a + (r.alive ? 1 : 0), k + r.kills, h + r.hits], [0, 0, 0]);
   const red = total('red'), blue = total('blue');
   const i = red.findIndex((v, n) => v !== blue[n]);
   return i < 0 ? '' : red[i] > blue[i] ? 'red' : 'blue';
+}
+
+// 왕위 탈취전: 왕이 죽은 팀이 패배. 시간이 다 되면 죽은 횟수가 많은 팀이 패배(같으면 '')
+function kingWinner(rows) {
+  const down = (team) => rows.some((r) => r.team === team && r.king && !r.alive);
+  if (down('red') !== down('blue')) return down('red') ? 'blue' : 'red';
+  if (down('red')) return '';
+  const deaths = (team) => rows.filter((r) => r.team === team).reduce((sum, r) => sum + r.deaths, 0);
+  const red = deaths('red'), blue = deaths('blue');
+  return red === blue ? '' : red < blue ? 'red' : 'blue';
 }
 // 경기 결과표
 const AWARD_ABOUT = {
@@ -5181,24 +5231,26 @@ function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
-    $('awards').replaceChildren(...AWARDS.filter(([award]) => award !== '⛑️ 구출상' || rows.some((r) => r.team)).map(([award, about]) => {
+    $('awards').replaceChildren(...AWARDS.filter(([award]) => award !== '⛑️ 구출상' || rows.some((r) => r.team && !r.king)).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');
       title.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
       const note = document.createElement('small');
-      note.textContent = about;
+      note.textContent = award === '🏆 승리상' && rows.some((r) => r.king) ? '1등! 얼림 → 적게 죽음 → 타격 → 명중률 순' : about;
       li.append(title, note);
       return li;
     }));
     const head = document.createElement('tr');
-    for (const title of ['순위', '이름', '상태', '얼림', '타격', '명중률', ...(scored ? ['덩이'] : [])]) cell(head, title, 'th');
+    const king = rows.some((r) => r.king);
+    for (const title of ['순위', '이름', '상태', ...(king ? ['죽음'] : []), '얼림', '타격', '명중률', ...(scored ? ['덩이'] : [])]) cell(head, title, 'th');
     $('ranking').replaceChildren(head, ...rows.map((r) => {
       const tr = document.createElement('tr');
       if (r.id === myId) tr.className = 'me';
       cell(tr, `${r.rank}등`);
-      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.name}` : r.name);
+      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.king ? '👑 ' : ''}${r.name}` : r.name);
       cell(tr, r.alive ? '생존' : '얼음');
+      if (king) cell(tr, r.deaths);
       cell(tr, r.kills);
       cell(tr, r.hits);
       cell(tr, `${r.acc}%`);
@@ -5650,7 +5702,8 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
       button.classList.toggle('on', button.dataset.mode === mode);
       button.disabled = !host || running;
     }
-    $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.' : '';
+    $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.'
+      : mode === 'king' ? '상대 팀의 왕을 먼저 쓰러뜨리면 승리! 팀과 왕은 랜덤, 아이템은 없어요.' : '';
     $('studentsButton').hidden = !host;
     $('pinButton').hidden = !!host;
     $('pinWarn').hidden = !!host || !state.first_pin;
@@ -5909,7 +5962,9 @@ let board = null;              // 경기가 끝나면 순위표
 let saveNote = '';             // 덩이 적립 상태 안내
 let matchNumber = 0;
 let teamMode = false;
-let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 앞으로 추가할 모드
+let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 'king'(왕위 탈취전) | 앞으로 추가할 모드
+const kingMode = () => gameMode === 'king';
+let teamDeaths = { red: 0, blue: 0 };   // 왕위 탈취전: 팀이 죽은 횟수
 const coldOn = () => CONFIG.cold.modes.includes(gameMode);
 const isOut = (ch) => (teamMode ? ch.dead : ch.hp <= 0);     // 팀전은 얼음 시간이 끝나야 탈락
 const friend = (a, b) => teamMode && a.ch.team === b.ch.team;
@@ -6043,6 +6098,53 @@ function score(attacker, victim) {
   if (victim.ch.hp <= 0) {
     victim.stats.diedAt = CONFIG.matchTime - timeLeft;
     if (attacker) attacker.stats.kills += 1;
+  }
+}
+
+// 왕 표시: 금관과 이름표의 👑
+function setKing(f, on) {
+  f.king = on;
+  if (on && !f.crown) { f.crown = createCrown(); f.ch.model.add(f.crown); }
+  if (f.crown) f.crown.visible = on;
+  if (f.bar) f.bar.classList.toggle('king', on);
+}
+const kingOf = (team) => fighters.find((f) => f.king && f.ch.team === team);
+
+// 왕이 접속을 끊으면 같은 팀의 다른 사람에게 왕관을 넘긴다(살아 있는 사람, 사람 먼저)
+function passCrown(old) {
+  const mates = fighters.filter((f) => f !== old && f.ch.team === old.ch.team && !f.left)
+    .sort((a, b) => ((b.ch.hp > 0) - (a.ch.hp > 0)) || ((a.kind === 'bot') - (b.kind === 'bot')));
+  if (!mates.length) return false;
+  setKing(old, false);
+  setKing(mates[0], true);
+  if (mates[0].ch.hp <= 0) respawn(mates[0]);
+  return true;
+}
+
+// 왕위 탈취전: 죽은 사람은 잠시 뒤 처음 자리에서 다시 시작한다
+function respawn(f) {
+  const { ch } = f;
+  ice.thaw(ch);
+  Object.assign(ch, { hp: CONFIG.combat.maxHp, dead: false, down: 0, stun: 0, invulnerable: CONFIG.king.safe, throwing: 0, ammo: CONFIG.combat.magazine });
+  ch.pos.copy(ch.home);
+  ch.vel.set(0, 0, 0);
+  f.weapon = createWeapon();
+  f.pending = null;
+  f.dash.left = f.dash.cooldown = 0;
+  f.counted = false;
+  f.wait = 0;
+}
+
+function updateKing(dt) {
+  for (const f of fighters) {
+    const { ch } = f;
+    if (ch.hp <= 0 && !f.counted) {                        // 이번 죽음을 한 번만 센다
+      f.counted = true;
+      if (!f.left) { f.stats.deaths += 1; teamDeaths[ch.team] += 1; f.stats.firstDeath ??= elapsed(); }
+    }
+    if (!ch.dead || f.king || f.left || winner) continue;
+    f.wait -= dt / CONFIG.gameSpeed;
+    if (f.wait <= 0) respawn(f);
   }
 }
 
@@ -6332,7 +6434,8 @@ function nearestFoe(f) {
   let best = null, score = Infinity;
   for (const other of fighters) {
     if (other === f || other.ch.hp <= 0 || friend(f, other)) continue;
-    const d = Math.hypot(other.ch.pos.x - f.ch.pos.x, other.ch.pos.z - f.ch.pos.z) + Math.abs(other.ch.pos.y - f.ch.pos.y) * 4;
+    let d = Math.hypot(other.ch.pos.x - f.ch.pos.x, other.ch.pos.z - f.ch.pos.z) + Math.abs(other.ch.pos.y - f.ch.pos.y) * 4;
+    if (other.king) d *= 0.5;                               // 왕을 먼저 노린다
     if (d < score) { best = other; score = d; }
   }
   return best;
@@ -6381,6 +6484,8 @@ function orderFor(f, dt) {
   }
   const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
   if (!foe) return idle;
+  // 왕 봇은 쫓아다니지 않고 가까이 온 상대만 상대한다
+  if (f.king && (Math.abs(foe.ch.pos.y - f.ch.pos.y) > 1 || Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z) > 10)) return idle;
   const flee = coldOn() && elapsed() >= CONFIG.cold.after - CONFIG.cold.warn && (coldFloor(f.ch.pos.y) || coldFloor(foe.ch.pos.y));
   const order = { ...f.bot.update(dt, f.ch, foe.ch, flee ? refuge(f) : botWants(f), flee), item: botUses(f, foe, dt) };
   order.hold = botGathers(f, foe, dt);
@@ -6456,19 +6561,22 @@ function update(dt) {
   for (const { ch } of fighters) {                          // 팀전: 얼음 시간이 지나면 탈락
     if (!teamMode || !ch.frozen || ch.dead) continue;
     ch.down -= dt / CONFIG.gameSpeed;
-    if (ch.down <= 0) ch.dead = true;
+    if (ch.down <= 0) { ch.dead = true; if (kingMode()) fighters.find((f) => f.ch === ch).wait = CONFIG.king.respawn; }
   }
+  if (kingMode()) updateKing(dt);
   const alive = fighters.filter((f) => f.ch.hp > 0);
   if (!winner) {
     timeLeft = Math.max(0, timeLeft - dt / CONFIG.gameSpeed);
-    if (timeLeft === 0 || (fighters.length > 1 && (teamMode ? new Set(alive.map((f) => f.ch.team)).size : alive.length) <= 1)) finish();
+    const over = kingMode() ? fighters.some((f) => f.king && f.ch.hp <= 0)            // 왕이 죽으면 끝
+      : fighters.length > 1 && (teamMode ? new Set(alive.map((f) => f.ch.team)).size : alive.length) <= 1;
+    if (timeLeft === 0 || over) finish();
   }
 }
 
 // 경기 끝: 순위를 정하고, 여럿이 한 경기면 덩이를 적립한다.
 function finish() {
   board = rankPlayers(fighters.map((f) => ({ id: f.id, name: f.name, team: f.ch.team, bot: f.kind === 'bot', alive: f.ch.hp > 0,
-    left: f.left, ...f.stats })));
+    left: f.left, king: f.king, ...f.stats })));
   winner = fighters.find((f) => f.id === board[0].id);
   const practice = board.filter((r) => !r.bot).length < 2;          // 혼자 봇과 하는 연습은 덩이가 없다
   if (practice) for (const row of board) row.points = 0;
@@ -6484,7 +6592,7 @@ function won() {                                           // 내가 이겼는�
 async function savePoints(rows, match, attempt, practice) {
   saveNote = '덩이를 적립하는 중…';
   try {
-    await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]), won: r.won })));
+    await lobby.saveResults(rows.filter((r) => !r.bot).map((r) => ({ id: r.id, rank: r.rank, awards: r.awards.map((a) => AWARD_KEYS[a]), won: r.won, ...(kingMode() ? { mode: 'king', draw: r.draw } : {}) })));
     if (match !== matchNumber) return;
     saveNote = practice ? '혼자 한 연습 판은 덩이가 쌓이지 않아요.' : '덩이가 계정에 적립되었습니다.';
   } catch (error) {
@@ -6503,7 +6611,7 @@ function freezeFallen() {                                   // 밀려난 뒤 땅
       ch.giant = false;
       ch.charge = ch.power = 0;
       if (ch.big) ch.big.visible = false;
-      ch.down = CONFIG.team.down;
+      ch.down = kingMode() ? CONFIG.king.down : CONFIG.team.down;
       ice.start(ch, teamMode && !ch.dead);
       audio.play('freeze', volumeAt(ch.pos));
     }
@@ -6527,6 +6635,7 @@ const snapshot = () => ({
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
+  ...(kingMode() ? { K: [kingOf('red'), kingOf('blue')].map((f) => fighters.indexOf(f)), D: [teamDeaths.red, teamDeaths.blue], W: fighters.map((f) => round2(f.wait || 0)) } : {}),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.items),                         // 가진 아이템
     k: fighters.map((f) => f.stock),                         // 남은 사용 횟수
@@ -6563,6 +6672,10 @@ function receiveState(data) {
     Object.assign(f.weapon, { ammo: shots, reload });
     Object.assign(f.dash, { left, cooldown });
   });
+  if (data.K) {                                            // 왕관, 팀의 죽은 횟수, 부활까지 남은 시간
+    fighters.forEach((f, i) => { if (f.king !== data.K.includes(i)) setKing(f, data.K.includes(i)); f.wait = data.W[i]; });
+    [teamDeaths.red, teamDeaths.blue] = data.D;
+  }
   combat.mirror(data.b);
   combat.mirrorGiants(data.G);
   gimmicks.apply(data.g);
@@ -6650,8 +6763,12 @@ function buildFighters(list, myIndex, mode = 'solo') {
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], stock: [], itemAge: 0, giantGuard: 0, gathering: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, saves: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, s: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
-      bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
+      bot: entry.kind === 'bot' ? createBot(nav, colliders) : null, king: false, crown: null, counted: false, wait: 0 };
   });
+  teamDeaths = { red: 0, blue: 0 };
+  list.forEach((entry, i) => { if (entry.king) setKing(fighters[i], true); });
+  for (const f of fighters) Object.assign(f.stats, { deaths: 0, firstDeath: null });
+  document.body.classList.toggle('noitems', mode === 'king');
   me = fighters[myIndex] || null;
   winner = null;
   winnerAge = outAge = 0;
@@ -6665,7 +6782,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
   Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
   itemQueued = 0;
   holding = stickCharge = stickHolds = stickMade = stickDown = false;
-  pickups.reset(teamMode);
+  pickups.reset(teamMode, mode === 'king');
   combat.clear();
   gimmicks.reset();
   popups.splice(0).forEach((p) => p.el.remove());
@@ -6688,12 +6805,12 @@ function showTeam() {                                      // 경기 시작 때 
   if (intro.hidden) return;
   const t = TEAMS[me.ch.team];
   intro.className = me.ch.team;
-  intro.textContent = `${t.icon} 당신은 ${t.name}팀!`;
+  intro.textContent = me.king ? `👑 당신은 ${t.name}팀의 왕! 죽으면 져요` : `${t.icon} 당신은 ${t.name}팀!`;
   introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
 }
 let kitNoticed = false;
 function noticeKits() {                                     // 고정 구급키트가 나타난 순간 알린다(방장·학생 공통)
-  if (kitNoticed || !teamMode || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
+  if (kitNoticed || !teamMode || kingMode() || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
   kitNoticed = true;
   const intro = document.getElementById('teamIntro');
   clearTimeout(introTimer);
@@ -6732,17 +6849,34 @@ function startHost(hostNet, players, mode) {
   if (joined.length < 2) return false;
   role = 'host';
   net = hostNet;
-  const teams = mode === 'team' ? splitTeams(joined.length) : [];
+  const teams = mode === 'team' || mode === 'king' ? splitTeams(joined.length) : [];
+  // 왕위 탈취전: 팀마다 사람 중에서 한 명을 왕으로 뽑는다(사람이 없으면 봇)
+  const kings = mode === 'king' ? Object.keys(TEAMS).map((key) => {
+    const mates = joined.map((p, i) => i).filter((i) => teams[i] === key);
+    const humans = mates.filter((i) => !joined[i].bot);
+    const from = humans.length ? humans : mates;
+    return from[Math.floor(Math.random() * from.length)];
+  }) : [];
   const pools = {};
-  for (const key of teams.length ? Object.keys(TEAMS) : []) pools[key] = spawnPoints(teams.filter((t) => t === key).length, TEAMS[key].floors);
-  const spawns = teams.length ? teams.map((t) => pools[t].pop()) : spawnPoints(joined.length);
-  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, team: teams[i] || '', kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), wear: p.wear || {}, spawn: spawns[i] }));
+  for (const key of teams.length ? Object.keys(TEAMS) : []) pools[key] = spawnPoints(teams.filter((t, i) => t === key && !kings.includes(i)).length, TEAMS[key].floors);
+  // 레드 왕은 1층, 블루 왕은 4층
+  const spawns = teams.length ? teams.map((t, i) => (kings.includes(i) ? spawnPoints(1, [t === 'red' ? 1 : 4])[0] : pools[t].pop()))
+    : spawnPoints(joined.length);
+  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, team: teams[i] || '', kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), wear: p.wear || {}, spawn: spawns[i], king: kings.includes(i) }));
   buildFighters(roster, roster.findIndex((p) => p.kind === 'local'), mode || 'solo');
   net.onMessage = receiveInput;
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster, mode: gameMode });      // 다시 연결된 학생
   net.onClose = (id) => {                                   // 나간 학생은 탈락
     const f = fighters.find((o) => o.id === id);
-    if (f && !winner && !f.ch.dead && (f.ch.hp > 0 || teamMode)) { f.ch.hp = 0; f.ch.dead = true; f.left = true; f.stats.diedAt = CONFIG.matchTime - timeLeft; }
+    if (!f || winner) return;
+    if (kingMode()) {                                       // 부활 대기 중이어도 나간 것으로 처리한다
+      if (f.left) return;
+      f.left = true;
+      if (f.king && !passCrown(f)) { f.left = false; }      // 넘길 팀원이 없으면 왕이 죽은 것으로 끝난다
+      f.ch.hp = 0; f.ch.dead = true;
+      return;
+    }
+    if (!f.ch.dead && (f.ch.hp > 0 || teamMode)) { f.ch.hp = 0; f.ch.dead = true; f.left = true; f.stats.diedAt = CONFIG.matchTime - timeLeft; }
   };
   for (const f of fighters) if (f.kind === 'remote') net.onOpen(f.id);
   return true;
@@ -6853,19 +6987,22 @@ function updateHud() {
     el.parentElement.classList.toggle('ready', amount === 1);
   });
   const left = (team) => fighters.filter((f) => f.ch.hp > 0 && (!team || f.ch.team === team)).length;
-  const survivors = teamMode ? `🔴 ${left('red')}명 : ${left('blue')}명 🔵${me ? ` · 나는 ${TEAMS[me.ch.team].name}팀` : ''}`
+  const kingLine = (team, icon) => `${icon} 왕 ${Math.max(0, kingOf(team)?.ch.hp || 0)}`;
+  const survivors = kingMode() ? `👑${kingLine('red', '🔴')} · 죽음 ${teamDeaths.red}:${teamDeaths.blue} · ${kingLine('blue', '🔵')}${me ? ` · 나는 ${TEAMS[me.ch.team].name}팀${me.king ? ' 왕' : ''}` : ''}`
+    : teamMode ? `🔴 ${left('red')}명 : ${left('blue')}명 🔵${me ? ` · 나는 ${TEAMS[me.ch.team].name}팀` : ''}`
     : `${fighters.length}명 중 ${left()}명 생존`;
   setText(aliveText, survivors);
   setText(outText, role === 'solo' || !me || me.ch.hp > 0 ? ''
+    : kingMode() ? (me.king ? '' : isOut(me.ch) ? `${Math.ceil(me.wait)}초 뒤 부활! 클릭하면 우리 팀 친구를 봅니다` : '얼음!')
     : !isOut(me.ch) ? `얼음! ${CONFIG.team.down}초 안에 우리 팀이 구급키트로 살릴 수 있어요`
       : teamMode ? '탈락! 클릭하면 우리 팀 친구를 봅니다' : '탈락! 클릭하면 다른 친구를 봅니다');
   minimap.draw(level, me && me.ch.hp > 0 && !lobby.blocking ? me.ch : null);   // 내 위치만
   for (const f of fighters) {
     if (!f.bar) continue;
     screen.copy(f.ch.pos);
-    screen.y += 1.9;
+    screen.y += f.king ? 2.4 : 1.9;                         // 왕관을 가리지 않게
     screen.project(camera);
-    const down = f.ch.hp <= 0 && teamMode && f.ch.frozen && !f.ch.dead && !!me && friend(f, me);   // 우리 팀만 보는 구조 신호
+    const down = f.ch.hp <= 0 && teamMode && !kingMode() && f.ch.frozen && !f.ch.dead && !!me && friend(f, me);   // 우리 팀만 보는 구조 신호
     f.bar.classList.toggle('down', down);
     f.bar.style.display = levelOf(f.ch.pos.y) === level && (f.ch.hp > 0 || down) && screen.z < 1 ? 'block' : 'none';
     f.bar.style.transform = `translate(${((screen.x + 1) / 2) * window.innerWidth}px, ${((1 - screen.y) / 2) * window.innerHeight}px)`;
@@ -6953,6 +7090,7 @@ function frame(now) {
   if (me && isOut(me.ch) && (teamMode ? isOut(watched.ch) : watched === me) && !winner) {
     if ((outAge += step) > 2.5) { outAge = 0; watchNext(); }
   } else outAge = 0;
+  if (kingMode() && me && me.ch.hp > 0 && watched !== me) follow(me);   // 부활하면 다시 내 화면
   fighters.forEach(({ ch }) => {
     if (!ch.frozen) drawCharacter(ch, groundBelow(ch.pos, colliders), step);
     const here = levelOf(ch.pos.y) === level && !(ch.frozen && ch.shattered);

@@ -223,7 +223,8 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
       button.classList.toggle('on', button.dataset.mode === mode);
       button.disabled = !host || running;
     }
-    $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.' : '';
+    $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.'
+      : mode === 'king' ? '상대 팀의 왕을 먼저 쓰러뜨리면 승리! 팀과 왕은 랜덤, 아이템은 없어요.' : '';
     $('studentsButton').hidden = !host;
     $('pinButton').hidden = !!host;
     $('pinWarn').hidden = !!host || !state.first_pin;

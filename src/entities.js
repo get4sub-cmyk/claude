@@ -190,6 +190,28 @@ export function createCharacter(shirtColor, spawn, wear) {
   };
 }
 
+// 왕위 탈취전: 왕의 머리 위 금관
+const crownBand = new THREE.CylinderGeometry(0.27, 0.24, 0.16, 16, 1, true);
+const crownTip = new THREE.ConeGeometry(0.075, 0.2, 8);
+const crownGem = new THREE.SphereGeometry(0.05, 8, 6);
+const gold = new THREE.MeshStandardMaterial({ color: 0xffd23c, metalness: 0.5, roughness: 0.3, emissive: 0x7a5a00, side: THREE.DoubleSide });
+const ruby = new THREE.MeshStandardMaterial({ color: 0xff3355, emissive: 0x66000f });
+export function createCrown() {
+  const crown = new THREE.Group();
+  crown.add(new THREE.Mesh(crownBand, gold));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const tip = new THREE.Mesh(crownTip, gold);
+    tip.position.set(Math.sin(a) * 0.23, 0.16, Math.cos(a) * 0.23);
+    crown.add(tip);
+  }
+  const gem = new THREE.Mesh(crownGem, ruby);
+  gem.position.set(0, 0, 0.27);
+  crown.add(gem);
+  crown.position.y = 1.72;
+  return crown;
+}
+
 // 던지기: 팔을 뒤로 젖혔다가(준비) 앞으로 휘두르고 몸을 숙인다.
 function animateThrow(ch) {
   const { throwTime, release } = CONFIG.combat;

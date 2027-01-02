@@ -26,24 +26,26 @@ export function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
-    $('awards').replaceChildren(...AWARDS.filter(([award]) => award !== '⛑️ 구출상' || rows.some((r) => r.team)).map(([award, about]) => {
+    $('awards').replaceChildren(...AWARDS.filter(([award]) => award !== '⛑️ 구출상' || rows.some((r) => r.team && !r.king)).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');
       title.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
       const note = document.createElement('small');
-      note.textContent = about;
+      note.textContent = award === '🏆 승리상' && rows.some((r) => r.king) ? '1등! 얼림 → 적게 죽음 → 타격 → 명중률 순' : about;
       li.append(title, note);
       return li;
     }));
     const head = document.createElement('tr');
-    for (const title of ['순위', '이름', '상태', '얼림', '타격', '명중률', ...(scored ? ['덩이'] : [])]) cell(head, title, 'th');
+    const king = rows.some((r) => r.king);
+    for (const title of ['순위', '이름', '상태', ...(king ? ['죽음'] : []), '얼림', '타격', '명중률', ...(scored ? ['덩이'] : [])]) cell(head, title, 'th');
     $('ranking').replaceChildren(head, ...rows.map((r) => {
       const tr = document.createElement('tr');
       if (r.id === myId) tr.className = 'me';
       cell(tr, `${r.rank}등`);
-      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.name}` : r.name);
+      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.king ? '👑 ' : ''}${r.name}` : r.name);
       cell(tr, r.alive ? '생존' : '얼음');
+      if (king) cell(tr, r.deaths);
       cell(tr, r.kills);
       cell(tr, r.hits);
       cell(tr, `${r.acc}%`);

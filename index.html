@@ -55,6 +55,9 @@
     body.touch #itemBox { width: 160px; top: 125px; }
     body.touch.solo #itemBox { top: 190px; }
     #items { display: grid; gap: 6px; }
+    body.noitems #items, body.noitems #itemKeys, body.noitems .pad[data-press=item] { display: none !important; }
+    body.noitems #itemBox { background: none; border: 0; box-shadow: none; }   /* 아이템이 없는 모드 */
+    .tag.king span::before { content: '👑 '; }
     .slot { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; pointer-events: auto; touch-action: none; cursor: pointer; }
     .slot kbd { position: absolute; left: -2px; top: -2px; z-index: 1; min-width: 17px; border-radius: 6px; background: #17324d; border: 1px solid #fff; color: #fff; font: bold 12px sans-serif; text-align: center; }
     .slot .icon { flex: none; width: 48px; height: 48px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 32px; line-height: 1; }
@@ -309,7 +312,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · 1·2 아이템(T: 1번) · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시<span id="itemKeys"> · 1·2 아이템(T: 1번)</span> · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5fd0"/><stop offset=".4" stop-color="#2f9bf0"/><stop offset=".65" stop-color="#a6e4ff"/></linearGradient>
@@ -407,7 +410,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
-        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><span id="modeHint"></span></div>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 왕위 탈취전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>

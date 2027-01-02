@@ -12,30 +12,41 @@ export const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', 
 const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 1 : 0) + (keys.includes('hit') ? 2 : 0)
   + (keys.includes('rescue') ? 1 : 0);
 
+// 왕위 탈취전: 얼린 횟수 → 적게 죽음 → 타격 횟수 → 명중률
+const betterKing = (a, b) => (b.kills - a.kills) || (a.deaths - b.deaths) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
+const KING_POINTS = { win: 4, lose: 1, draw: 2 };
+
 export function rankPlayers(players, random = Math.random) {
+  const king = players.some((p) => p.king);
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
   const sorted = [...players];
   for (let i = sorted.length - 1; i > 0; i--) {
     const k = Math.floor(random() * (i + 1));
     [sorted[i], sorted[k]] = [sorted[k], sorted[i]];
   }
-  sorted.sort(better);
+  sorted.sort(king ? betterKing : better);
   const topKills = Math.max(0, ...players.map((p) => p.kills));
-  const deaths = players.filter((p) => !p.alive && !p.left).map((p) => p.diedAt);   // 접속이 끊긴 사람은 빼고
+  // 왕위 탈취전은 부활하므로 '처음 죽은 때'로 본다
+  const diedWhen = (p) => (king ? p.firstDeath : p.alive ? null : p.diedAt);
+  const deaths = players.filter((p) => !p.left && diedWhen(p) != null).map(diedWhen);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
   const winningTeam = players.some((p) => p.team) ? teamWinner(players) : null;   // 개인전은 null
   return sorted.map((p, i) => {
     const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
     if (rank === 1) awards.push('🏆 승리상');
-    if (p.alive && p.taken === 0) awards.push('🍃 회피상');
-    if (p.alive && p.hits === 0) awards.push('🕊️ 평화상');
-    if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
+    const lived = king ? !p.left && p.deaths === 0 : p.alive;        // 끝까지 생존(왕위 탈취전은 한 번도 안 죽음)
+    if (lived && p.taken === 0) awards.push('🍃 회피상');
+    if (lived && p.hits === 0) awards.push('🕊️ 평화상');
+    if (!p.left && firstDeath !== null && diedWhen(p) === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
-    if (winningTeam !== null && p.saves >= 2) awards.push('⛑️ 구출상');   // 팀전: 2번 이상 살리면 누구나
+    if (!king && winningTeam !== null && p.saves >= 2) awards.push('⛑️ 구출상');   // 팀전: 2번 이상 살리면 누구나
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
-      points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1) : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
+      ...(king ? { king: !!p.king, deaths: p.deaths, draw: winningTeam === '' } : {}),
+      points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1)
+        : king ? KING_POINTS[winningTeam === '' ? 'draw' : p.team === winningTeam ? 'win' : 'lose']
+          : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
         + bonus(awards.map((a) => AWARD_KEYS[a])) };
   });
 }
@@ -47,9 +58,20 @@ export const TEAMS = {
 
 // 팀전 승패: 남은 인원 → 얼린 횟수 → 타격 횟수. 모두 같으면 ''(무승부)
 export function teamWinner(rows) {
+  if (rows.some((r) => r.king)) return kingWinner(rows);
   const total = (team) => rows.filter((r) => r.team === team)
     .reduce(([a, k, h], r) => [a + (r.alive ? 1 : 0), k + r.kills, h + r.hits], [0, 0, 0]);
   const red = total('red'), blue = total('blue');
   const i = red.findIndex((v, n) => v !== blue[n]);
   return i < 0 ? '' : red[i] > blue[i] ? 'red' : 'blue';
+}
+
+// 왕위 탈취전: 왕이 죽은 팀이 패배. 시간이 다 되면 죽은 횟수가 많은 팀이 패배(같으면 '')
+function kingWinner(rows) {
+  const down = (team) => rows.some((r) => r.team === team && r.king && !r.alive);
+  if (down('red') !== down('blue')) return down('red') ? 'blue' : 'red';
+  if (down('red')) return '';
+  const deaths = (team) => rows.filter((r) => r.team === team).reduce((sum, r) => sum + r.deaths, 0);
+  const red = deaths('red'), blue = deaths('blue');
+  return red === blue ? '' : red < blue ? 'red' : 'blue';
 }

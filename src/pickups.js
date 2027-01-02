@@ -231,9 +231,11 @@ export function createPickups(scene, spots, solids, centers = []) {
     });
   }
 
-  function reset(team = false) {
+  let off = false;                                          // 아이템이 없는 모드
+  function reset(team = false, none = false) {
+    off = none;
     kinds = team ? TEAM_KINDS : KINDS;
-    dropIn = team ? CONFIG.team.kitDrop : 0;
+    dropIn = team && !none ? CONFIG.team.kitDrop : 0;
     while (boxes.length) removeAt(boxes, 0);
     while (traps.length) removeAt(traps, 0);
     clock = 0;
@@ -244,7 +246,7 @@ export function createPickups(scene, spots, solids, centers = []) {
   // fighters: { ch, items }, dt: 실제 시간(초). onEvent(kind, fighter)
   function update(dt, fighters, onEvent) {
     clock -= dt;
-    if (clock <= 0) { spawn(); clock += cfg.every; }
+    if (clock <= 0) { if (!off) spawn(); clock += cfg.every; }
     if (dropIn > 0 && (dropIn -= dt) <= 0) {                // 층마다 동시에, 한 번만
       for (const p of centers) { addBox(nextId++, 'kit', p.x, p.y, p.z); boxes[boxes.length - 1].fixed = true; }
     }
