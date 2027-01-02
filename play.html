@@ -72,10 +72,6 @@
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
     .tag.self .bar { display: none; }
-    .ttl { display: block; font-size: 11px; font-weight: bold; color: #ffe35a; text-shadow: 0 1px 2px #000; }
-    .tag.titled { margin-top: -28px; }
-    .titleDemo { display: block; margin: 12px 0 10px; font-size: 14px; }
-    .goods .titleDemo .ttl { font-size: 15px; margin: 0 0 2px; color: #ffe35a; }
     .nm { display: inline-block; padding: 1px 8px; border-radius: 9px; border: 2px solid; font-weight: bold; text-shadow: none; }
     .nm-gold { background: linear-gradient(#fff3a8, #f5b800); border-color: #a87500; color: #4a3200 !important; }
     .nm-pink { background: #ffc2da; border-color: #e0558f; color: #7a1742 !important; }
@@ -2303,15 +2299,6 @@ const ITEM_LOOKS = {
   name_flower: { tag: 'flower' },
   name_wood: { tag: 'wood' },
   name_army: { tag: 'army' },
-  title_win: { title: '눈싸움 왕' },
-  title_dodge: { title: '회피의 달인' },
-  title_peace: { title: '평화 지킴이' },
-  title_effort: { title: '불굴의 도전자' },
-  title_hit: { title: '눈덩이 장인' },
-  title_rescue: { title: '구급대장' },
-  title_slay: { title: '왕 사냥꾼' },
-  title_escape: { title: '탈출의 명수' },
-  title_arrest: { title: '열쇠 파수꾼' },
   ice_snowman: { ice: 'snowman' },
   ice_crystal: { ice: 'crystal' },
   ice_gift: { ice: 'gift' },
@@ -5480,7 +5467,7 @@ function createResults() {
 }
 // 대기실에서 여는 화면: 상점, 내 비밀번호, 학생 관리(선생님)
 
-const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', glove: '장갑', ball: '눈덩이 꾸미기', name: '이름표 꾸미기', title: '칭호', ice: '얼음 꾸미기' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', glove: '장갑', ball: '눈덩이 꾸미기', name: '이름표 꾸미기', ice: '얼음 꾸미기' };
 const NEED_NAMES = Object.fromEntries(Object.entries(AWARD_KEYS).map(([title, key]) => [key, title.split(' ')[1]]));
 const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back', ice: 'ice' };
 
@@ -5519,12 +5506,6 @@ function createPanels({ rpc, auth, me, changed }) {
   }
 
   // ---------- 상점·옷장 ----------
-  // 이름 위에 칭호가 붙은 모습
-  function titlePreview(title) {
-    const el = tag('span', undefined, 'titleDemo');
-    el.append(tag('small', title, 'ttl'), tag('span', me().name || '닉네임'));
-    return el;
-  }
   // 서버의 내 물건을 읽고, 입거나 산 뒤 같은 화면을 다시 그린다.
   async function wardrobe(panel, redraw) {
     const data = await rpc('shop', auth());
@@ -5539,10 +5520,10 @@ function createPanels({ rpc, auth, me, changed }) {
     const card = (item, price) => {
       const { slot } = item;
       const li = tag('li');
-      const deco = slot === 'ball' || slot === 'name' || slot === 'title';   // 눈덩이·이름표·칭호는 그림 대신 견본
+      const deco = slot === 'ball' || slot === 'name';      // 눈덩이·이름표는 그림 대신 견본
       const look = deco ? ITEM_LOOKS[item.id] || {} : null;
       const face = !deco ? tag('img') : slot === 'ball' ? tag('i', undefined, `ballDemo ball-${look.ball}`)
-        : slot === 'title' ? titlePreview(look.title) : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
+        : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
       const trial = { ...worn, [slot]: item.id };
       if (slot === 'hat' || slot === 'hair' || slot === 'shirt') delete trial.pajama;
       if (!deco) { face.src = portrait(color, false, trial, SLOT_VIEWS[slot]); face.alt = ''; }
@@ -5579,7 +5560,7 @@ function createPanels({ rpc, auth, me, changed }) {
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
     const gated = data.items.some((i) => i.slot === tab && i.need);   // 선생님은 조건이 없다
-    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.', glove: '팀전 구출상을 3번 받으면 살 수 있어요.', title: '칭호마다 정해진 상을 10번 받으면 1덩이에 살 수 있어요.' }[tab];
+    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.', glove: '팀전 구출상을 3번 받으면 살 수 있어요.' }[tab];
     $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 
@@ -5868,16 +5849,13 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     face.alt = '';
     const who = document.createElement('b');
     who.textContent = p.name;
-    const { tag: deco, title } = lookOf(p.wear);
+    const deco = lookOf(p.wear).tag;
     if (deco) who.className = `nm nm-${deco}`;
-    const badge = document.createElement('small');
-    badge.className = 'ttl';
-    badge.textContent = title || '';
     const sub = document.createElement('small');
     sub.textContent = p.bot ? '연습 봇' : (p.teacher ? '선생님' : `${p.number}번`) + (p.id === state.you ? ` · ${p.dung || 0}덩이` : '');
     const mark = document.createElement('em');
     mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
-    li.append(face, ...(title ? [badge] : []), who, sub, mark);
+    li.append(face, who, sub, mark);
     if (host && !p.teacher) {
       const kick = document.createElement('button');
       kick.textContent = p.bot ? '빼기' : '강퇴';
@@ -7065,7 +7043,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
       scene.add(ch.ring);
     }
     let bar = null;
-    if (i !== myIndex || look.tag || look.title || entry.team) {        // 꾸민 이름표·칭호는 내 것도 보인다
+    if (i !== myIndex || look.tag || entry.team) {                      // 꾸민 이름표는 내 것도 보인다
       bar = document.createElement('div');
       bar.className = `${i === myIndex ? 'tag self' : 'tag'}${entry.team ? ` ${entry.team}` : ''}`;
       const label = document.createElement('span');
@@ -7075,13 +7053,6 @@ function buildFighters(list, myIndex, mode = 'solo') {
       gauge.className = 'bar';
       gauge.appendChild(document.createElement('i'));
       bar.append(label, gauge);
-      if (look.title) {
-        const title = document.createElement('small');
-        title.className = 'ttl';
-        title.textContent = look.title;
-        bar.prepend(title);
-        bar.classList.add('titled');
-      }
       document.getElementById('bars').appendChild(bar);
     }
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], stock: [], itemAge: 0, giantGuard: 0, gathering: 0,

@@ -947,7 +947,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
       scene.add(ch.ring);
     }
     let bar = null;
-    if (i !== myIndex || look.tag || look.title || entry.team) {        // 꾸민 이름표·칭호는 내 것도 보인다
+    if (i !== myIndex || look.tag || entry.team) {                      // 꾸민 이름표는 내 것도 보인다
       bar = document.createElement('div');
       bar.className = `${i === myIndex ? 'tag self' : 'tag'}${entry.team ? ` ${entry.team}` : ''}`;
       const label = document.createElement('span');
@@ -957,13 +957,6 @@ function buildFighters(list, myIndex, mode = 'solo') {
       gauge.className = 'bar';
       gauge.appendChild(document.createElement('i'));
       bar.append(label, gauge);
-      if (look.title) {
-        const title = document.createElement('small');
-        title.className = 'ttl';
-        title.textContent = look.title;
-        bar.prepend(title);
-        bar.classList.add('titled');
-      }
       document.getElementById('bars').appendChild(bar);
     }
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], stock: [], itemAge: 0, giantGuard: 0, gathering: 0,

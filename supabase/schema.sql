@@ -1828,46 +1828,12 @@ on conflict (id) do nothing;
 -- 37. 단색 눈덩이·이름표 3종씩은 150덩이
 update public.shop_items set price = 150 where id in ('ball_pink', 'ball_mint', 'ball_gold', 'name_gold', 'name_pink', 'name_sky');
 
--- 38. 칭호(업적 10번, 1덩이)와 얼음 꾸미기(200덩이)
+-- 38. 얼음 꾸미기(200덩이)
 alter table public.shop_items drop constraint if exists shop_items_slot_check;
-alter table public.shop_items add constraint shop_items_slot_check check (slot in ('skin','hat','hair','eyes','glasses','mask','shirt','pajama','bag','shoes','ball','name','glove','title','ice'));
-insert into public.shop_items (id, slot, name, price, sort, need_award, need_count) values
- ('title_win','title','눈싸움 왕',1,1201,'win',10),
- ('title_dodge','title','회피의 달인',1,1202,'dodge',10),
- ('title_peace','title','평화 지킴이',1,1203,'peace',10),
- ('title_effort','title','불굴의 도전자',1,1204,'effort',10),
- ('title_hit','title','눈덩이 장인',1,1205,'hit',10),
- ('title_rescue','title','구급대장',1,1206,'rescue',10),
- ('title_slay','title','왕 사냥꾼',1,1207,'slay',10),
- ('title_escape','title','탈출의 명수',1,1208,'escape',10),
- ('title_arrest','title','열쇠 파수꾼',1,1209,'arrest',10),
- ('ice_snowman','ice','눈사람 얼음',200,1401,null,null),
- ('ice_crystal','ice','수정 얼음',200,1402,null,null),
- ('ice_gift','ice','선물 상자 얼음',200,1403,null,null),
- ('ice_bar','ice','아이스바 얼음',200,1404,null,null)
+alter table public.shop_items add constraint shop_items_slot_check check (slot in ('skin','hat','hair','eyes','glasses','mask','shirt','pajama','bag','shoes','ball','name','glove','ice'));
+insert into public.shop_items (id, slot, name, price, sort) values
+ ('ice_snowman','ice','눈사람 얼음',200,1401),
+ ('ice_crystal','ice','수정 얼음',200,1402),
+ ('ice_gift','ice','선물 상자 얼음',200,1403),
+ ('ice_bar','ice','아이스바 얼음',200,1404)
 on conflict (id) do nothing;
-create or replace function public.shop_buy(p_code text, p_item text, p_token uuid default null, p_host uuid default null)
-returns void language plpgsql security definer set search_path = '' as $$
-declare i public.shop_items; a uuid; money int; mine text[]; won jsonb;
-begin
-  select * into i from public.shop_items where id = p_item;
-  if not found then raise exception '없는 물건입니다.'; end if;
-  if p_host is not null then
-    perform public.require_host(p_code, p_host);
-    select dung, owned into money, mine from public.teachers where room_code = p_code for update;
-  else
-    a := public.my_account(p_code, p_token);
-    select dung, owned, awards into money, mine, won from public.accounts where id = a for update;
-  end if;
-  if i.id = any(mine) then raise exception '이미 가진 물건입니다.'; end if;
-  if p_host is null and i.need_award is not null and coalesce((won->>i.need_award)::int, 0) < i.need_count then
-    raise exception '% %번을 받아야 살 수 있습니다.', case i.need_award when 'win' then '승리상' when 'dodge' then '회피상' when 'peace' then '평화상' when 'effort' then '노력상' when 'hit' then '타격상'
-      when 'rescue' then '구출상' when 'slay' then '제압상' when 'escape' then '탈출상' when 'arrest' then '검거상' else '상' end, i.need_count;
-  end if;
-  if money < i.price then raise exception '덩이가 모자랍니다.'; end if;
-  if p_host is not null then
-    update public.teachers set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where room_code = p_code;
-  else
-    update public.accounts set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where id = a;
-  end if;
-end $$;
