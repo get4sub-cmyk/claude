@@ -99,6 +99,38 @@ function shape(group, geometry, w, h, d, x, y, z, material) {
 
 const BOOK_COLORS = [0xd9534f, 0xf0ad4e, 0x5cb85c, 0x337ab7, 0x8e6cc4];
 
+// 건물 출입문: 유리 쌍여닫이문과 '출입문' 간판. 모양만 있고 충돌은 바깥벽이 맡는다.
+let signFace = null, glassFace = null;
+function addEntranceGlass(floor, { x, z, w }) {             // 비치는 유리는 합치기(bake) 뒤에 따로 붙인다
+  glassFace ||= new THREE.MeshStandardMaterial({ color: 0xcfefff, transparent: true, opacity: 0.22, roughness: 0.15, depthWrite: false });
+  for (const s of [-1, 1]) box(floor.group, w / 2 - 0.1, 1.5, 0.06, x + s * w / 4, floor.baseY + 1.35, z, glassFace).castShadow = false;
+}
+function addEntrance(floor, e) {
+  const y = floor.baseY, { x, z, w } = e;
+  const frame = solid(0x4a5a6a), panel = solid(0x2f6f8f), metal = solid(0xf2d265);
+  for (const s of [-1, 0, 1]) box(floor.group, s ? 0.18 : 0.1, 2.15, 0.42, x + s * (w / 2), y + 1.07, z, frame);
+  box(floor.group, w + 0.18, 0.14, 0.42, x, y + 2.14, z, frame);
+  for (const s of [-1, 1]) {
+    box(floor.group, w / 2 - 0.1, 0.6, 0.4, x + s * w / 4, y + 0.3, z, panel);          // 아래 판(낮은 벽을 덮는다)
+    for (const face of [-1, 1]) box(floor.group, 0.08, 0.5, 0.08, x + s * 0.22, y + 1.1, z + face * 0.24, metal);
+  }
+  if (!signFace) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 128;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#1e7d4f'; g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 112);
+    g.fillStyle = '#fff'; g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('출 입 문', 256, 68);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    signFace = new THREE.MeshBasicMaterial({ map });
+  }
+  const edge = solid(0x1e7d4f);
+  box(floor.group, 1.8, 0.42, 0.14, x, y + 2.42, z, [edge, edge, edge, edge, signFace, signFace]);
+  box(floor.group, w - 0.4, 0.03, 1.1, x, y + 0.02, z - 0.85, solid(0x8a3b3b)).castShadow = false;   // 발깔개
+}
+
 function addClock(floor, c) {
   const y = floor.baseY + 2.5;
   const face = shape(floor.group, unitCyl, 0.9, 0.08, 0.9, c.x, y, c.z + 0.02, solid(0x333333));
@@ -656,9 +688,11 @@ export function buildMap(scene) {
     data.boards.forEach((b) => addBoard(floor, b));
     data.clocks.forEach((c) => addClock(floor, c));
     data.notices.forEach((n) => addNotice(floor, n));
+    (data.entrances || []).forEach((e) => addEntrance(floor, e));
     data.props.forEach((p) => addProp(floor, p));
     bake(floor.group);
     bake(floor.stairs);
+    (data.entrances || []).forEach((e) => addEntranceGlass(floor, e));
     scene.add(floor.group);
     return floor;
   });

@@ -219,10 +219,10 @@ const SOUTH_DOORS = [[-17, -14.2], [-5.5, -2.7], [1, 3.8], [8.6, 11.4], [14, 16.
 // 1층: 음악실, 과학실, 보건실
 southWing(FLOORS[0], ['parquet', 'tile', 'wood'], SOUTH_DOORS).push(
   at('standBoard', -9.8, 9, { tex: 'musicBoard' }),
-  at('organ', -17.5, 11.5), at('organ', -5, 11.5), at('teacher', -11, 11.5),
-  ...grid([-15, -12.5, -10, -7.5, -5], [14.5, 16.5, 18.5], (x, z) => [at('chair', x, z)]),
+  at('organ', -17.5, 11.5), at('organ', -8, 11.5), at('teacher', -11, 11.5),
+  ...grid([-15, -13, -11, -9], [14.5, 16.5, 18.5], (x, z) => [at('chair', x, z)]),
   at('drum', -18.5, 15), at('drum', -18.5, 17), at('drum', -18.5, 19),
-  at('bookshelf', -2.5, 17), at('plant', -19.2, 21.2), at('plant', -2.9, 21.2),
+  at('bookshelf', -6.6, 12.8), at('plant', -19.2, 21.2), at('plant', -6.8, 21.2),
 
   at('standBoard', 6.2, 9, { tex: 'scienceBoard' }),
   ...grid([1.2, 5, 8.8], [12.8, 17], (x, z) => [at('labTable', x, z),
@@ -249,6 +249,21 @@ southWing(FLOORS[1], ['wood', 'tile', 'parquet'], SOUTH_DOORS).push(
   at('cabinet', 19.4, 11), at('cabinet', 19.4, 14), at('cabinet', 19.4, 19),
   at('sofa', 13, 20), at('water', 16, 21.4), at('plant', 19.2, 21.2),
 );
+
+// 1층: 음악실을 줄여 과학실과의 사이에 현관 통로를 내고, 끝에 건물 출입문(모양만, 바깥벽이 막고 있다)
+{
+  const floor = FLOORS[0];
+  Object.assign(floor.slabs.find((s) => s.x === -11 && s.z === 15), { x: -13, w: 14 });   // 음악실 바닥 -20~-6
+  floor.slabs.push({ x: -4, z: 15, w: 4, d: 14, tex: 'tile' });                            // 통로 -6~-2
+  floor.walls = floor.walls.filter((w) => !(w.z1 === 8 && w.z2 === 8 && w.x1 >= -20 && w.x2 <= 20));
+  floor.walls.push(
+    ...wallWithDoors(8, -20, 20, 0.9, [SOUTH_DOORS[0], [-5.85, -2.15], ...SOUTH_DOORS.slice(2)]),
+    { x1: -6, z1: 8,    x2: -6, z2: 16, h: 1.4 },                                          // 음악실 옆문은 통로 쪽
+    { x1: -6, z1: 18.8, x2: -6, z2: 22, h: 1.4 },
+  );
+  floor.entrances = [{ x: -4, z: 22, w: 3.6 }];
+  floor.props.push(at('plant', -5.3, 20.9), at('plant', -2.7, 20.9), at('bench', -2.6, 13));
+}
 
 // ---- 창문 (불투명 유리). face: 창이 바라보는 방향
 const win = (x, z, face, w, h, y) => ({ x, z, face, w, h, y });
@@ -424,7 +439,7 @@ const add = (floor, list) => floor.props.push(...list.map(([type, x, z]) => ({ t
 add(FLOORS[0], [
   ['globe', -6, -9.8],                                                              // 1-1
   ['globe', 1, -9.8], ['boxes', 14.8, -10.3],                                          // 1-2
-  ['piano', -14.5, 20.8], ['speaker', -19.2, 9.6], ['speaker', -3, 9.6], ['drum', -6, 20.8], ['drum', -4.8, 20.6],   // 음악실
+  ['piano', -14.5, 20.8], ['speaker', -19.2, 9.6], ['speaker', -6.8, 9.6], ['drum', -9.2, 20.8], ['drum', -8, 20.6],   // 음악실
   ['globe', -0.9, 14.8], ['medicine', 3, 21.4], ['medicine', 8, 21.4], ['skeleton', 11.2, 20.5],                     // 과학실
   ['medicine', 15, 21.4], ['medicine', 16.6, 21.4], ['screen', 17.6, 10], ['plant', 19.2, 14],                       // 보건실
 ]);
