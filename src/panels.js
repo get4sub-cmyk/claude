@@ -4,8 +4,8 @@ import { ITEM_LOOKS } from './items.js';
 import { AWARD_KEYS } from './score.js';
 import { AWARD_ABOUT } from './results.js';
 
-const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', ball: '눈덩이 꾸미기', name: '이름표 꾸미기' };
-const NEED_NAMES = { hit: '타격상', win: '승리상' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', glove: '장갑', ball: '눈덩이 꾸미기', name: '이름표 꾸미기' };
+const NEED_NAMES = { hit: '타격상', win: '승리상', rescue: '구출상' };
 const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
@@ -97,7 +97,7 @@ export function createPanels({ rpc, auth, me, changed }) {
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
     const gated = data.items.some((i) => i.slot === tab && i.need);   // 선생님은 조건이 없다
-    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.' }[tab];
+    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.', glove: '팀전 구출상을 3번 받으면 살 수 있어요.' }[tab];
     $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 

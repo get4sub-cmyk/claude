@@ -90,6 +90,34 @@ function shoeDeco(foot, kind) {
   }
 }
 
+// 장갑 장식. 좌표는 손 크기에 대한 비율이고, s는 몸 바깥쪽(왼손 -1, 오른손 1)이다.
+function gloveDeco(hand, s, color, kind) {
+  const ball = (c, w, h, d, x, y, z) => part(hand, ballGeometry, c, w, h, d, x, y, z);
+  const box = (c, w, h, d, x, y, z) => part(hand, boxGeometry, c, w, h, d, x, y, z);
+  const cuff = { boxing: 0xf4f4f4, ski: 0xf28c28, robot: 0x39424f, flame: 0xff7a00 }[kind] ?? 0xf4f4f4;
+  ball(color, 0.44, 0.5, 0.5, -s * 0.44, 0.02, 0.24);                    // 엄지
+  ball(cuff, 0.86, 0.3, 0.86, 0, 0.44, 0);                               // 손목
+  if (kind === 'stripe') for (const y of [-0.22, 0.12]) ball(0xffffff, 1.04, 0.14, 1.04, 0, y, 0);
+  if (kind === 'snow') for (const [w, h] of [[0.5, 0.12], [0.12, 0.5]]) { box(0xffffff, 0.08, h, w, s * 0.5, 0, 0); box(0xffffff, w, h, 0.08, 0, 0, 0.5); }
+  if (kind === 'bear' || kind === 'cat') {                                // 발바닥 무늬
+    const pad = kind === 'bear' ? 0xf2d2a9 : 0xff8fc0;
+    ball(pad, 0.46, 0.4, 0.14, 0, -0.14, 0.46);
+    for (const x of [-0.26, 0, 0.26]) ball(pad, 0.18, 0.18, 0.14, x, 0.18, 0.46);
+  }
+  if (kind === 'dino') for (const x of [-0.28, 0, 0.28]) ball(0xffffff, 0.18, 0.44, 0.2, x, -0.44, 0.32);
+  if (kind === 'boxing') ball(color, 1.24, 1.14, 1.32, 0, -0.1, 0.08);
+  if (kind === 'ski') ball(0xdfe6ee, 1.04, 0.14, 1.04, 0, 0.05, 0);
+  if (kind === 'robot') {
+    box(0x6d7887, 0.86, 0.22, 0.86, 0, -0.2, 0);
+    ball(0x35d6ff, 0.3, 0.3, 0.16, 0, 0.1, 0.48);
+    for (const x of [-0.24, 0.24]) box(0x6d7887, 0.2, 0.42, 0.24, x, -0.5, 0.14);
+  }
+  if (kind === 'flame') for (const [x, z, h] of [[0, 0.44, 0.8], [s * 0.44, 0.1, 0.7], [0, -0.4, 0.6]]) {
+    ball(0xff7a00, 0.34, h, 0.24, x, -0.02, z);
+    ball(0xffd60a, 0.18, h * 0.55, 0.28, x, -0.12, z);
+  }
+}
+
 // 모델의 앞쪽은 +z
 export function createCharacter(shirtColor, spawn, wear) {
   const look = lookOf(wear);
@@ -100,7 +128,9 @@ export function createCharacter(shirtColor, spawn, wear) {
   const suit = pajamaColor(look.pajama);                          // 잠옷은 옷·손·발까지 같은 색
   model.add(new THREE.Mesh(torso(suit ?? look.shirt ?? shirtColor, look), bodyMaterial));
   const feet = [-1, 1].map((s) => part(model, ballGeometry, look.shoes ?? suit ?? 0x333a55, 0.24, 0.18, 0.34, s * 0.16, 0.09, 0.04));
-  const hands = [-1, 1].map((s) => part(model, ballGeometry, suit ?? look.skin ?? 0xffd9b3, 0.18, 0.18, 0.18, s * 0.36, 0.55, 0));
+  const size = look.glove === undefined ? 0.18 : 0.25;                  // 장갑을 끼면 손이 조금 커 보인다(판정과 무관)
+  const hands = [-1, 1].map((s) => part(model, ballGeometry, look.glove ?? suit ?? look.skin ?? 0xffd9b3, size, size, size, s * 0.36, 0.55, 0));
+  if (look.glove !== undefined) hands.forEach((h, i) => gloveDeco(h, i ? 1 : -1, look.glove, look.grip));
 
   for (const foot of look.toe ? feet : []) shoeDeco(foot, look.toe);
 

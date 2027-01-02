@@ -1281,3 +1281,47 @@ begin
   update public.rooms set scored = true where code = p_code;
   return totals::json;
 end $$;
+
+-- 장갑(양손 치장품): 팀전 구출상 3번이 필요하다(선생님은 조건 없음)
+alter table public.shop_items drop constraint if exists shop_items_slot_check;
+alter table public.shop_items add constraint shop_items_slot_check check (slot in ('skin','hat','hair','eyes','glasses','mask','shirt','pajama','bag','shoes','ball','name','glove'));
+insert into public.shop_items (id, slot, name, price, sort, need_award, need_count) values
+ ('glove_red','glove','빨간 벙어리장갑',15,1201,'rescue',3),
+ ('glove_blue','glove','파란 벙어리장갑',15,1202,'rescue',3),
+ ('glove_green','glove','초록 벙어리장갑',15,1203,'rescue',3),
+ ('glove_pink','glove','분홍 벙어리장갑',15,1204,'rescue',3),
+ ('glove_stripe','glove','줄무늬 장갑',40,1205,'rescue',3),
+ ('glove_snow','glove','눈꽃 장갑',40,1206,'rescue',3),
+ ('glove_bear','glove','곰발 장갑',50,1207,'rescue',3),
+ ('glove_cat','glove','고양이 발 장갑',50,1208,'rescue',3),
+ ('glove_dino','glove','공룡발 장갑',50,1209,'rescue',3),
+ ('glove_boxing','glove','권투 글러브',60,1210,'rescue',3),
+ ('glove_ski','glove','스키 장갑',60,1211,'rescue',3),
+ ('glove_robot','glove','로봇 손',80,1212,'rescue',3),
+ ('glove_flame','glove','불꽃 장갑',80,1213,'rescue',3)
+on conflict (id) do nothing;
+
+create or replace function public.shop_buy(p_code text, p_item text, p_token uuid default null, p_host uuid default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare i public.shop_items; a uuid; money int; mine text[]; won jsonb;
+begin
+  select * into i from public.shop_items where id = p_item;
+  if not found then raise exception '없는 물건입니다.'; end if;
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned into money, mine from public.teachers where room_code = p_code for update;
+  else
+    a := public.my_account(p_code, p_token);
+    select dung, owned, awards into money, mine, won from public.accounts where id = a for update;
+  end if;
+  if i.id = any(mine) then raise exception '이미 가진 물건입니다.'; end if;
+  if p_host is null and i.need_award is not null and coalesce((won->>i.need_award)::int, 0) < i.need_count then
+    raise exception '% %번을 받아야 살 수 있습니다.', case i.need_award when 'hit' then '타격상' when 'win' then '승리상' when 'rescue' then '구출상' else '상' end, i.need_count;
+  end if;
+  if money < i.price then raise exception '덩이가 모자랍니다.'; end if;
+  if p_host is not null then
+    update public.teachers set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where room_code = p_code;
+  else
+    update public.accounts set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where id = a;
+  end if;
+end $$;
