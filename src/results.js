@@ -27,19 +27,19 @@ export function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
-    $('awards').replaceChildren(...AWARDS.filter(([award]) => (award !== '⛑️ 구출상' || rows.some((r) => r.team && !r.king))
+    $('awards').replaceChildren(...AWARDS.filter(([award]) => (award !== '⛑️ 구출상' || rows.some((r) => r.team && r.deaths === undefined))
       && (award !== '⚔️ 제압상' || rows.some((r) => r.king))).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');
       title.textContent = `${award} ${names.length ? names.join(', ') : '-'}`;
       const note = document.createElement('small');
-      note.textContent = award === '🏆 승리상' && rows.some((r) => r.king) ? '1등! 얼림 → 적게 죽음 → 타격 → 명중률 순' : about;
+      note.textContent = award === '🏆 승리상' && rows.some((r) => r.deaths !== undefined) ? '1등! 얼림 → 적게 죽음 → 타격 → 명중률 순' : about;
       li.append(title, note);
       return li;
     }));
     const head = document.createElement('tr');
-    const king = rows.some((r) => r.king);
+    const king = rows.some((r) => r.deaths !== undefined);   // 부활하는 모드는 죽은 횟수도
     for (const title of ['순위', '이름', '상태', ...(king ? ['죽음'] : []), '얼림', '타격', '명중률', ...(scored ? ['덩이'] : [])]) cell(head, title, 'th');
     $('ranking').replaceChildren(head, ...rows.map((r) => {
       const tr = document.createElement('tr');

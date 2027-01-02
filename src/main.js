@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { buildMap } from './map.js';
 import { stepBody, groundBelow } from './physics.js';
-import { createCharacter, createCrown, drawCharacter } from './entities.js';
+import { createCharacter, createCrown, drawCharacter, createPadlock } from './entities.js';
 import { createCombat, createWeapon, updateWeapon, BALL_STYLES } from './combat.js';
 import { findAim, throwDirection } from './aim.js';
 import { createNav, createBot } from './bot.js';
@@ -16,7 +16,7 @@ import { createTouch } from './touch.js';
 import { createMinimap } from './minimap.js';
 import { rankPlayers, teamWinner, TEAMS, AWARD_KEYS } from './score.js';
 import { createResults } from './results.js';
-import { POWERS, revivable, roomSpots, centerSpots, createPickups } from './pickups.js';
+import { POWERS, revivable, roomSpots, centerSpots, createPickups, KEYS } from './pickups.js';
 import { lookOf } from './items.js';
 
 const handheld = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // 태블릿은 가볍게 그린다
@@ -69,7 +69,9 @@ let matchNumber = 0;
 let teamMode = false;
 let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 'king'(세력전) | 앞으로 추가할 모드
 const kingMode = () => gameMode === 'king';
-let teamDeaths = { red: 0, blue: 0 };   // 세력전: 팀이 죽은 횟수
+const escapeMode = () => gameMode === 'escape';
+const respawnRule = () => (kingMode() ? CONFIG.king : escapeMode() ? CONFIG.escape : null);   // 죽어도 다시 살아나는 모드
+let teamDeaths = { red: 0, blue: 0 };   // 세력전·탈출전: 팀이 죽은 횟수
 const coldOn = () => CONFIG.cold.modes.includes(gameMode);
 const isOut = (ch) => (teamMode ? ch.dead : ch.hp <= 0);     // 팀전은 얼음 시간이 끝나야 탈락
 const friend = (a, b) => teamMode && a.ch.team === b.ch.team;
@@ -159,6 +161,12 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     popup('popup note', '⛑️ 부활!', x, y, z);
   } else if (kind === 'nokit') {
     if (mine) popup('popup note', '살릴 팀원이 가까이에 없었어요', x, y, z);
+  } else if (kind === 'nolock') {
+    if (mine) popup('popup note', '1층 출입문 자물쇠 앞에서 쓰세요', x, y, z);
+  } else if (kind === 'unlock') {
+    audio.play('reload');
+    popup('popup note', `🔓 ${extra === 'goldkey' ? '금' : '은'} 자물쇠가 열렸어요!`, x, y, z);
+    banner(`🔓 ${extra === 'goldkey' ? '금' : '은'} 자물쇠가 열렸어요!`, 'cold long');
   } else if (kind === 'giant') audio.play('reload', mine ? 1 : volumeAt(at));
   else if (kind === 'pickup') { if (mine) audio.play('reload'); }
   else if (kind === 'use') audio.play('dash', mine ? 1 : volumeAt(at) * 0.5);
@@ -188,7 +196,63 @@ function revive(ch) {
   effect('revive', fighters.indexOf(f), ch.pos.x, ch.pos.y, ch.pos.z);
 }
 
+// 탈출전: 열쇠가 처음 놓이는 자리와 출입문의 자물쇠
+const KEY_FLOOR = { silverkey: 3, goldkey: 4 };
+const KEY_NAME = { silverkey: '🗝️ 은', goldkey: '🔑 금' };
+const { door } = CONFIG.escape;
+const locks = Object.fromEntries(KEYS.map((kind, i) => {
+  const mesh = createPadlock(kind === 'goldkey' ? 0xffc21f : 0xd6dee8);
+  mesh.position.set(door.x + (i ? 0.85 : -0.85), floors[0].baseY + 1.4, door.z - 1.5);     // 간판에 가리지 않게 문 앞쪽에
+  mesh.scale.setScalar(1.5);
+  mesh.visible = false;
+  scene.add(mesh);
+  return [kind, { mesh, open: false }];
+}));
+let keySpots = {};
+const lockSpot = (kind) => ({ x: locks[kind].mesh.position.x, y: floors[0].baseY, z: door.z - 2 });
+const atLock = ({ pos }, kind) => Math.abs(pos.y - floors[0].baseY) < 1.2 &&
+  Math.hypot(pos.x - locks[kind].mesh.position.x, pos.z - locks[kind].mesh.position.z) < CONFIG.escape.lockReach;
+
+function resetEscape() {                                   // 방장(또는 연습)만 열쇠를 놓는다
+  keySpots = {};
+  for (const lock of Object.values(locks)) lock.open = false;
+  if (!escapeMode() || role === 'guest') return;
+  const rooms = roomSpots(floors, walkable);
+  for (const kind of KEYS) {
+    const list = rooms[KEY_FLOOR[kind] - 1];
+    keySpots[kind] = list[Math.floor(Math.random() * list.length)];
+    pickups.putKey(kind, keySpots[kind]);
+  }
+}
+
+// 열쇠를 가진 사람이 죽거나 나가면 처음 자리에 다시 놓는다
+function updateEscape() {
+  for (const f of fighters) {
+    if (f.ch.hp > 0 && !f.left) continue;
+    for (let i = f.items.length - 1; i >= 0; i--) if (KEYS.includes(f.items[i])) { f.items.splice(i, 1); f.stock.splice(i, 1); }
+  }
+  for (const kind of KEYS) {
+    if (!locks[kind].open && !pickups.boxes.some((b) => b.kind === kind) && !fighters.some((f) => f.items.includes(kind))) pickups.putKey(kind, keySpots[kind]);
+  }
+}
+
+function keyStatus(kind) {
+  if (locks[kind].open) return `${KEY_NAME[kind]} 🔓`;
+  const box = pickups.boxes.find((b) => b.kind === kind);
+  return `${KEY_NAME[kind]} ${box ? `${levelOf(box.y)}층` : '레드가 가짐'}`;
+}
+
 function itemEvent(kind, fighter, item) {
+  if (kind === 'unlock') {                                  // 열렸으면 true: 열쇠를 쓴 것으로 친다
+    if (!escapeMode() || fighter.ch.team !== 'red' || !atLock(fighter.ch, item)) {
+      const { x, y, z } = fighter.ch.pos;
+      effect('nolock', fighters.indexOf(fighter), x, y, z);
+      return false;
+    }
+    locks[item].open = true;
+    effect('unlock', fighters.indexOf(fighter), door.x, floors[0].baseY, door.z - 1, item);
+    return true;
+  }
   if (kind === 'revive') { fighter.stats.saves += 1; revive(item); return; }        // item 자리에 살릴 캐릭터가 온다
   if (kind === 'ice' && fighter.ch.hp <= 0) fighter.stats.diedAt = elapsed();   // 함정은 맞은 횟수·얼린 횟수에 넣지 않는다
   const { x, y, z } = fighter.ch.pos;
@@ -231,7 +295,7 @@ function passCrown(old) {
 function respawn(f) {
   const { ch } = f;
   ice.thaw(ch);
-  Object.assign(ch, { hp: CONFIG.combat.maxHp, dead: false, down: 0, stun: 0, invulnerable: CONFIG.king.safe, throwing: 0, ammo: CONFIG.combat.magazine });
+  Object.assign(ch, { hp: CONFIG.combat.maxHp, dead: false, down: 0, stun: 0, invulnerable: respawnRule().safe, throwing: 0, ammo: CONFIG.combat.magazine });
   ch.pos.copy(ch.home);
   ch.vel.set(0, 0, 0);
   f.weapon = createWeapon();
@@ -241,7 +305,7 @@ function respawn(f) {
   f.wait = 0;
 }
 
-function updateKing(dt) {
+function updateRespawn(dt) {
   for (const f of fighters) {
     const { ch } = f;
     if (ch.hp <= 0 && !f.counted) {                        // 이번 죽음을 한 번만 센다
@@ -541,7 +605,7 @@ function nearestFoe(f) {
   for (const other of fighters) {
     if (other === f || other.ch.hp <= 0 || friend(f, other)) continue;
     let d = Math.hypot(other.ch.pos.x - f.ch.pos.x, other.ch.pos.z - f.ch.pos.z) + Math.abs(other.ch.pos.y - f.ch.pos.y) * 4;
-    if (other.king) d *= 0.5;                               // 왕을 먼저 노린다
+    if (other.king || other.items.some((k) => KEYS.includes(k))) d *= 0.5;   // 왕이나 열쇠 가진 사람을 먼저 노린다
     if (d < score) { best = other; score = d; }
   }
   return best;
@@ -588,7 +652,15 @@ function orderFor(f, dt) {
     used.i = input.i;
     return order;
   }
-  const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
+  const ready = !winner && f.ch.stun <= 0 && f.ch.hp > 0;
+  const foe = ready && nearestFoe(f);
+  const goal = ready && escapeMode() && f.ch.team === 'red' ? keyGoal(f) : null;   // 탈출전 레드 봇: 열쇠 → 출입문
+  if (goal) {
+    const other = foe ? foe.ch : { pos: { x: f.ch.pos.x, y: -100, z: f.ch.pos.z } };
+    return { ...f.bot.update(dt, f.ch, other, goal, true), target: foe && Math.random() < dt && Math.abs(other.pos.y - f.ch.pos.y) < 1
+      && Math.hypot(other.pos.x - f.ch.pos.x, other.pos.z - f.ch.pos.z) < CONFIG.bot.shootRange ? { x: other.pos.x, y: other.pos.y + CONFIG.combat.chest, z: other.pos.z } : null,
+      item: botUses(f, foe, dt) };
+  }
   if (!foe) return idle;
   // 왕 봇은 쫓아다니지 않고 가까이 온 상대만 상대한다
   if (f.king && (Math.abs(foe.ch.pos.y - f.ch.pos.y) > 1 || Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z) > 10)) return idle;
@@ -597,6 +669,15 @@ function orderFor(f, dt) {
   order.hold = botGathers(f, foe, dt);
   if (order.hold) order.target = null;                       // 눈을 모으는 동안은 던지지 않는다
   return order;
+}
+
+// 열쇠를 들고 있으면 그 자물쇠로, 아니면 바닥에 놓인 가까운 열쇠로
+function keyGoal(f) {
+  const held = f.items.find((k) => KEYS.includes(k));
+  if (held) return lockSpot(held);
+  const { pos } = f.ch;
+  const far = (b) => Math.hypot(b.x - pos.x, b.z - pos.z) + Math.abs(b.y - pos.y) * 4;
+  return pickups.boxes.filter((b) => KEYS.includes(b.kind)).sort((a, b) => far(a) - far(b))[0] || null;
 }
 
 // 손이 비었으면 같은 층의 가까운 아이템을 주우러 간다.
@@ -624,6 +705,9 @@ function botGathers(f, foe, dt) {
 // 봇은 잠깐 들고 있다가, 쓸모 있을 때 쓴다. 돌려주는 값은 쓸 칸(1·2), 0이면 안 씀.
 function botUses(f, foe, dt) {
   if (!f.items.length) return 0;
+  const key = f.items.findIndex((k) => KEYS.includes(k) && atLock(f.ch, k));
+  if (key >= 0) return key + 1;
+  if (!foe || escapeMode()) return 0;
   f.itemAge += dt;
   const gap = Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z);
   const useful = (item) => {
@@ -667,13 +751,15 @@ function update(dt) {
   for (const { ch } of fighters) {                          // 팀전: 얼음 시간이 지나면 탈락
     if (!teamMode || !ch.frozen || ch.dead) continue;
     ch.down -= dt / CONFIG.gameSpeed;
-    if (ch.down <= 0) { ch.dead = true; if (kingMode()) fighters.find((f) => f.ch === ch).wait = CONFIG.king.respawn; }
+    if (ch.down <= 0) { ch.dead = true; if (respawnRule()) fighters.find((f) => f.ch === ch).wait = respawnRule().respawn; }
   }
-  if (kingMode()) updateKing(dt);
+  if (respawnRule()) updateRespawn(dt);
+  if (escapeMode() && !winner) updateEscape();
   const alive = fighters.filter((f) => f.ch.hp > 0);
   if (!winner) {
     timeLeft = Math.max(0, timeLeft - dt / CONFIG.gameSpeed);
     const over = kingMode() ? fighters.some((f) => f.king && f.ch.hp <= 0)            // 왕이 죽으면 끝
+      : escapeMode() ? KEYS.every((kind) => locks[kind].open)                          // 자물쇠가 모두 열리면 끝
       : fighters.length > 1 && (teamMode ? new Set(alive.map((f) => f.ch.team)).size : alive.length) <= 1;
     if (timeLeft === 0 || over) finish();
   }
@@ -682,7 +768,7 @@ function update(dt) {
 // 경기 끝: 순위를 정하고, 여럿이 한 경기면 덩이를 적립한다.
 function finish() {
   board = rankPlayers(fighters.map((f) => ({ id: f.id, name: f.name, team: f.ch.team, bot: f.kind === 'bot', alive: f.ch.hp > 0,
-    left: f.left, king: f.king, ...f.stats })));
+    left: f.left, king: f.king, ...(escapeMode() ? { winTeam: KEYS.every((kind) => locks[kind].open) ? 'red' : 'blue' } : {}), ...f.stats })));
   winner = fighters.find((f) => f.id === board[0].id);
   const practice = board.filter((r) => !r.bot).length < 2;          // 혼자 봇과 하는 연습은 덩이가 없다
   if (practice) for (const row of board) row.points = 0;
@@ -717,7 +803,7 @@ function freezeFallen() {                                   // 밀려난 뒤 땅
       ch.giant = false;
       ch.charge = ch.power = 0;
       if (ch.big) ch.big.visible = false;
-      ch.down = kingMode() ? CONFIG.king.down : CONFIG.team.down;
+      ch.down = (respawnRule() || CONFIG.team).down;
       ice.start(ch, teamMode && !ch.dead);
       audio.play('freeze', volumeAt(ch.pos));
     }
@@ -741,7 +827,9 @@ const snapshot = () => ({
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
-  ...(kingMode() ? { K: [kingOf('red'), kingOf('blue')].map((f) => fighters.indexOf(f)), D: [teamDeaths.red, teamDeaths.blue], W: fighters.map((f) => round2(f.wait || 0)) } : {}),
+  ...(kingMode() ? { K: [kingOf('red'), kingOf('blue')].map((f) => fighters.indexOf(f)) } : {}),
+  ...(respawnRule() ? { D: [teamDeaths.red, teamDeaths.blue], W: fighters.map((f) => round2(f.wait || 0)) } : {}),
+  ...(escapeMode() ? { E: KEYS.map((kind) => (locks[kind].open ? 1 : 0)) } : {}),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.items),                         // 가진 아이템
     k: fighters.map((f) => f.stock),                         // 남은 사용 횟수
@@ -778,10 +866,12 @@ function receiveState(data) {
     Object.assign(f.weapon, { ammo: shots, reload });
     Object.assign(f.dash, { left, cooldown });
   });
-  if (data.K) {                                            // 왕관, 팀의 죽은 횟수, 부활까지 남은 시간
-    fighters.forEach((f, i) => { if (f.king !== data.K.includes(i)) setKing(f, data.K.includes(i)); f.wait = data.W[i]; });
+  if (data.K) fighters.forEach((f, i) => { if (f.king !== data.K.includes(i)) setKing(f, data.K.includes(i)); });   // 왕관
+  if (data.D) {                                            // 팀의 죽은 횟수, 부활까지 남은 시간
+    fighters.forEach((f, i) => { f.wait = data.W[i]; });
     [teamDeaths.red, teamDeaths.blue] = data.D;
   }
+  if (data.E) KEYS.forEach((kind, i) => { locks[kind].open = !!data.E[i]; });
   combat.mirror(data.b);
   combat.mirrorGiants(data.G);
   gimmicks.apply(data.g);
@@ -888,7 +978,8 @@ function buildFighters(list, myIndex, mode = 'solo') {
   Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
   itemQueued = 0;
   holding = stickCharge = stickHolds = stickMade = stickDown = false;
-  pickups.reset(teamMode, mode === 'king');
+  pickups.reset(teamMode, mode === 'king' || mode === 'escape');
+  resetEscape();
   combat.clear();
   gimmicks.reset();
   popups.splice(0).forEach((p) => p.el.remove());
@@ -904,6 +995,14 @@ const teamRing = new THREE.RingGeometry(0.48, 0.74, 32);
 const teamPaint = Object.fromEntries(Object.entries(TEAMS).map(([key, t]) =>
   [key, new THREE.MeshBasicMaterial({ color: t.color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })]));
 let introTimer = 0;
+function banner(text, className) {                         // 화면 가운데 큰 알림
+  const intro = document.getElementById('teamIntro');
+  clearTimeout(introTimer);
+  intro.className = className;
+  intro.textContent = text;
+  intro.hidden = false;
+  introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
+}
 function showTeam() {                                      // 경기 시작 때 내 팀을 크게 알린다
   const intro = document.getElementById('teamIntro');
   clearTimeout(introTimer);
@@ -911,12 +1010,16 @@ function showTeam() {                                      // 경기 시작 때 
   if (intro.hidden) return;
   const t = TEAMS[me.ch.team];
   intro.className = me.ch.team;
+  if (escapeMode()) {
+    banner(me.ch.team === 'red' ? '🔴 레드팀! 열쇠 2개를 찾아 1층 출입문을 여세요' : '🔵 블루팀! 4분 동안 출입문을 지키세요', `${me.ch.team} long`);
+    return;
+  }
   intro.textContent = me.king ? `👑 당신은 ${t.name}팀의 왕! 죽으면 져요` : `${t.icon} 당신은 ${t.name}팀!`;
   introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
 }
 let kitNoticed = false;
 function noticeKits() {                                     // 고정 구급키트가 나타난 순간 알린다(방장·학생 공통)
-  if (kitNoticed || !teamMode || kingMode() || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
+  if (kitNoticed || !teamMode || respawnRule() || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
   kitNoticed = true;
   const intro = document.getElementById('teamIntro');
   clearTimeout(introTimer);
@@ -955,7 +1058,7 @@ function startHost(hostNet, players, mode) {
   if (joined.length < 2) return false;
   role = 'host';
   net = hostNet;
-  const teams = mode === 'team' || mode === 'king' ? splitTeams(joined.length) : [];
+  const teams = ['team', 'king', 'escape'].includes(mode) ? splitTeams(joined.length) : [];
   // 세력전: 팀마다 사람 중에서 한 명을 왕으로 뽑는다(사람이 없으면 봇)
   const kings = mode === 'king' ? Object.keys(TEAMS).map((key) => {
     const mates = joined.map((p, i) => i).filter((i) => teams[i] === key);
@@ -975,7 +1078,7 @@ function startHost(hostNet, players, mode) {
   net.onClose = (id) => {                                   // 나간 학생은 탈락
     const f = fighters.find((o) => o.id === id);
     if (!f || winner) return;
-    if (kingMode()) {                                       // 부활 대기 중이어도 나간 것으로 처리한다
+    if (respawnRule()) {                                    // 부활 대기 중이어도 나간 것으로 처리한다
       if (f.left) return;
       f.left = true;
       if (f.king && !passCrown(f)) { f.left = false; }      // 넘길 팀원이 없으면 왕이 죽은 것으로 끝난다
@@ -1095,11 +1198,12 @@ function updateHud() {
   const left = (team) => fighters.filter((f) => f.ch.hp > 0 && (!team || f.ch.team === team)).length;
   const kingLine = (team, icon) => `${icon} 왕 ${Math.max(0, kingOf(team)?.ch.hp || 0)}`;
   const survivors = kingMode() ? `👑${kingLine('red', '🔴')} · 죽음 ${teamDeaths.red}:${teamDeaths.blue} · ${kingLine('blue', '🔵')}${me ? ` · 나는 ${TEAMS[me.ch.team].name}팀${me.king ? ' 왕' : ''}` : ''}`
+    : escapeMode() ? `${KEYS.map(keyStatus).join(' · ')}${me ? ` · 나는 ${TEAMS[me.ch.team].name}팀` : ''}`
     : teamMode ? `🔴 ${left('red')}명 : ${left('blue')}명 🔵${me ? ` · 나는 ${TEAMS[me.ch.team].name}팀` : ''}`
     : `${fighters.length}명 중 ${left()}명 생존`;
   setText(aliveText, survivors);
   setText(outText, role === 'solo' || !me || me.ch.hp > 0 ? ''
-    : kingMode() ? (me.king ? '' : isOut(me.ch) ? `${Math.ceil(me.wait)}초 뒤 부활! 클릭하면 우리 팀 친구를 봅니다` : '얼음!')
+    : respawnRule() ? (me.king ? '' : isOut(me.ch) ? `${Math.ceil(me.wait)}초 뒤 부활! 클릭하면 우리 팀 친구를 봅니다` : '얼음!')
     : !isOut(me.ch) ? `얼음! ${CONFIG.team.down}초 안에 우리 팀이 구급키트로 살릴 수 있어요`
       : teamMode ? '탈락! 클릭하면 우리 팀 친구를 봅니다' : '탈락! 클릭하면 다른 친구를 봅니다');
   minimap.draw(level, me && me.ch.hp > 0 && !lobby.blocking ? me.ch : null);   // 내 위치만
@@ -1108,7 +1212,7 @@ function updateHud() {
     screen.copy(f.ch.pos);
     screen.y += f.king ? 2.4 : 1.9;                         // 왕관을 가리지 않게
     screen.project(camera);
-    const down = f.ch.hp <= 0 && teamMode && !kingMode() && f.ch.frozen && !f.ch.dead && !!me && friend(f, me);   // 우리 팀만 보는 구조 신호
+    const down = f.ch.hp <= 0 && teamMode && !respawnRule() && f.ch.frozen && !f.ch.dead && !!me && friend(f, me);   // 우리 팀만 보는 구조 신호
     f.bar.classList.toggle('down', down);
     f.bar.style.display = levelOf(f.ch.pos.y) === level && (f.ch.hp > 0 || down) && screen.z < 1 ? 'block' : 'none';
     f.bar.style.transform = `translate(${((screen.x + 1) / 2) * window.innerWidth}px, ${((1 - screen.y) / 2) * window.innerHeight}px)`;
@@ -1196,7 +1300,7 @@ function frame(now) {
   if (me && isOut(me.ch) && (teamMode ? isOut(watched.ch) : watched === me) && !winner) {
     if ((outAge += step) > 2.5) { outAge = 0; watchNext(); }
   } else outAge = 0;
-  if (kingMode() && me && me.ch.hp > 0 && watched !== me) follow(me);   // 부활하면 다시 내 화면
+  if (respawnRule() && me && me.ch.hp > 0 && watched !== me) follow(me);   // 부활하면 다시 내 화면
   fighters.forEach(({ ch }) => {
     if (!ch.frozen) drawCharacter(ch, groundBelow(ch.pos, colliders), step);
     const here = levelOf(ch.pos.y) === level && !(ch.frozen && ch.shattered);
@@ -1211,6 +1315,7 @@ function frame(now) {
   ice.update(step);
   gimmicks.draw(level);
   pickups.draw(level, step);
+  for (const lock of Object.values(locks)) lock.mesh.visible = escapeMode() && !lock.open && level === 1;
   updateCamera(step);
   updateFloors();
   const menu = document.getElementById('lobby').dataset.view === 'room'

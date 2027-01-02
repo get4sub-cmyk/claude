@@ -279,3 +279,15 @@ export function drawCharacter(ch, ground, dt) {
     ch.shadow.scale.setScalar(Math.max(0.4, 1 - (ch.pos.y - ground) * 0.3));
   }
 }
+
+// 탈출전: 출입문에 걸린 자물쇠
+export function createPadlock(color) {
+  const group = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3, emissive: color, emissiveIntensity: 0.25 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.2), paint);
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.06, 8, 20, Math.PI), paint);
+  loop.position.y = 0.25;
+  const hole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.22), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+  group.add(body, loop, hole);
+  return group;
+}

@@ -13,8 +13,12 @@ export const POWERS = {
   ice:    { icon: '⛸️', name: '빙판', tip: '발밑에 놓기 · 밟으면 체력 -40', color: '#8fe0ff' },
   power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
   kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 10초 안에 가까이서 살리기', color: '#ff6b6b' },
+  silverkey: { icon: '🗝️', name: '은 열쇠', tip: '1층 출입문의 은 자물쇠 앞에서 쓰기', color: '#cfd8e3' },
+  goldkey:   { icon: '🔑', name: '금 열쇠', tip: '1층 출입문의 금 자물쇠 앞에서 쓰기', color: '#ffd23f' },
 };
-const KINDS = Object.keys(POWERS).filter((k) => k !== 'kit');
+export const KEYS = ['silverkey', 'goldkey'];
+const isKey = (kind) => KEYS.includes(kind);
+const KINDS = Object.keys(POWERS).filter((k) => k !== 'kit' && !k.endsWith('key'));
 const TEAM_KINDS = [...KINDS, 'kit', 'kit'];               // 팀전에서만, 다른 아이템보다 두 배 자주
 
 // 구급키트로 지금 살릴 수 있는 우리 팀
@@ -255,7 +259,7 @@ export function createPickups(scene, spots, solids, centers = []) {
       for (const key of Object.keys(ch.fx)) ch.fx[key] = Math.max(0, ch.fx[key] - dt);
       if (ch.hp <= 0) continue;
       if (f.items.length < cfg.hold) {                      // 두 칸이 다 차면 써야 또 줍는다
-        const i = boxes.findIndex((b) => near(ch, b, cfg.grab));
+        const i = boxes.findIndex((b) => near(ch, b, cfg.grab) && (!isKey(b.kind) || ch.team === 'red'));   // 열쇠는 레드팀만
         if (i >= 0) {
           if (!f.items.length) f.itemAge = 0;
           f.items.push(boxes[i].kind);
@@ -291,11 +295,19 @@ export function createPickups(scene, spots, solids, centers = []) {
     }
   }
 
+  // 탈출전의 열쇠는 정해진 자리에 하나만 놓인다
+  function putKey(kind, p) {
+    addBox(nextId++, kind, p.x, p.y, p.z);
+    boxes[boxes.length - 1].fixed = true;
+  }
+
   // slot 번째 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
   function use(f, ground, onEvent, others = [], slot = 0) {
     const { ch } = f, item = f.items[slot];
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
-    if (item === 'kit') {                                  // 살릴 팀원이 없어도 아이템은 없어진다
+    if (isKey(item)) {                                     // 자물쇠 앞이 아니면 그대로 들고 있는다
+      if (!onEvent('unlock', f, item)) return;
+    } else if (item === 'kit') {                           // 살릴 팀원이 없어도 아이템은 없어진다
       const far = (o) => Math.hypot(o.pos.x - ch.pos.x, o.pos.z - ch.pos.z);
       const friend = revivable(ch, others).sort((a, b) => far(a) - far(b))[0];
       onEvent(friend ? 'revive' : 'nokit', f, friend);
@@ -351,5 +363,5 @@ export function createPickups(scene, spots, solids, centers = []) {
     }
   }
 
-  return { boxes, traps, reset, update, use, snapshot, apply, draw };
+  return { boxes, traps, putKey, reset, update, use, snapshot, apply, draw };
 }

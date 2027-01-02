@@ -17,7 +17,7 @@ const betterKing = (a, b) => (b.kills - a.kills) || (a.deaths - b.deaths) || (b.
 const KING_POINTS = { win: 4, lose: 1, draw: 2 };
 
 export function rankPlayers(players, random = Math.random) {
-  const king = players.some((p) => p.king);
+  const king = players.some((p) => p.king || p.winTeam);           // 부활하는 모드(세력전·탈출전)
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
   const sorted = [...players];
   for (let i = sorted.length - 1; i > 0; i--) {
@@ -41,12 +41,13 @@ export function rankPlayers(players, random = Math.random) {
     if (!p.left && firstDeath !== null && diedWhen(p) === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
     if (!king && winningTeam !== null && p.saves >= 2) awards.push('⛑️ 구출상');   // 팀전: 2번 이상 살리면 누구나
-    if (king && p.slew) awards.push('⚔️ 제압상');                    // 세력전: 상대 왕을 쓰러뜨린 사람
+    if (p.slew) awards.push('⚔️ 제압상');                    // 세력전: 상대 왕을 쓰러뜨린 사람
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
       ...(king ? { king: !!p.king, deaths: p.deaths, draw: winningTeam === '' } : {}),
+      ...(p.winTeam ? { winTeam: p.winTeam } : {}),
       points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1)
-        : king ? KING_POINTS[winningTeam === '' ? 'draw' : p.team === winningTeam ? 'win' : 'lose']
+        : king && !p.winTeam ? KING_POINTS[winningTeam === '' ? 'draw' : p.team === winningTeam ? 'win' : 'lose']
           : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
         + bonus(awards.map((a) => AWARD_KEYS[a])) };
   });
@@ -59,6 +60,7 @@ export const TEAMS = {
 
 // 팀전 승패: 남은 인원 → 얼린 횟수 → 타격 횟수. 모두 같으면 ''(무승부)
 export function teamWinner(rows) {
+  if (rows[0]?.winTeam) return rows[0].winTeam;                    // 탈출전: 문이 열렸는지로 정해진다
   if (rows.some((r) => r.king)) return kingWinner(rows);
   const total = (team) => rows.filter((r) => r.team === team)
     .reduce(([a, k, h], r) => [a + (r.alive ? 1 : 0), k + r.kills, h + r.hits], [0, 0, 0]);

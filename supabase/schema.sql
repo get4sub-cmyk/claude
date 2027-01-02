@@ -1663,3 +1663,14 @@ begin
   update public.rooms set scored = true where code = p_code;
   return totals::json;
 end $$;
+
+-- ===== 28차: 게임 모드 '탈출전' (배포할 때 적용). 덩이는 팀전과 같은 승 3·패 1 =====
+alter table public.rooms drop constraint rooms_mode_check;
+alter table public.rooms add constraint rooms_mode_check check (mode in ('solo', 'team', 'king', 'escape'));
+
+create or replace function public.host_set_mode(p_code text, p_host uuid, p_mode text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  if p_mode is null or p_mode not in ('solo', 'team', 'king', 'escape') then raise exception '알 수 없는 게임 모드입니다.'; end if;
+  update public.rooms set mode = p_mode where code = p_code and status = 'lobby';
+end $$;

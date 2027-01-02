@@ -236,6 +236,7 @@
     #teamIntro.blue { background: #2a74e0; }
     #teamIntro.cold { background: #1f5f8f; font-size: clamp(18px, 4vw, 40px); }
     #teamIntro[hidden] { display: none; }
+    #teamIntro.long { font-size: clamp(16px, 3.2vw, 34px); }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
     .roomHead > div { text-align: left; font-size: 16px; }
     .roomHead > div:last-child { display: flex; align-items: center; gap: 10px; font: 400 18px var(--display); }
@@ -410,7 +411,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
-        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><span id="modeHint"></span></div>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><button data-mode="escape">🔑 탈출전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
