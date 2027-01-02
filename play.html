@@ -562,7 +562,7 @@ const CONFIG = {
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 60 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
-  cold: { after: 180, warn: 30, every: 5, damage: 20, floors: [1, 4] },   // 한파: 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
+  cold: { after: 180, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },
@@ -5638,6 +5638,8 @@ let board = null;              // 경기가 끝나면 순위표
 let saveNote = '';             // 덩이 적립 상태 안내
 let matchNumber = 0;
 let teamMode = false;
+let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 앞으로 추가할 모드
+const coldOn = () => CONFIG.cold.modes.includes(gameMode);
 const isOut = (ch) => (teamMode ? ch.dead : ch.hp <= 0);     // 팀전은 얼음 시간이 끝나야 탈락
 const friend = (a, b) => teamMode && a.ch.team === b.ch.team;
 let outAge = 0;                // 탈락한 뒤 지난 시간
@@ -6062,7 +6064,7 @@ const idle = { x: 0, z: 0, jump: false, item: false, hold: false, target: null }
 const elapsed = () => CONFIG.matchTime - timeLeft;
 const coldFloor = (y) => CONFIG.cold.floors.includes(levelOf(y));         // levelOf 는 1층이 1
 function applyCold(dt) {
-  if (elapsed() < CONFIG.cold.after) return;
+  if (!coldOn() || elapsed() < CONFIG.cold.after) return;
   fighters.forEach((f, i) => {
     const { ch } = f;
     if (ch.hp <= 0 || !coldFloor(ch.pos.y)) return;
@@ -6100,7 +6102,7 @@ function orderFor(f, dt) {
   }
   const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
   if (!foe) return idle;
-  const flee = elapsed() >= CONFIG.cold.after - CONFIG.cold.warn && (coldFloor(f.ch.pos.y) || coldFloor(foe.ch.pos.y));
+  const flee = coldOn() && elapsed() >= CONFIG.cold.after - CONFIG.cold.warn && (coldFloor(f.ch.pos.y) || coldFloor(foe.ch.pos.y));
   const order = { ...f.bot.update(dt, f.ch, foe.ch, flee ? refuge(f) : botWants(f), flee), item: botUses(f, foe, dt) };
   order.hold = botGathers(f, foe, dt);
   if (order.hold) order.target = null;                       // 눈을 모으는 동안은 던지지 않는다
@@ -6316,7 +6318,8 @@ function spawnPoints(count, floorNumbers) {
 }
 
 // list: [{ id, name, kind, color, spawn }], myIndex: 내 번호(-1이면 관전)
-function buildFighters(list, myIndex) {
+function buildFighters(list, myIndex, mode = 'solo') {
+  gameMode = mode;
   touch.reset();
   ice.reset();
   for (const f of fighters) {
@@ -6439,9 +6442,9 @@ function startHost(hostNet, players, mode) {
   for (const key of teams.length ? Object.keys(TEAMS) : []) pools[key] = spawnPoints(teams.filter((t) => t === key).length, TEAMS[key].floors);
   const spawns = teams.length ? teams.map((t) => pools[t].pop()) : spawnPoints(joined.length);
   const roster = joined.map((p, i) => ({ id: p.id, name: p.name, team: teams[i] || '', kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), wear: p.wear || {}, spawn: spawns[i] }));
-  buildFighters(roster, roster.findIndex((p) => p.kind === 'local'));
+  buildFighters(roster, roster.findIndex((p) => p.kind === 'local'), mode || 'solo');
   net.onMessage = receiveInput;
-  net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster });      // 다시 연결된 학생
+  net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster, mode: gameMode });      // 다시 연결된 학생
   net.onClose = (id) => {                                   // 나간 학생은 탈락
     const f = fighters.find((o) => o.id === id);
     if (f && !winner && !f.ch.dead && (f.ch.hp > 0 || teamMode)) { f.ch.hp = 0; f.ch.dead = true; f.left = true; f.stats.diedAt = CONFIG.matchTime - timeLeft; }
@@ -6454,7 +6457,7 @@ function startGuest(guestNet, data) {
   role = 'guest';
   net = guestNet;
   const mine = data.roster.findIndex((p) => p.id === data.you);
-  buildFighters(data.roster.map((p) => ({ ...p, kind: 'remote' })), mine);
+  buildFighters(data.roster.map((p) => ({ ...p, kind: 'remote' })), mine, data.mode);
 }
 // 내가 있는 층만 보여 준다. 경계에서 깜빡이지 않게 올라갈 때와 내려갈 때 기준을 다르게 둔다.
 let level = 1;
@@ -6520,7 +6523,7 @@ function updateItemBox({ item, ch }) {                      // 아이템 칸과 
 let coldStage = 0;                                          // 0: 평소, 1: 예고함, 2: 한파 시작을 알림
 function noticeCold() {                                     // 방장·학생 공통
   const { after, warn } = CONFIG.cold;
-  const stage = elapsed() >= after ? 2 : elapsed() >= after - warn ? 1 : 0;
+  const stage = !coldOn() ? 0 : elapsed() >= after ? 2 : elapsed() >= after - warn ? 1 : 0;
   const here = stage > 0 && !winner && !!me && me.ch.hp > 0 && coldFloor(me.ch.pos.y);
   coldScreen.className = here ? (stage === 2 ? 'on' : 'soon') : '';
   if (stage <= coldStage || winner) return;
