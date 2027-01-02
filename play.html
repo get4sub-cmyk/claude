@@ -410,7 +410,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
-        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 왕위 탈취전</button><span id="modeHint"></span></div>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
@@ -586,7 +586,7 @@ const CONFIG = {
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.1, slip: 1.2,
   },
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
-  king: { down: 1, respawn: 20, safe: 2 },   // 왕위 탈취전: 얼음(초) 뒤 사망, 부활까지(초), 부활 직후 무적(초)
+  king: { down: 1, respawn: 20, safe: 2 },   // 세력전: 얼음(초) 뒤 사망, 부활까지(초), 부활 직후 무적(초)
   cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
@@ -3234,7 +3234,7 @@ function createCharacter(shirtColor, spawn, wear) {
   };
 }
 
-// 왕위 탈취전: 왕의 머리 위 금관
+// 세력전: 왕의 머리 위 금관
 const crownBand = new THREE.CylinderGeometry(0.27, 0.24, 0.16, 16, 1, true);
 const crownTip = new THREE.ConeGeometry(0.075, 0.2, 8);
 const crownGem = new THREE.SphereGeometry(0.05, 8, 6);
@@ -5141,7 +5141,7 @@ const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊�
 const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 1 : 0) + (keys.includes('hit') ? 2 : 0)
   + (keys.includes('rescue') ? 1 : 0);
 
-// 왕위 탈취전: 얼린 횟수 → 적게 죽음 → 타격 횟수 → 명중률
+// 세력전: 얼린 횟수 → 적게 죽음 → 타격 횟수 → 명중률
 const betterKing = (a, b) => (b.kills - a.kills) || (a.deaths - b.deaths) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
 const KING_POINTS = { win: 4, lose: 1, draw: 2 };
 
@@ -5155,7 +5155,7 @@ function rankPlayers(players, random = Math.random) {
   }
   sorted.sort(king ? betterKing : better);
   const topKills = Math.max(0, ...players.map((p) => p.kills));
-  // 왕위 탈취전은 부활하므로 '처음 죽은 때'로 본다
+  // 세력전은 부활하므로 '처음 죽은 때'로 본다
   const diedWhen = (p) => (king ? p.firstDeath : p.alive ? null : p.diedAt);
   const deaths = players.filter((p) => !p.left && diedWhen(p) != null).map(diedWhen);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
@@ -5164,7 +5164,7 @@ function rankPlayers(players, random = Math.random) {
     const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
     if (rank === 1) awards.push('🏆 승리상');
-    const lived = king ? !p.left && p.deaths === 0 : p.alive;        // 끝까지 생존(왕위 탈취전은 한 번도 안 죽음)
+    const lived = king ? !p.left && p.deaths === 0 : p.alive;        // 끝까지 생존(세력전은 한 번도 안 죽음)
     if (lived && p.taken === 0) awards.push('🍃 회피상');
     if (lived && p.hits === 0) awards.push('🕊️ 평화상');
     if (!p.left && firstDeath !== null && diedWhen(p) === firstDeath) awards.push('💪 노력상');
@@ -5195,7 +5195,7 @@ function teamWinner(rows) {
   return i < 0 ? '' : red[i] > blue[i] ? 'red' : 'blue';
 }
 
-// 왕위 탈취전: 왕이 죽은 팀이 패배. 시간이 다 되면 죽은 횟수가 많은 팀이 패배(같으면 '')
+// 세력전: 왕이 죽은 팀이 패배. 시간이 다 되면 죽은 횟수가 많은 팀이 패배(같으면 '')
 function kingWinner(rows) {
   const down = (team) => rows.some((r) => r.team === team && r.king && !r.alive);
   if (down('red') !== down('blue')) return down('red') ? 'blue' : 'red';
@@ -5962,9 +5962,9 @@ let board = null;              // 경기가 끝나면 순위표
 let saveNote = '';             // 덩이 적립 상태 안내
 let matchNumber = 0;
 let teamMode = false;
-let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 'king'(왕위 탈취전) | 앞으로 추가할 모드
+let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 'king'(세력전) | 앞으로 추가할 모드
 const kingMode = () => gameMode === 'king';
-let teamDeaths = { red: 0, blue: 0 };   // 왕위 탈취전: 팀이 죽은 횟수
+let teamDeaths = { red: 0, blue: 0 };   // 세력전: 팀이 죽은 횟수
 const coldOn = () => CONFIG.cold.modes.includes(gameMode);
 const isOut = (ch) => (teamMode ? ch.dead : ch.hp <= 0);     // 팀전은 얼음 시간이 끝나야 탈락
 const friend = (a, b) => teamMode && a.ch.team === b.ch.team;
@@ -6121,7 +6121,7 @@ function passCrown(old) {
   return true;
 }
 
-// 왕위 탈취전: 죽은 사람은 잠시 뒤 처음 자리에서 다시 시작한다
+// 세력전: 죽은 사람은 잠시 뒤 처음 자리에서 다시 시작한다
 function respawn(f) {
   const { ch } = f;
   ice.thaw(ch);
@@ -6850,7 +6850,7 @@ function startHost(hostNet, players, mode) {
   role = 'host';
   net = hostNet;
   const teams = mode === 'team' || mode === 'king' ? splitTeams(joined.length) : [];
-  // 왕위 탈취전: 팀마다 사람 중에서 한 명을 왕으로 뽑는다(사람이 없으면 봇)
+  // 세력전: 팀마다 사람 중에서 한 명을 왕으로 뽑는다(사람이 없으면 봇)
   const kings = mode === 'king' ? Object.keys(TEAMS).map((key) => {
     const mates = joined.map((p, i) => i).filter((i) => teams[i] === key);
     const humans = mates.filter((i) => !joined[i].bot);

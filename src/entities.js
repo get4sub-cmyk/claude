@@ -190,7 +190,7 @@ export function createCharacter(shirtColor, spawn, wear) {
   };
 }
 
-// 왕위 탈취전: 왕의 머리 위 금관
+// 세력전: 왕의 머리 위 금관
 const crownBand = new THREE.CylinderGeometry(0.27, 0.24, 0.16, 16, 1, true);
 const crownTip = new THREE.ConeGeometry(0.075, 0.2, 8);
 const crownGem = new THREE.SphereGeometry(0.05, 8, 6);

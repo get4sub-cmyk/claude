@@ -1558,7 +1558,7 @@ end $$;
 revoke execute on function public.quest_list(), public.today_quest(jsonb), public.mark_quest(jsonb, text[]) from public, anon, authenticated;
 grant execute on function public.claim_quest(text, text, uuid, uuid) to anon, authenticated;
 
--- ===== 26차: 게임 모드 '왕위 탈취전' (배포할 때 적용) =====
+-- ===== 26차: 게임 모드 '세력전' (배포할 때 적용) =====
 alter table public.rooms drop constraint rooms_mode_check;
 alter table public.rooms add constraint rooms_mode_check check (mode in ('solo', 'team', 'king'));
 
@@ -1583,7 +1583,7 @@ begin
     total := null;
     if item.rank is null or item.rank < 1 then continue; end if;
     pay := case when not fresh then 0 else
-      (case when item.mode = 'king' then (case when item.draw then 2 when item.won then 4 else 1 end)   -- 왕위 탈취전: 승 4, 패 1, 무 2
+      (case when item.mode = 'king' then (case when item.draw then 2 when item.won then 4 else 1 end)   -- 세력전: 승 4, 패 1, 무 2
         when item.won is not null then (case when item.won then 3 else 1 end)      -- 팀전은 승패
         else (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end) end)
       + (case when item.awards ? 'dodge' or item.awards ? 'peace' then 1 else 0 end)

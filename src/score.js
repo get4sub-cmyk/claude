@@ -12,7 +12,7 @@ export const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', 
 const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 1 : 0) + (keys.includes('hit') ? 2 : 0)
   + (keys.includes('rescue') ? 1 : 0);
 
-// 왕위 탈취전: 얼린 횟수 → 적게 죽음 → 타격 횟수 → 명중률
+// 세력전: 얼린 횟수 → 적게 죽음 → 타격 횟수 → 명중률
 const betterKing = (a, b) => (b.kills - a.kills) || (a.deaths - b.deaths) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
 const KING_POINTS = { win: 4, lose: 1, draw: 2 };
 
@@ -26,7 +26,7 @@ export function rankPlayers(players, random = Math.random) {
   }
   sorted.sort(king ? betterKing : better);
   const topKills = Math.max(0, ...players.map((p) => p.kills));
-  // 왕위 탈취전은 부활하므로 '처음 죽은 때'로 본다
+  // 세력전은 부활하므로 '처음 죽은 때'로 본다
   const diedWhen = (p) => (king ? p.firstDeath : p.alive ? null : p.diedAt);
   const deaths = players.filter((p) => !p.left && diedWhen(p) != null).map(diedWhen);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
@@ -35,7 +35,7 @@ export function rankPlayers(players, random = Math.random) {
     const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
     if (rank === 1) awards.push('🏆 승리상');
-    const lived = king ? !p.left && p.deaths === 0 : p.alive;        // 끝까지 생존(왕위 탈취전은 한 번도 안 죽음)
+    const lived = king ? !p.left && p.deaths === 0 : p.alive;        // 끝까지 생존(세력전은 한 번도 안 죽음)
     if (lived && p.taken === 0) awards.push('🍃 회피상');
     if (lived && p.hits === 0) awards.push('🕊️ 평화상');
     if (!p.left && firstDeath !== null && diedWhen(p) === firstDeath) awards.push('💪 노력상');
@@ -66,7 +66,7 @@ export function teamWinner(rows) {
   return i < 0 ? '' : red[i] > blue[i] ? 'red' : 'blue';
 }
 
-// 왕위 탈취전: 왕이 죽은 팀이 패배. 시간이 다 되면 죽은 횟수가 많은 팀이 패배(같으면 '')
+// 세력전: 왕이 죽은 팀이 패배. 시간이 다 되면 죽은 횟수가 많은 팀이 패배(같으면 '')
 function kingWinner(rows) {
   const down = (team) => rows.some((r) => r.team === team && r.king && !r.alive);
   if (down('red') !== down('blue')) return down('red') ? 'blue' : 'red';
