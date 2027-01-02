@@ -1739,3 +1739,11 @@ create or replace function public.reward_tiers() returns table (award text, need
          (values (1, 10), (10, 50), (30, 150), (50, 200)) t(need, dung)
   union all select * from (values ('peace', 1, 10), ('peace', 10, 50), ('effort', 1, 10)) v
 $$;
+
+-- 31. 1번 달성 보상은 모두 5덩이
+create or replace function public.reward_tiers() returns table (award text, need int, dung int) language sql immutable set search_path = '' as $$
+  select a, t.need, t.dung
+    from unnest(array['win', 'hit', 'dodge', 'rescue', 'slay', 'escape', 'arrest']) a,
+         (values (1, 5), (10, 50), (30, 150), (50, 200)) t(need, dung)
+  union all select * from (values ('peace', 1, 5), ('peace', 10, 50), ('effort', 1, 5)) v
+$$;
