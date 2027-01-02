@@ -1800,3 +1800,6 @@ begin
   update public.rooms set scored = true where code = p_code;
   return totals::json;
 end $$;
+
+-- 34. 피부색 값은 모두 50덩이(이미 산 사람은 그대로)
+update public.shop_items set price = 50 where slot = 'skin';
