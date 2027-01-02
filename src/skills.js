@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export const JOBS = {
-  tank:     { icon: '🛡️', name: '탱커',   skill: '눈벽 세우기',  tip: '눈덩이 5번, 거대 눈덩이 2번에 깨지고 30초 뒤 녹아요' },
+  tank:     { icon: '🛡️', name: '탱커',   skill: '눈벽 세우기',  tip: '눈덩이 5번, 거대 눈덩이 2번에 깨지고 20초 뒤 녹아요' },
   healer:   { icon: '❤️', name: '힐러',   skill: '우리 팀 회복', tip: '우리 팀 모두의 체력을 가득 채워요' },
   assassin: { icon: '🧊', name: '암살자', skill: '얼음 큐브',    tip: '맞으면 바로 얼어요. 눈벽과 건물 벽에는 막혀요' },
   normal:   { icon: '✚',  name: '일반인', skill: '체력 한 칸',   tip: '내 체력을 20 채워요' },

@@ -198,7 +198,7 @@ export function createCombat(scene, onEvent = () => {}) {
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
     mesh.scale.setScalar(1.5);
     scene.add(mesh);
-    balls.push({ mesh, owner, style: 'cube', age: 0, damage: CONFIG.combat.maxHp, lethal: true, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange });
+    balls.push({ mesh, owner, style: 'cube', age: 0, damage: CONFIG.combat.maxHp, lethal: true, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.doom.cubeRange });
   }
 
   const hitsSolid = (p, colliders) => {

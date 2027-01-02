@@ -638,7 +638,8 @@ function useSkill(f, point) {
     if (!hurt.length) { note('teamfull'); return; }          // 다친 사람이 없으면 아껴 둔다
     for (const o of hurt) { o.ch.hp = CONFIG.combat.maxHp; effect('healed', fighters.indexOf(o), o.ch.pos.x, o.ch.pos.y, o.ch.pos.z); }
   } else if (f.job === 'assassin') {
-    const dir = (point && throwDirection(ch.pos, point)) || { x: Math.sin(ch.facing), y: 0, z: Math.cos(ch.facing) };
+    const ground = point && ch.pos.y % CONFIG.floorHeight < 0.2 && Math.abs(point.y - ch.pos.y) < 0.5;   // 멀리 가게, 바닥을 가리켜도 수평으로
+    const dir = (point && throwDirection(ch.pos, ground ? { ...point, y: ch.pos.y + CONFIG.combat.muzzle } : point)) || { x: Math.sin(ch.facing), y: 0, z: Math.cos(ch.facing) };
     ch.facing = Math.atan2(dir.x, dir.z);
     ch.throwing = CONFIG.combat.throwTime;
     f.pending = null;
@@ -658,7 +659,7 @@ function skillPoint() {
   if (!touch.enabled) return aim && { x: aim.point.x, y: aim.point.y, z: aim.point.z };
   const near = fighters.filter((o) => o !== me && !friend(o, me) && o.ch.hp > 0 && Math.abs(o.ch.pos.y - me.ch.pos.y) < 1.5)
     .map((o) => ({ o, d: Math.hypot(o.ch.pos.x - me.ch.pos.x, o.ch.pos.z - me.ch.pos.z) }))
-    .filter((v) => v.d < CONFIG.combat.ballRange * 1.2).sort((a, b) => a.d - b.d)[0];
+    .filter((v) => v.d < (me.job === 'assassin' ? CONFIG.doom.cubeRange : CONFIG.combat.ballRange)).sort((a, b) => a.d - b.d)[0];
   return near ? { x: near.o.ch.pos.x, y: near.o.ch.pos.y + CONFIG.combat.chest, z: near.o.ch.pos.z } : null;
 }
 
@@ -673,7 +674,7 @@ function botSkill(f, foe, dt) {
   if (f.job === 'normal') return ch.hp <= 80 ? {} : null;
   if (!level || Math.random() > dt) return null;             // 1초에 한 번쯤 생각한다
   if (f.job === 'tank') return gap > 2.5 && gap < 8 ? {} : null;
-  return gap < CONFIG.combat.ballRange - 1 ? { point } : null;
+  return gap < CONFIG.doom.cubeRange * 0.6 ? { point } : null;
 }
 
 const idle = { x: 0, z: 0, jump: false, item: false, hold: false, target: null };
