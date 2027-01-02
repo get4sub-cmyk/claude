@@ -24,10 +24,6 @@ export function rankPlayers(players, random = Math.random) {
   const deaths = players.filter((p) => !p.alive && !p.left).map((p) => p.diedAt);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
   const winningTeam = players.some((p) => p.team) ? teamWinner(players) : null;   // 개인전은 null
-  // 구출상(팀전): 구급상자로 같은 팀원을 가장 많이 살린 1명. 같으면 제비뽑기
-  const topSaves = winningTeam === null ? 0 : Math.max(0, ...players.map((p) => p.saves || 0));
-  const savers = topSaves > 0 ? sorted.filter((p) => p.saves === topSaves) : [];
-  const rescuer = savers.length ? savers[Math.floor(random() * savers.length)].id : null;
   return sorted.map((p, i) => {
     const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
@@ -36,7 +32,7 @@ export function rankPlayers(players, random = Math.random) {
     if (p.alive && p.hits === 0) awards.push('🕊️ 평화상');
     if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
-    if (rescuer !== null && p.id === rescuer) awards.push('⛑️ 구출상');
+    if (winningTeam !== null && p.saves >= 2) awards.push('⛑️ 구출상');   // 팀전: 2번 이상 살리면 누구나
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
       points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1) : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
