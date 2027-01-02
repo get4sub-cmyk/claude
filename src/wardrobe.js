@@ -131,6 +131,19 @@ const PATTERNS = {
       for (const turn of [0, Math.PI / 3, -Math.PI / 3]) add(wBox, ink, 0.022, 0.13, 0.008, x, h, z, [tilt, a, turn]);
     });
   },
+  tuxedo(add) {                                            // 펭귄 턱시도: 하얀 배와 빨간 나비넥타이
+    add(wBall, 0xffffff, 0.34, 0.44, 0.1, 0, 0.45, 0.245);
+    for (const s of SIDES) add(wCone, 0xe5484d, 0.1, 0.12, 0.05, s * 0.06, 0.66, 0.292, s * Math.PI / 2);
+    add(wBall, 0xb52a33, 0.05, 0.05, 0.04, 0, 0.66, 0.3);
+    for (const y of [0.52, 0.4, 0.28]) add(wBall, 0x17171d, 0.035, 0.035, 0.02, 0, y, 0.298);
+  },
+  polar(add) {                                             // 북극곰 스웨터: 가슴의 곰 얼굴과 눈송이 점
+    scatter([0.25, 0.68], 10, (a, y) => add(wBall, 0xffffff, 0.04, 0.04, 0.02, ...onBody(a, y)));
+    for (const s of SIDES) add(wBall, 0xffffff, 0.08, 0.08, 0.03, s * 0.09, 0.57, 0.282);
+    add(wBall, 0xffffff, 0.24, 0.2, 0.06, 0, 0.47, 0.278);
+    for (const s of SIDES) add(wBall, DARK, 0.028, 0.034, 0.015, s * 0.052, 0.5, 0.31);
+    add(wBall, DARK, 0.06, 0.044, 0.02, 0, 0.45, 0.312);
+  },
   rainbow(add) {
     [0x8e5bd0, 0x3f7fe0, 0x46a758, 0xffcf33, 0xf28c28, 0xe5484d].forEach((color, i) => {
       const y = 0.23 + i * 0.095;
@@ -363,6 +376,10 @@ const clothMask = (add, color) => {
   for (const s of SIDES) add(wBox, color, 0.018, 0.018, 0.26, s * 0.27, 0.95, 0.19, [0, s * 0.85, 0]);
 };
 const MASKS = {
+  penguin(add) {                                           // 펭귄 부리
+    add(wCone, 0xf6a821, 0.21, 0.19, 0.12, 0, 0.955, 0.41, [Math.PI / 2, 0, 0]);
+    add(wCone, 0xd9820f, 0.15, 0.13, 0.06, 0, 0.9, 0.38, [Math.PI / 2 + 0.25, 0, 0]);
+  },
   white(add) { clothMask(add, 0xf6f8fa); },
   black(add) { clothMask(add, 0x26262e); },
   mustache(add) { for (const s of SIDES) add(wBall, 0x2e1c10, 0.17, 0.075, 0.06, s * 0.07, 0.945, 0.335, -s * 0.3); },
@@ -433,6 +450,27 @@ const ballCap = (add, color, brim) => {
   add(wBall, brim, 0.08, 0.05, 0.08, 0, 1.55, -0.03);
 };
 const HATS = {
+  penguin(add) {                                           // 펭귄 모자: 머리 위에 얹은 펭귄 얼굴
+    add(wBall, 0x232a40, 0.82, 0.54, 0.8, 0, 1.35, -0.03);
+    for (const s of SIDES) {
+      add(wBall, 0xffffff, 0.24, 0.24, 0.08, s * 0.12, 1.43, 0.31);
+      add(wBall, DARK, 0.08, 0.09, 0.04, s * 0.11, 1.43, 0.355);
+      add(wBall, 0x232a40, 0.14, 0.36, 0.2, s * 0.42, 1.16, -0.02, s * 0.25);   // 날개 모양 귀덮개
+    }
+    add(wCone, 0xf6a821, 0.17, 0.17, 0.09, 0, 1.33, 0.43, [Math.PI / 2 + 0.25, 0, 0]);
+  },
+  polar(add) {                                             // 북극곰 털모자: 둥근 귀와 하늘색 방울 끈
+    add(wBall, 0xf4f8fc, 0.84, 0.56, 0.82, 0, 1.34, -0.03);
+    add(wTube, 0x7cc4ee, 0.83, 0.07, 0.81, 0, 1.25, -0.03);
+    for (const s of SIDES) {
+      add(wBall, 0xf4f8fc, 0.25, 0.25, 0.15, s * 0.27, 1.6, -0.02);
+      add(wBall, 0xbfd9ea, 0.12, 0.12, 0.05, s * 0.27, 1.6, 0.055);
+      add(wBall, DARK, 0.055, 0.065, 0.03, s * 0.11, 1.43, 0.345);
+      add(wBox, 0x7cc4ee, 0.03, 0.32, 0.03, s * 0.4, 1.08, 0.04);
+      add(wBall, 0xf4f8fc, 0.13, 0.13, 0.13, s * 0.41, 0.9, 0.04);
+    }
+    add(wBall, DARK, 0.085, 0.06, 0.04, 0, 1.37, 0.37);
+  },
   beanie(add) {
     add(wBall, 0xe5484d, 0.8, 0.5, 0.78, 0, 1.33, -0.02);
     add(wTube, 0xffffff, 0.8, 0.09, 0.79, 0, 1.28, -0.02);
@@ -536,6 +574,15 @@ const beak = (add, color) => add(wCone, color, 0.16, 0.16, 0.1, 0, 1.34, 0.41, [
 const beadEyes = (add) => { for (const s of SIDES) add(wBall, DARK, 0.07, 0.08, 0.04, s * 0.13, 1.42, 0.3); };
 
 const PAJAMAS = {
+  polar: { color: 0xd3e5f4, belly: 0xcfe6f5, extra(add) {
+    roundEars(add, 0xd3e5f4, 0x9fc4e0);
+    beadEyes(add);
+    add(wBall, 0xffffff, 0.23, 0.14, 0.13, 0, 1.34, 0.37);
+    add(wBall, DARK, 0.085, 0.06, 0.05, 0, 1.365, 0.435);
+    add(wBand, 0x3f8fd0, across(0.66) + 0.04, 0.09, across(0.66) + 0.04, 0, 0.67, 0);   // 목도리
+    add(wBox, 0x3f8fd0, 0.09, 0.24, 0.04, ...chest(0.1, 0.54, 0.035));
+    add(wBox, 0xffffff, 0.095, 0.035, 0.045, ...chest(0.1, 0.46, 0.037));
+  } },
   bear: { color: 0xa8713f, belly: 0xf0d3a8, extra(add) { roundEars(add, 0xa8713f, 0xf0d3a8); } },
   rabbit: { color: 0xf6f3f7, belly: 0xffd5e2, extra(add) { HATS.rabbit(add); beadEyes(add); add(wBall, 0xff7aa0, 0.08, 0.06, 0.04, 0, 1.35, 0.36); } },
   frog: { color: 0x5cb85c, belly: 0xe4f5b8, extra(add) {
@@ -666,6 +713,26 @@ export function dress(add, look) {
 // 가방 장식(가방 뒷면은 -z)
 const BACK = [0, Math.PI, 0];
 export const BAG_DECOS = {
+  penguin(add) {
+    add(wBall, 0xffffff, 0.34, 0.38, 0.09, 0, 0.5, -0.505);
+    for (const s of SIDES) {
+      add(wBall, DARK, 0.05, 0.065, 0.02, s * 0.075, 0.6, -0.552);
+      add(wBall, 0x232a40, 0.09, 0.3, 0.18, s * 0.29, 0.48, -0.4, s * 0.35);
+      add(wBall, 0xf6a821, 0.13, 0.07, 0.1, s * 0.11, 0.28, -0.46);
+    }
+    add(wCone, 0xf6a821, 0.1, 0.1, 0.07, 0, 0.52, -0.585, [-Math.PI / 2, 0, 0]);
+  },
+  polar(add) {
+    for (const s of SIDES) {
+      add(wBall, 0xf4f8fc, 0.18, 0.18, 0.11, s * 0.18, 0.82, -0.44);
+      add(wBall, 0xbfd9ea, 0.09, 0.09, 0.03, s * 0.18, 0.82, -0.5);
+      add(wBall, DARK, 0.045, 0.06, 0.02, s * 0.08, 0.57, -0.53);
+    }
+    add(wBall, 0xffffff, 0.2, 0.14, 0.06, 0, 0.47, -0.53);
+    add(wBall, DARK, 0.065, 0.05, 0.03, 0, 0.495, -0.565);
+    for (const s of SIDES) add(wCone, 0x3f8fd0, 0.1, 0.12, 0.04, s * 0.06, 0.34, -0.535, s * Math.PI / 2);   // 파란 나비 리본
+    add(wBall, 0x2a6aa8, 0.05, 0.05, 0.03, 0, 0.34, -0.55);
+  },
   camo(add) {
     const colors = [0x3f4a24, 0x8c7a4b, 0x262b17];
     [[-0.17, 0.66], [0.06, 0.62], [0.19, 0.5], [-0.08, 0.34], [0.15, 0.33], [-0.19, 0.46]].forEach(([x, y], i) =>

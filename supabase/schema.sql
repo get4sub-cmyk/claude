@@ -1339,3 +1339,19 @@ insert into public.shop_items (id, slot, name, price, sort) values
  ('eyes_cute','eyes','귀여운 눈',80,1309),
  ('eyes_caterpillar','eyes','송충이 눈썹',60,1310)
 on conflict (id) do nothing;
+
+-- ===== 22차: 펭귄·북극곰 치장품 12가지 (배포할 때 적용) =====
+insert into public.shop_items (id, slot, name, price, sort, need_award, need_count) values
+ ('hat_penguin','hat','펭귄 모자',80,1301,null,null),
+ ('hat_polar','hat','북극곰 털모자',80,1302,null,null),
+ ('mask_penguin','mask','펭귄 부리',45,1303,null,null),
+ ('shirt_penguin','shirt','펭귄 턱시도',150,1304,null,null),
+ ('shirt_polar','shirt','북극곰 스웨터',150,1305,null,null),
+ ('pajama_polar','pajama','북극곰 잠옷',150,1306,null,null),
+ ('bag_penguin','bag','아기 펭귄 가방',200,1307,null,null),
+ ('bag_polar','bag','아기 북극곰 가방',200,1308,null,null),
+ ('shoes_penguin','shoes','펭귄 발 신발',60,1309,null,null),
+ ('shoes_polar','shoes','북극곰 발 부츠',60,1310,null,null),
+ ('glove_penguin','glove','펭귄 날개 장갑',60,1311,'rescue',3),
+ ('glove_polar','glove','북극곰 발 장갑',60,1312,'rescue',3)
+on conflict (id) do nothing;

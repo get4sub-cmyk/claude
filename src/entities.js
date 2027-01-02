@@ -83,6 +83,11 @@ function shoeDeco(foot, kind) {
     }
   }
   if (kind === 'dino') for (const x of [-0.28, 0, 0.28]) ball(0xffffff, 0.17, 0.26, 0.24, x, 0.02, 0.52);
+  if (kind === 'penguin') for (const x of [-0.36, 0, 0.36]) ball(0xf6a821, 0.44, 0.34, 0.6, x, -0.26, 0.48);
+  if (kind === 'polar') {
+    for (const x of [-0.26, 0, 0.26]) ball(0x39424f, 0.13, 0.17, 0.16, x, 0.06, 0.52);
+    ball(0x7cc4ee, 1.06, 0.18, 1.06, 0, 0.32, -0.04);
+  }
   if (kind === 'shark') {
     box(0x47698f, 0.1, 0.6, 0.3, 0, 0.6, -0.12);
     box(0x5a1620, 0.66, 0.16, 0.08, 0, -0.02, 0.48);
@@ -94,7 +99,7 @@ function shoeDeco(foot, kind) {
 function gloveDeco(hand, s, color, kind) {
   const ball = (c, w, h, d, x, y, z) => part(hand, ballGeometry, c, w, h, d, x, y, z);
   const box = (c, w, h, d, x, y, z) => part(hand, boxGeometry, c, w, h, d, x, y, z);
-  const cuff = { boxing: 0xf4f4f4, ski: 0xf28c28, robot: 0x39424f, flame: 0xff7a00 }[kind] ?? 0xf4f4f4;
+  const cuff = { boxing: 0xf4f4f4, ski: 0xf28c28, robot: 0x39424f, flame: 0xff7a00, penguin: 0xffffff, polar: 0x7cc4ee }[kind] ?? 0xf4f4f4;
   ball(color, 0.44, 0.5, 0.5, -s * 0.44, 0.02, 0.24);                    // 엄지
   ball(cuff, 0.86, 0.3, 0.86, 0, 0.44, 0);                               // 손목
   if (kind === 'stripe') for (const y of [-0.22, 0.12]) ball(0xffffff, 1.04, 0.14, 1.04, 0, y, 0);
@@ -105,6 +110,14 @@ function gloveDeco(hand, s, color, kind) {
     for (const x of [-0.26, 0, 0.26]) ball(pad, 0.18, 0.18, 0.14, x, 0.18, 0.46);
   }
   if (kind === 'dino') for (const x of [-0.28, 0, 0.28]) ball(0xffffff, 0.18, 0.44, 0.2, x, -0.44, 0.32);
+  if (kind === 'penguin') {                                               // 납작하고 긴 날개
+    ball(color, 0.72, 1.5, 1.04, s * 0.16, -0.3, 0);
+    ball(0xffffff, 0.42, 1.0, 0.24, s * 0.12, -0.26, 0.46);
+  }
+  if (kind === 'polar') {
+    ball(0x9fc9e4, 0.46, 0.4, 0.14, 0, -0.14, 0.46);
+    for (const x of [-0.26, 0, 0.26]) { ball(0x9fc9e4, 0.18, 0.18, 0.14, x, 0.18, 0.46); ball(0x39424f, 0.1, 0.2, 0.14, x, -0.46, 0.28); }
+  }
   if (kind === 'boxing') ball(color, 1.24, 1.14, 1.32, 0, -0.1, 0.08);
   if (kind === 'ski') ball(0xdfe6ee, 1.04, 0.14, 1.04, 0, 0.05, 0);
   if (kind === 'robot') {
