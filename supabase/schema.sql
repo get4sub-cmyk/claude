@@ -1732,10 +1732,10 @@ begin
   return totals::json;
 end $$;
 
--- 30. 팀전 승리 업적 삭제(기록 횟수는 지우지 않고 보상 단계만 없앤다)
+-- 30. 팀전 승리 업적 삭제(기록 횟수는 지우지 않고 보상 단계만 없앤다), 10번 달성 보상은 모두 50덩이
 create or replace function public.reward_tiers() returns table (award text, need int, dung int) language sql immutable set search_path = '' as $$
   select a, t.need, t.dung
     from unnest(array['win', 'hit', 'dodge', 'rescue', 'slay', 'escape', 'arrest']) a,
-         (values (1, 10), (10, 100), (30, 150), (50, 200)) t(need, dung)
-  union all select * from (values ('peace', 1, 10), ('peace', 10, 100), ('effort', 1, 10)) v
+         (values (1, 10), (10, 50), (30, 150), (50, 200)) t(need, dung)
+  union all select * from (values ('peace', 1, 10), ('peace', 10, 50), ('effort', 1, 10)) v
 $$;
