@@ -2043,6 +2043,16 @@ const ITEM_LOOKS = {
   hair_mohawk: { hair: 'mohawk', hairColor: 0x8e5bd0 },
   hair_silver: { hair: 'bob', hairColor: 0xd6dbe4 },
   hair_mint: { hair: 'twin', hairColor: 0x5fd6b0 },
+  hair_braid: { hair: 'braid', hairColor: 0x8a4b22 },
+  hair_spike: { hair: 'spike', hairColor: 0x26345c },
+  hair_flick: { hair: 'flick', hairColor: 0xd9772b },
+  hair_messy: { hair: 'messy', hairColor: 0x7a624c },
+  hair_wave: { hair: 'wave', hairColor: 0xe0a83a },
+  eyes_serious: { eyes: 'serious' },
+  eyes_droopy: { eyes: 'droopy' },
+  eyes_surprised: { eyes: 'surprised' },
+  eyes_cute: { eyes: 'cute' },
+  eyes_caterpillar: { eyes: 'caterpillar' },
   eyes_big: { eyes: 'big' },
   eyes_blue: { eyes: 'blue' },
   eyes_smile: { eyes: 'smile' },
@@ -2354,6 +2364,66 @@ const HAIRS = {
     add(wBall, color, 0.74, 0.92, 0.3, 0, 0.93, -0.23);
     for (const s of SIDES) add(wBall, color, 0.15, 0.68, 0.32, s * 0.34, 0.96, -0.02);
   },
+  braid(add, color) {                                      // 땋은 머리: 어깨 앞으로 늘어뜨린 두 갈래
+    crownHair(add, color);
+    for (const s of SIDES) {
+      add(wBall, color, 0.2, 0.34, 0.4, s * 0.33, 1.09, -0.02);
+      for (let i = 0; i < 6; i++) {
+        const x = s * (0.4 + i * 0.012), y = 0.99 - i * 0.056, z = 0.1 + i * 0.035, w = 0.19 - i * 0.012;
+        for (const k of [-1, 1]) add(wBall, color, w * 0.7, w * 0.95, w * 0.8, x + k * w * 0.2, y - k * 0.02, z, k * 0.65);
+      }
+      add(wBall, 0xe5484d, 0.14, 0.075, 0.13, s * 0.47, 0.65, 0.3);
+      add(wCone, color, 0.12, 0.14, 0.11, s * 0.48, 0.58, 0.31, Math.PI);
+    }
+  },
+  spike(add, color) {                                      // 가시 머리: 고슴도치처럼 사방으로
+    crownHair(add, color);
+    for (let i = 0; i < 46; i++) {
+      const dy = 1 - (i / 45) * 1.05, r = Math.sqrt(Math.max(0, 1 - dy * dy)), a = i * 2.4;
+      const dx = Math.sin(a) * r, dz = Math.cos(a) * r;
+      if (dz > 0.45 && dy < 0.7) continue;
+      add(wCone, color, 0.12, 0.34, 0.12, dx * 0.44, 1.2 + dy * 0.31, dz * 0.43 - 0.04, [Math.atan2(dz, dy), 0, -Math.asin(dx)]);
+    }
+  },
+  flick(add, color) {                                      // 삐친 머리: 밖으로 뻗친 끝머리와 삐죽 한 가닥
+    crownHair(add, color);
+    add(wBall, color, 0.74, 0.54, 0.38, 0, 1.06, -0.18);
+    for (const s of SIDES) {
+      add(wBall, color, 0.19, 0.4, 0.42, s * 0.32, 1.08, -0.04);
+      add(wCone, color, 0.17, 0.36, 0.19, s * 0.47, 0.93, -0.02, -s * 2.0);
+      add(wCone, color, 0.14, 0.27, 0.15, s * 0.42, 0.88, -0.2, -s * 2.3);
+    }
+    for (let i = 0; i < 18; i++) {                          // 머리 위로 휘어 올라간 한 가닥
+      const t = i / 17, a = t * 2.5;
+      add(wBall, color, 0.11 - t * 0.07, 0.11 - t * 0.07, 0.11 - t * 0.07, 0.02 + (1 - Math.cos(a)) * 0.15, 1.44 + Math.sin(a) * 0.24, 0.02);
+    }
+  },
+  messy(add, color) {                                      // 헝클어진 머리: 제멋대로 뭉친 머리
+    crownHair(add, color);
+    const rnd = (n) => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
+    for (let i = 0; i < 34; i++) {
+      const dy = 1 - (i / 33) * 1.1, r = Math.sqrt(Math.max(0, 1 - dy * dy)), a = i * 2.4;
+      const dx = Math.sin(a) * r, dz = Math.cos(a) * r;
+      if (dz > 0.45 && dy < 0.65) continue;
+      const x = dx * 0.38, y = 1.2 + dy * 0.25, z = dz * 0.37 - 0.04, k = 0.16 + rnd(i) * 0.1;
+      add(wBall, color, k, k * 0.8, k, x, y, z);
+      add(wCone, color, 0.08, 0.17 + rnd(i + 7) * 0.14, 0.08, x * 1.2, y + 0.07, z * 1.15, [(rnd(i + 3) - 0.5) * 2.4, 0, (rnd(i + 5) - 0.5) * 2.8]);
+    }
+    for (const [x, t, h] of [[-0.23, -0.5, 0.17], [-0.09, 0.35, 0.22], [0.08, -0.25, 0.15], [0.2, 0.6, 0.2]]) {
+      add(wCone, color, 0.11, h, 0.06, x, 1.245 - h * 0.25, 0.32, Math.PI + t);   // 이마로 흘러내린 가닥
+    }
+  },
+  wave(add, color) {                                       // 웨이브 머리: 물결치며 길게
+    crownHair(add, color);
+    add(wBall, color, 0.46, 0.17, 0.24, -0.12, 1.31, 0.23, 0.3);
+    add(wBall, color, 0.4, 0.15, 0.22, 0.17, 1.33, 0.22, -0.35);
+    for (const [x, z, n] of [[-0.39, 0.02, 7], [0.39, 0.02, 7], [-0.33, -0.2, 7], [0.33, -0.2, 7], [-0.13, -0.33, 7], [0.13, -0.33, 7]]) {
+      for (let i = 0; i < n; i++) {
+        const w = Math.sin(i * 1.9) * 0.065, out = x < 0 ? -1 : 1;
+        add(wBall, color, 0.21, 0.19, 0.2, x + out * (w + i * 0.008), 1.24 - i * 0.105, z);
+      }
+    }
+  },
   mohawk(add, color) {
     add(wBall, 0x4a3222, 0.735, 0.4, 0.71, 0, 1.23, -0.03);
     for (const [y, z, turn] of [[1.43, 0.22, 0.6], [1.52, 0.09, 0.25], [1.54, -0.07, -0.15], [1.47, -0.22, -0.55], [1.34, -0.33, -0.95]]) {
@@ -2388,6 +2458,46 @@ const EYES = {
   },
   star(add) { for (const s of SIDES) add(wStar, 0xf5a800, 0.18, 0.18, 1, s * 0.13, 1.055, 0.345); },
   heart(add) { for (const s of SIDES) add(wHeart, 0xe5304d, 0.16, 0.16, 1, s * 0.13, 1.055, 0.345); },
+  serious(add) {                                           // 진지한 눈: 일자 눈썹, 반쯤 내린 눈꺼풀
+    for (const s of SIDES) {
+      add(wBall, 0xffffff, 0.16, 0.085, 0.04, s * 0.13, 1.04, 0.325);
+      add(wBall, DARK, 0.075, 0.08, 0.035, s * 0.12, 1.038, 0.343);
+      add(wBox, DARK, 0.175, 0.022, 0.03, s * 0.13, 1.078, 0.343);
+      add(wBox, DARK, 0.19, 0.045, 0.035, s * 0.135, 1.12, 0.345, s * 0.1);
+    }
+  },
+  droopy(add) {                                            // 처진 눈: 바깥쪽이 축 처진 눈과 눈썹
+    for (const s of SIDES) {
+      dot(add, s * 0.125, 1.03, 0.33, 0.09, 0.1);
+      add(wBox, DARK, 0.15, 0.028, 0.03, s * 0.138, 1.065, 0.348, -s * 0.5);
+      add(wBox, DARK, 0.16, 0.036, 0.03, s * 0.135, 1.13, 0.343, -s * 0.38);
+    }
+  },
+  surprised(add) {
+    for (const s of SIDES) {
+      add(wBall, 0xffffff, 0.18, 0.21, 0.05, s * 0.13, 1.06, 0.318);
+      add(wBall, DARK, 0.065, 0.075, 0.035, s * 0.13, 1.06, 0.343);
+      add(wArc, DARK, 0.13, 0.08, 0.1, s * 0.13, 1.185, 0.315);
+    }
+  },
+  cute(add) {                                              // 귀여운 눈: 큼직하고 반짝이는 눈, 속눈썹
+    for (const s of SIDES) {
+      add(wBall, DARK, 0.17, 0.205, 0.05, s * 0.135, 1.05, 0.325);
+      add(wBall, 0xffffff, 0.065, 0.075, 0.02, s * 0.135 + 0.032, 1.095, 0.353);
+      add(wBall, 0xffffff, 0.03, 0.033, 0.02, s * 0.135 - 0.032, 1.01, 0.353);
+      for (const [y, t] of [[1.135, 0.75], [1.095, 0.3]]) add(wBox, DARK, 0.075, 0.022, 0.02, s * 0.225, y, 0.33, s * t);
+    }
+  },
+  caterpillar(add) {                                       // 송충이 눈썹: 두툼하고 털이 난 눈썹
+    for (const s of SIDES) {
+      dot(add, s * 0.13, 1.035, 0.33, 0.085, 0.1);
+      for (let i = 0; i < 6; i++) {
+        const x = s * (0.045 + i * 0.038), y = 1.095 + Math.sin((i / 5) * Math.PI) * 0.03, z = 0.36 - i * i * 0.0022;
+        add(wBall, 0x17110c, 0.072, 0.07, 0.055, x, y, z);
+        add(wCone, 0x17110c, 0.028, 0.055, 0.02, x, y + 0.038, z, -s * 0.5);
+      }
+    }
+  },
 };
 
 // 안경다리와 가운데 연결

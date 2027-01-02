@@ -1325,3 +1325,17 @@ begin
     update public.accounts set dung = dung - i.price, owned = owned || i.id, wear = wear || jsonb_build_object(i.slot, i.id) where id = a;
   end if;
 end $$;
+
+-- ===== 21차: 헤어 5종·눈 5종 추가 (배포할 때 적용) =====
+insert into public.shop_items (id, slot, name, price, sort) values
+ ('hair_braid','hair','땋은 머리',50,1301),
+ ('hair_spike','hair','가시 머리',90,1302),
+ ('hair_flick','hair','삐친 머리',50,1303),
+ ('hair_messy','hair','헝클어진 머리',60,1304),
+ ('hair_wave','hair','웨이브 머리',120,1305),
+ ('eyes_serious','eyes','진지한 눈',30,1306),
+ ('eyes_droopy','eyes','처진 눈',30,1307),
+ ('eyes_surprised','eyes','놀란 눈',30,1308),
+ ('eyes_cute','eyes','귀여운 눈',80,1309),
+ ('eyes_caterpillar','eyes','송충이 눈썹',60,1310)
+on conflict (id) do nothing;
