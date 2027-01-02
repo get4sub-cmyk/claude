@@ -5,12 +5,12 @@ export const JOBS = {
   tank:     { icon: '🛡️', name: '탱커',   skill: '눈벽 세우기',  tip: '눈덩이 5번, 거대 눈덩이 2번에 깨지고 20초 뒤 녹아요' },
   healer:   { icon: '❤️', name: '힐러',   skill: '우리 팀 회복', tip: '우리 팀 모두의 체력을 가득 채워요' },
   assassin: { icon: '🧊', name: '암살자', skill: '얼음 큐브',    tip: '맞으면 바로 얼어요. 눈벽과 건물 벽에는 막혀요' },
-  normal:   { icon: '✚',  name: '일반인', skill: '체력 한 칸',   tip: '내 체력을 20 채워요' },
+  normal:   { icon: '✚',  name: '시민', skill: '체력 한 칸',   tip: '내 체력을 20 채워요' },
 };
 export const ROLE_MARKS = ['tank', 'healer', 'assassin'];
 const FULL_MARKS = ['tank', 'tank', 'healer', 'assassin'];     // 4명 이상인 팀은 탱커 2명
 
-// 섞은 뒤 나눠 준다. 3명 이하면 일반인 없이 탱커·힐러·암살자 가운데서 겹치지 않게
+// 섞은 뒤 나눠 준다. 3명 이하면 시민 없이 탱커·힐러·암살자 가운데서 겹치지 않게
 export function assignJobs(teams, random = Math.random) {
   const shuffle = (list) => {
     for (let i = list.length - 1; i > 0; i--) {
@@ -28,7 +28,7 @@ export function assignJobs(teams, random = Math.random) {
   return jobs;
 }
 
-// 발밑 마커. 일반인은 원래 팀 고리를 쓴다.
+// 발밑 마커. 시민은 원래 팀 고리를 쓴다.
 const flat = (outline) => {
   const shape = new THREE.Shape();
   outline(shape, 1);

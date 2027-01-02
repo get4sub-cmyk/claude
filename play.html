@@ -615,7 +615,7 @@ const CONFIG = {
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
   king: { down: 1, respawn: 20, safe: 2 },   // 세력전: 얼음(초) 뒤 사망, 부활까지(초), 부활 직후 무적(초)
   escape: { down: 1, respawn: 60, safe: 2, lockReach: 2.5, door: { x: -4, z: 22 } },   // 탈출전: 부활까지 60초, 자물쇠에 열쇠를 쓸 수 있는 거리(m), 1층 출입문
-  doom: { time: 120, down: 1, heal: 20, wallTime: 20, cubeRange: 20, wallGiant: 2.5,   // 섬멸전(2~3층만): 한 판 시간(초), 얼음(초) 뒤 탈락, 일반인 회복량, 눈벽 유지(초), 얼음 큐브 사거리(m), 거대 눈덩이 한 번이 치는 횟수(2번이면 깨짐)
+  doom: { time: 120, down: 1, heal: 20, wallTime: 20, cubeRange: 20, wallGiant: 2.5,   // 섬멸전(2~3층만): 한 판 시간(초), 얼음(초) 뒤 탈락, 시민 회복량, 눈벽 유지(초), 얼음 큐브 사거리(m), 거대 눈덩이 한 번이 치는 횟수(2번이면 깨짐)
     cooldown: { tank: 20, healer: 20, assassin: 20, normal: 20 } },   // R 스킬을 다시 쓰기까지(초)
   cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
@@ -693,12 +693,12 @@ const JOBS = {
   tank:     { icon: '🛡️', name: '탱커',   skill: '눈벽 세우기',  tip: '눈덩이 5번, 거대 눈덩이 2번에 깨지고 20초 뒤 녹아요' },
   healer:   { icon: '❤️', name: '힐러',   skill: '우리 팀 회복', tip: '우리 팀 모두의 체력을 가득 채워요' },
   assassin: { icon: '🧊', name: '암살자', skill: '얼음 큐브',    tip: '맞으면 바로 얼어요. 눈벽과 건물 벽에는 막혀요' },
-  normal:   { icon: '✚',  name: '일반인', skill: '체력 한 칸',   tip: '내 체력을 20 채워요' },
+  normal:   { icon: '✚',  name: '시민', skill: '체력 한 칸',   tip: '내 체력을 20 채워요' },
 };
 const ROLE_MARKS = ['tank', 'healer', 'assassin'];
 const FULL_MARKS = ['tank', 'tank', 'healer', 'assassin'];     // 4명 이상인 팀은 탱커 2명
 
-// 섞은 뒤 나눠 준다. 3명 이하면 일반인 없이 탱커·힐러·암살자 가운데서 겹치지 않게
+// 섞은 뒤 나눠 준다. 3명 이하면 시민 없이 탱커·힐러·암살자 가운데서 겹치지 않게
 function assignJobs(teams, random = Math.random) {
   const shuffle = (list) => {
     for (let i = list.length - 1; i > 0; i--) {
@@ -716,7 +716,7 @@ function assignJobs(teams, random = Math.random) {
   return jobs;
 }
 
-// 발밑 마커. 일반인은 원래 팀 고리를 쓴다.
+// 발밑 마커. 시민은 원래 팀 고리를 쓴다.
 const flat = (outline) => {
   const shape = new THREE.Shape();
   outline(shape, 1);
