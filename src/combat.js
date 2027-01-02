@@ -140,9 +140,11 @@ export function createCombat(scene, onEvent = () => {}) {
   const hitsSolid = (p, colliders) => {
     const r = CONFIG.combat.ballRadius;
     const low = (c) => (c.type === 'labTable' ? 0.06 : r);     // 실험대 위의 비커까지 눈이 닿게
-    return colliders.some((c) => c.type !== 'ramp' &&
+    const found = colliders.find((c) => c.type !== 'ramp' &&
       p.x + r > c.min.x && p.x - r < c.max.x && p.y + r > c.min.y && p.y - low(c) < c.max.y &&
       p.z + r > c.min.z && p.z - r < c.max.z);
+    if (found && found.type === 'snow') found.hits += 1;     // 빙벽에 맞은 횟수
+    return Boolean(found);
   };
 
   const hitsCharacter = (p, ch) => {
@@ -194,9 +196,10 @@ export function createCombat(scene, onEvent = () => {}) {
         ch.pos.y < g.y + radius * 2 && ch.pos.y + CONFIG.character.height > g.y);
       if (target) damage(target, g.dir, g.owner, amount);
       const r = radius * 0.8;
-      const wall = colliders.some((c) => c.type !== 'slab' && c.type !== 'ramp' &&
+      const wall = colliders.find((c) => c.type !== 'slab' && c.type !== 'ramp' &&
         c.max.y > g.y + over && c.min.y < g.y + radius * 2 &&
         x + r > c.min.x && x - r < c.max.x && z + r > c.min.z && z - r < c.max.z);
+      if (wall && wall.type === 'snow') wall.hits += 1;
       if (target || wall || g.left <= 0 || g.y < -5) {
         onEvent('splash', null, p, 40);
         scene.remove(g.mesh);

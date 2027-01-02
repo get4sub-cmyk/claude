@@ -48,10 +48,10 @@ export const CONFIG = {
     size: 1.4, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
-    every: 30, most: 3, hold: 2, grab: 0.9, trapReach: 0.8, trapTime: 60,
-    wall: 10, wallLong: 2.4, wallThick: 0.5, wallHigh: 1.4, wallGap: 1.1, power: 3, powerBoost: 2,
-    heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
-    rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
+    every: 30, most: 3, hold: 2, grab: 0.9, trapReach: 0.8, trapGap: 1,     // 함정·빙벽은 밟거나 부수기 전까지 남는다
+    bananaUses: 3, wallHits: 5, wallLong: 2.4, wallThick: 0.5, wallHigh: 1.4, wallGap: 1.1, power: 3, powerBoost: 2,
+    heal: 40, shield: 3, range: 30, speed: 10, slow: 5, ice: 40,
+    rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.1, slip: 1.2,
   },
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
   cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층

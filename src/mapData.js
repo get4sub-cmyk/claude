@@ -262,7 +262,7 @@ southWing(FLOORS[1], ['wood', 'tile', 'parquet'], SOUTH_DOORS).push(
     { x1: -6, z1: 18.8, x2: -6, z2: 22, h: 1.4 },
   );
   floor.entrances = [{ x: -4, z: 22, w: 3.6 }];
-  floor.props.push(at('plant', -5.3, 20.9), at('plant', -2.7, 20.9), at('bench', -2.6, 13));
+  floor.props.push(at('plant', -5.3, 20.9), at('plant', -2.7, 20.9));
 }
 
 // ---- 창문 (불투명 유리). face: 창이 바라보는 방향

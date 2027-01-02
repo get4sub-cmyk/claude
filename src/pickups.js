@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
 export const POWERS = {
-  banana: { icon: '🍌', name: '바나나', tip: '발밑에 놓기 · 밟으면 미끄러짐', color: '#ffe35a' },
+  banana: { icon: '🍌', name: '바나나', tip: '발밑에 놓기(3번) · 밟으면 미끄러짐', color: '#ffe35a' },
   heal:   { icon: '❤️', name: '회복약', tip: '체력 40 회복', color: '#ff9aa8' },
   shield: { icon: '🛡️', name: '무적', tip: '3초 동안 무적', color: '#9fe3ff' },
   range:  { icon: '🎯', name: '멀리 던지기', tip: '30초 동안 사거리 +50%', color: '#c7a6ff' },
-  speed:  { icon: '⚡', name: '빨리 달리기', tip: '10초 동안 빨라짐', color: '#ffb347' },
-  glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
-  wall:   { icon: '🧱', name: '눈 방벽', tip: '앞에 10초 동안 벽 세우기', color: '#bfe4ff' },
+  speed:  { icon: '⚡', name: '번개', tip: '10초 동안 빨라짐', color: '#ffb347' },
+  glue:   { icon: '🍯', name: '끈적이', tip: '밟으면 5초간 이동·공격 90% 느려짐', color: '#b8e986' },
+  wall:   { icon: '🧊', name: '빙벽', tip: '앞에 세우기 · 눈덩이 5번 맞으면 깨짐', color: '#bfe4ff' },
+  ice:    { icon: '⛸️', name: '빙판', tip: '발밑에 놓기 · 밟으면 체력 -40', color: '#8fe0ff' },
   power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
   kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 10초 안에 가까이서 살리기', color: '#ff6b6b' },
 };
@@ -112,8 +113,28 @@ function trapModel(kind) {
   return group;
 }
 
+const slickTop = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.8, depthWrite: false });
+const crack = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const sliver = new THREE.BoxGeometry(1, 0.012, 0.05);
+
+function iceModel() {                                       // 금이 간 얼음판
+  const group = new THREE.Group();
+  const sheet = new THREE.Mesh(puddle, slickTop);
+  sheet.rotation.x = -Math.PI / 2;
+  sheet.position.y = 0.04;
+  group.add(sheet);
+  for (const [x, z, turn, long] of [[-0.15, 0.1, 0.5, 0.8], [0.2, -0.2, -0.8, 0.55], [0.1, 0.3, 1.7, 0.4]]) {
+    const line = new THREE.Mesh(sliver, crack);
+    line.position.set(x, 0.05, z);
+    line.rotation.y = turn;
+    line.scale.x = long;
+    group.add(line);
+  }
+  return group;
+}
+
 const block = new THREE.BoxGeometry(1, 1, 1);
-const packedSnow = new THREE.MeshStandardMaterial({ color: 0xeef8ff, roughness: 0.9, emissive: 0x334455, emissiveIntensity: 0.25 });
+const packedSnow = new THREE.MeshStandardMaterial({ color: 0xb4e2ff, roughness: 0.25, emissive: 0x23506e, emissiveIntensity: 0.25 });
 
 // axis: 벽이 길게 뻗는 쪽('x' 또는 'z')
 const wallSize = (axis) => {
@@ -137,7 +158,7 @@ function wallModel(axis) {
   return group;
 }
 
-// solids: 몸과 눈덩이를 막는 상자 목록(눈 방벽이 여기에 들어갔다 나온다)
+// solids: 몸과 눈덩이를 막는 상자 목록(빙벽이 여기에 들어갔다 나온다)
 export function createPickups(scene, spots, solids, centers = []) {
   const cfg = CONFIG.pickup;
   const badges = {};
@@ -159,13 +180,13 @@ export function createPickups(scene, spots, solids, centers = []) {
   }
   function addTrap(id, kind, x, y, z, extra) {             // extra: 함정은 놓은 사람, 방벽은 뻗는 쪽
     const wall = kind === 'wall';
-    const mesh = wall ? wallModel(extra) : trapModel(kind);
+    const mesh = wall ? wallModel(extra) : kind === 'ice' ? iceModel() : trapModel(kind);
     mesh.position.set(x, y, z);
     scene.add(mesh);
-    const trap = { id, kind, x, y, z, mesh, owner: wall ? null : extra, axis: wall ? extra : '', life: wall ? cfg.wall : cfg.trapTime };
+    const trap = { id, kind, x, y, z, mesh, owner: wall ? null : extra, axis: wall ? extra : '', hits: 0 };
     if (wall) {
       const [w, d] = wallSize(extra);
-      trap.solid = { type: 'snow', min: new THREE.Vector3(x - w / 2, y, z - d / 2), max: new THREE.Vector3(x + w / 2, y + cfg.wallHigh, z + d / 2) };
+      trap.solid = { type: 'snow', hits: 0, min: new THREE.Vector3(x - w / 2, y, z - d / 2), max: new THREE.Vector3(x + w / 2, y + cfg.wallHigh, z + d / 2) };
       solids.push(trap.solid);
     }
     traps.push(trap);
@@ -191,7 +212,8 @@ export function createPickups(scene, spots, solids, centers = []) {
       Math.abs(o.pos.x - x) < w / 2 + r && Math.abs(o.pos.z - z) < d / 2 + r);
     const behind = solids.some((c) => c.type === 'wall' && c.min.y < ground + 1 && c.max.y > ground + 0.5 &&
       Math.max(ch.pos.x, x) > c.min.x && Math.min(ch.pos.x, x) < c.max.x && Math.max(ch.pos.z, z) > c.min.z && Math.min(ch.pos.z, z) < c.max.z);
-    return body || behind ? null : { x, z, axis };
+    const built = traps.some((t) => t.solid && Math.abs(t.y - ground) < 1 && Math.hypot(t.x - x, t.z - z) < cfg.trapGap);
+    return body || behind || built ? null : { x, z, axis };
   }
 
   // 층마다 교실 안 빈자리 한 곳에 하나씩
@@ -233,6 +255,7 @@ export function createPickups(scene, spots, solids, centers = []) {
         if (i >= 0) {
           if (!f.items.length) f.itemAge = 0;
           f.items.push(boxes[i].kind);
+          f.stock[f.items.length - 1] = boxes[i].kind === 'banana' ? cfg.bananaUses : 1;
           removeAt(boxes, i);
           onEvent('pickup', f);
         }
@@ -246,6 +269,9 @@ export function createPickups(scene, spots, solids, centers = []) {
           ch.vel.x = dir.x * 8;
           ch.vel.z = dir.z * 8;
           onEvent('slip', f);
+        } else if (traps[i].kind === 'ice') {
+          ch.hp = Math.max(0, ch.hp - cfg.ice);
+          onEvent('ice', f);
         } else {
           ch.fx.slow = cfg.slow;
           onEvent('sticky', f);
@@ -253,9 +279,11 @@ export function createPickups(scene, spots, solids, centers = []) {
         removeAt(traps, i);
       }
     }
-    for (let i = traps.length - 1; i >= 0; i--) {
-      traps[i].life -= dt;
-      if (traps[i].life <= 0) removeAt(traps, i);
+    for (let i = traps.length - 1; i >= 0; i--) {           // 빙벽은 눈덩이를 여러 번 맞으면 깨진다
+      const t = traps[i];
+      if (!t.solid) continue;
+      t.hits = t.solid.hits;
+      if (t.hits >= cfg.wallHits) removeAt(traps, i);
     }
   }
 
@@ -270,8 +298,9 @@ export function createPickups(scene, spots, solids, centers = []) {
     } else if (item === 'heal') {
       if (ch.hp >= CONFIG.combat.maxHp) { onEvent('full', f); return; }      // 가득 차 있으면 아껴 둔다
       ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + cfg.heal);
-    } else if (item === 'banana' || item === 'glue') {
+    } else if (item === 'banana' || item === 'glue' || item === 'ice') {
       if (!Number.isFinite(ground)) return;
+      if (traps.some((t) => !t.solid && Math.abs(t.y - ground) < 1 && Math.hypot(t.x - ch.pos.x, t.z - ch.pos.z) < cfg.trapGap)) { onEvent('notrap', f); return; }
       addTrap(nextId++, item, ch.pos.x, ground, ch.pos.z, f);
     } else if (item === 'wall') {
       const spot = Number.isFinite(ground) && wallSpot(ch, ground, others);
@@ -279,14 +308,16 @@ export function createPickups(scene, spots, solids, centers = []) {
       addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
     } else if (item === 'power') ch.power = cfg.power;
     else ch.fx[item] = cfg[item];
-    f.items.splice(slot, 1);
+    const left = item === 'banana' ? (f.stock[slot] || cfg.bananaUses) - 1 : 0;
+    if (left > 0) f.stock[slot] = left;                     // 바나나는 세 번 놓는다
+    else { f.items.splice(slot, 1); f.stock.splice(slot, 1); }
     onEvent('use', f, item);
   }
 
   const round2 = (v) => Math.round(v * 100) / 100;
   const snapshot = () => ({
     b: boxes.map((b) => [b.id, b.kind, round2(b.x), b.y, round2(b.z)]),
-    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z), t.axis]),
+    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z), t.axis, t.hits]),
   });
   // 학생 화면: 방장이 보낸 것과 똑같이 맞춘다.
   function apply(data) {
@@ -296,6 +327,7 @@ export function createPickups(scene, spots, solids, centers = []) {
       const have = new Set(list.map((o) => o.id));
       for (const row of rows) if (!have.has(row[0])) add(...row);
     }
+    for (const row of data.t) { const t = traps.find((o) => o.id === row[0]); if (t) t.hits = row[6] || 0; }
   }
 
   // 지금 층의 것만 보여 주고, 아이템은 둥실둥실 뜬다.
@@ -307,7 +339,12 @@ export function createPickups(scene, spots, solids, centers = []) {
       b.mesh.position.y = b.y + 1.25 + Math.sin(age * 3 + b.id) * 0.14;
       b.ring.scale.setScalar(1 + Math.sin(age * 5 + b.id) * 0.15);
     }
-    for (const t of traps) t.mesh.visible = levelOfY(t.y) === level;
+    for (const t of traps) {
+      t.mesh.visible = levelOfY(t.y) === level;
+      if (t.kind !== 'wall') continue;                      // 맞은 만큼 위쪽 얼음 벽돌이 떨어져 나간다
+      const bricks = t.mesh.children;
+      bricks.forEach((brick, i) => { brick.visible = i < bricks.length - t.hits * 2; });
+    }
   }
 
   return { boxes, traps, reset, update, use, snapshot, apply, draw };

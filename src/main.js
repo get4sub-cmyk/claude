@@ -143,6 +143,11 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
   } else if (kind === 'cold' && f) {
     if (mine) { audio.play('hurt', 0.6); flash = Math.max(flash, 0.6); }
     popup(mine ? 'popup mine' : 'popup', `❄️ -${CONFIG.cold.damage}`, x, y, z);
+  } else if (kind === 'ice' && f) {
+    if (mine) { audio.play('hurt'); flash = 1; }
+    popup(mine ? 'popup mine' : 'popup', `🧊 -${CONFIG.pickup.ice}`, x, y, z);
+  } else if (kind === 'notrap') {
+    if (mine) popup('popup note', '함정이 너무 가까워요', x, y, z);
   } else if (kind === 'full') {
     if (mine) popup('popup note', '체력이 가득해요', x, y, z);
   } else if (kind === 'nowall') {
@@ -183,6 +188,7 @@ function revive(ch) {
 
 function itemEvent(kind, fighter, item) {
   if (kind === 'revive') { fighter.stats.saves += 1; revive(item); return; }        // item 자리에 살릴 캐릭터가 온다
+  if (kind === 'ice' && fighter.ch.hp <= 0) fighter.stats.diedAt = elapsed();   // 함정은 맞은 횟수·얼린 횟수에 넣지 않는다
   const { x, y, z } = fighter.ch.pos;
   effect(kind, fighters.indexOf(fighter), x, y, z, item);
 }
@@ -422,7 +428,7 @@ function gather(fighter, hold, dt) {
   const { ch, weapon: gun } = fighter;
   fighter.giantGuard = Math.max(0, fighter.giantGuard - dt);
   const can = hold && !ch.giant && !fighter.pending && ch.stun <= 0 && ch.hp > 0 && gun.ammo >= CONFIG.combat.magazine;
-  ch.charge = can ? ch.charge + dt / CONFIG.gameSpeed : 0;
+  ch.charge = can ? ch.charge + (dt / CONFIG.gameSpeed) * (ch.fx.slow > 0 ? CONFIG.pickup.slowPace : 1) : 0;
   if (ch.charge < CONFIG.giant.charge) return;
   ch.giant = true;
   ch.charge = 0;
@@ -572,7 +578,7 @@ function botUses(f, foe, dt) {
     if (f.itemAge < 3) return false;
     if (item === 'heal') return f.ch.hp <= 60;
     if (item === 'power' && f.ch.power > 0) return false;
-    return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall'].includes(item) ? 5 : 8);
+    return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall', 'ice'].includes(item) ? 5 : 8);
   };
   const slot = f.items.findIndex(useful);
   if (slot < 0) return 0;
@@ -679,6 +685,7 @@ const snapshot = () => ({
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.items),                         // 가진 아이템
+    k: fighters.map((f) => f.stock),                         // 남은 사용 횟수
   p: pickups.snapshot(),
   b: combat.balls.map(({ mesh, style }) => [...[mesh.position.x, mesh.position.y, mesh.position.z].map(round2), BALL_STYLES.indexOf(style)]),
   g: gimmicks.snapshot(),
@@ -698,6 +705,7 @@ function receiveState(data) {
     Object.assign(f.ch, { giant: !!giant, charge });
     Object.assign(f.ch.fx, { shield, range, speed, slow });
     f.items = data.h[i];
+    f.stock = data.k[i];
     f.goal.set(x, y, z);
     if (f.goal.distanceTo(f.ch.pos) > 3) f.ch.pos.copy(f.goal);
     f.ch.vel.set(vx, 0, vz);
@@ -790,7 +798,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], itemAge: 0, giantGuard: 0, gathering: 0,
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], stock: [], itemAge: 0, giantGuard: 0, gathering: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, saves: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, s: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
@@ -945,18 +953,18 @@ const dashText = document.getElementById('dashText');
 
 const slotButtons = [...document.querySelectorAll('#items .slot')];
 const effectText = document.getElementById('effects');
-function updateItemBox({ items, ch }) {                     // 아이템 두 칸과 걸려 있는 효과
+function updateItemBox({ items, stock, ch }) {                     // 아이템 두 칸과 걸려 있는 효과
   slotButtons.forEach((button, i) => {
     const power = POWERS[items[i]];
     setText(button.querySelector('.icon'), power ? power.icon : '');
-    setText(button.querySelector('b'), power ? power.name : '빈 칸');
+    setText(button.querySelector('b'), power ? `${power.name}${stock[i] > 1 ? ` ×${stock[i]}` : ''}` : '빈 칸');
     setText(button.querySelector('small'), power ? power.tip : '교실에서 주워요');
     button.classList.toggle('full', !!power);
   });
   document.getElementById('itemButton').textContent = POWERS[items[0]]?.icon || '템';
   const snow = ch.giant ? '⛄ 거대 눈덩이! ' + (touch.enabled ? '❄️로 굴리기' : '클릭해서 굴리기')
     : ch.charge > CONFIG.giant.show ? `⛄ 눈 모으는 중 ${Math.round((ch.charge / CONFIG.giant.charge) * 100)}%` : '';
-  setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
+  setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 번개', slow: '🍯 끈적' })
     .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`)].filter(Boolean).join(' · '));
 }
 

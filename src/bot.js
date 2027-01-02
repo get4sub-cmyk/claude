@@ -226,12 +226,23 @@ export function createBot(nav, colliders) {
         out.jump = true;
         s.side = -s.side;
         s.think = 0;
+        s.breaking = colliders.find((c) => c.type === 'snow' && Math.abs(c.min.y - me.pos.y) < 1 &&   // 빙벽에 막히면 부순다
+          Math.hypot((c.min.x + c.max.x) / 2 - me.pos.x, (c.min.z + c.max.z) / 2 - me.pos.z) < 2.5) || s.breaking;
       }
       s.last = { x: me.pos.x, z: me.pos.z };
       s.stuckTime = 0;
     }
 
     s.next -= dt;
+    const ice = s.breaking;
+    if (ice) {
+      const x = (ice.min.x + ice.max.x) / 2, z = (ice.min.z + ice.max.z) / 2;
+      if (!colliders.includes(ice) || Math.hypot(x - me.pos.x, z - me.pos.z) > 3.5) s.breaking = null;
+      else {
+        if (s.next <= 0) { s.next = 0.5; out.target = { x, y: ice.min.y + CONFIG.combat.chest, z }; }
+        return out;
+      }
+    }
     if (s.next <= 0 && s.visible && distance < cfg.shootRange) {
       s.next = between(cfg.interval);
       const error = (Math.random() - 0.5) * 2 * cfg.aimError;

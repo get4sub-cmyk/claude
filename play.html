@@ -562,10 +562,10 @@ const CONFIG = {
     size: 1.4, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
-    every: 30, most: 3, hold: 2, grab: 0.9, trapReach: 0.8, trapTime: 60,
-    wall: 10, wallLong: 2.4, wallThick: 0.5, wallHigh: 1.4, wallGap: 1.1, power: 3, powerBoost: 2,
-    heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
-    rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
+    every: 30, most: 3, hold: 2, grab: 0.9, trapReach: 0.8, trapGap: 1,     // 함정·빙벽은 밟거나 부수기 전까지 남는다
+    bananaUses: 3, wallHits: 5, wallLong: 2.4, wallThick: 0.5, wallHigh: 1.4, wallGap: 1.1, power: 3, powerBoost: 2,
+    heal: 40, shield: 3, range: 30, speed: 10, slow: 5, ice: 40,
+    rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.1, slip: 1.2,
   },
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
   cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
@@ -1062,7 +1062,7 @@ southWing(FLOORS[1], ['wood', 'tile', 'parquet'], SOUTH_DOORS).push(
     { x1: -6, z1: 18.8, x2: -6, z2: 22, h: 1.4 },
   );
   floor.entrances = [{ x: -4, z: 22, w: 3.6 }];
-  floor.props.push(at('plant', -5.3, 20.9), at('plant', -2.7, 20.9), at('bench', -2.6, 13));
+  floor.props.push(at('plant', -5.3, 20.9), at('plant', -2.7, 20.9));
 }
 
 // ---- 창문 (불투명 유리). face: 창이 바라보는 방향
@@ -3643,9 +3643,11 @@ function createCombat(scene, onEvent = () => {}) {
   const hitsSolid = (p, colliders) => {
     const r = CONFIG.combat.ballRadius;
     const low = (c) => (c.type === 'labTable' ? 0.06 : r);     // 실험대 위의 비커까지 눈이 닿게
-    return colliders.some((c) => c.type !== 'ramp' &&
+    const found = colliders.find((c) => c.type !== 'ramp' &&
       p.x + r > c.min.x && p.x - r < c.max.x && p.y + r > c.min.y && p.y - low(c) < c.max.y &&
       p.z + r > c.min.z && p.z - r < c.max.z);
+    if (found && found.type === 'snow') found.hits += 1;     // 빙벽에 맞은 횟수
+    return Boolean(found);
   };
 
   const hitsCharacter = (p, ch) => {
@@ -3697,9 +3699,10 @@ function createCombat(scene, onEvent = () => {}) {
         ch.pos.y < g.y + radius * 2 && ch.pos.y + CONFIG.character.height > g.y);
       if (target) damage(target, g.dir, g.owner, amount);
       const r = radius * 0.8;
-      const wall = colliders.some((c) => c.type !== 'slab' && c.type !== 'ramp' &&
+      const wall = colliders.find((c) => c.type !== 'slab' && c.type !== 'ramp' &&
         c.max.y > g.y + over && c.min.y < g.y + radius * 2 &&
         x + r > c.min.x && x - r < c.max.x && z + r > c.min.z && z - r < c.max.z);
+      if (wall && wall.type === 'snow') wall.hits += 1;
       if (target || wall || g.left <= 0 || g.y < -5) {
         onEvent('splash', null, p, 40);
         scene.remove(g.mesh);
@@ -4376,12 +4379,23 @@ function createBot(nav, colliders) {
         out.jump = true;
         s.side = -s.side;
         s.think = 0;
+        s.breaking = colliders.find((c) => c.type === 'snow' && Math.abs(c.min.y - me.pos.y) < 1 &&   // 빙벽에 막히면 부순다
+          Math.hypot((c.min.x + c.max.x) / 2 - me.pos.x, (c.min.z + c.max.z) / 2 - me.pos.z) < 2.5) || s.breaking;
       }
       s.last = { x: me.pos.x, z: me.pos.z };
       s.stuckTime = 0;
     }
 
     s.next -= dt;
+    const ice = s.breaking;
+    if (ice) {
+      const x = (ice.min.x + ice.max.x) / 2, z = (ice.min.z + ice.max.z) / 2;
+      if (!colliders.includes(ice) || Math.hypot(x - me.pos.x, z - me.pos.z) > 3.5) s.breaking = null;
+      else {
+        if (s.next <= 0) { s.next = 0.5; out.target = { x, y: ice.min.y + CONFIG.combat.chest, z }; }
+        return out;
+      }
+    }
     if (s.next <= 0 && s.visible && distance < cfg.shootRange) {
       s.next = between(cfg.interval);
       const error = (Math.random() - 0.5) * 2 * cfg.aimError;
@@ -4400,13 +4414,14 @@ function createBot(nav, colliders) {
 // 교실에 놓이는 게임 아이템: 생기기, 줍기, 쓰기, 바닥 함정. 계산은 방장(또는 혼자 연습)만 한다.
 
 const POWERS = {
-  banana: { icon: '🍌', name: '바나나', tip: '발밑에 놓기 · 밟으면 미끄러짐', color: '#ffe35a' },
+  banana: { icon: '🍌', name: '바나나', tip: '발밑에 놓기(3번) · 밟으면 미끄러짐', color: '#ffe35a' },
   heal:   { icon: '❤️', name: '회복약', tip: '체력 40 회복', color: '#ff9aa8' },
   shield: { icon: '🛡️', name: '무적', tip: '3초 동안 무적', color: '#9fe3ff' },
   range:  { icon: '🎯', name: '멀리 던지기', tip: '30초 동안 사거리 +50%', color: '#c7a6ff' },
-  speed:  { icon: '⚡', name: '빨리 달리기', tip: '10초 동안 빨라짐', color: '#ffb347' },
-  glue:   { icon: '🍯', name: '끈적이', tip: '발밑에 놓기 · 5초간 느려짐', color: '#b8e986' },
-  wall:   { icon: '🧱', name: '눈 방벽', tip: '앞에 10초 동안 벽 세우기', color: '#bfe4ff' },
+  speed:  { icon: '⚡', name: '번개', tip: '10초 동안 빨라짐', color: '#ffb347' },
+  glue:   { icon: '🍯', name: '끈적이', tip: '밟으면 5초간 이동·공격 90% 느려짐', color: '#b8e986' },
+  wall:   { icon: '🧊', name: '빙벽', tip: '앞에 세우기 · 눈덩이 5번 맞으면 깨짐', color: '#bfe4ff' },
+  ice:    { icon: '⛸️', name: '빙판', tip: '발밑에 놓기 · 밟으면 체력 -40', color: '#8fe0ff' },
   power:  { icon: '💥', name: '강화 눈덩이', tip: '다음 3발의 피해 2배', color: '#ff7a59' },
   kit:    { icon: '⛑️', name: '구급키트', tip: '얼음이 된 우리 팀을 10초 안에 가까이서 살리기', color: '#ff6b6b' },
 };
@@ -4509,8 +4524,28 @@ function trapModel(kind) {
   return group;
 }
 
+const slickTop = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.8, depthWrite: false });
+const crack = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const sliver = new THREE.BoxGeometry(1, 0.012, 0.05);
+
+function iceModel() {                                       // 금이 간 얼음판
+  const group = new THREE.Group();
+  const sheet = new THREE.Mesh(puddle, slickTop);
+  sheet.rotation.x = -Math.PI / 2;
+  sheet.position.y = 0.04;
+  group.add(sheet);
+  for (const [x, z, turn, long] of [[-0.15, 0.1, 0.5, 0.8], [0.2, -0.2, -0.8, 0.55], [0.1, 0.3, 1.7, 0.4]]) {
+    const line = new THREE.Mesh(sliver, crack);
+    line.position.set(x, 0.05, z);
+    line.rotation.y = turn;
+    line.scale.x = long;
+    group.add(line);
+  }
+  return group;
+}
+
 const block = new THREE.BoxGeometry(1, 1, 1);
-const packedSnow = new THREE.MeshStandardMaterial({ color: 0xeef8ff, roughness: 0.9, emissive: 0x334455, emissiveIntensity: 0.25 });
+const packedSnow = new THREE.MeshStandardMaterial({ color: 0xb4e2ff, roughness: 0.25, emissive: 0x23506e, emissiveIntensity: 0.25 });
 
 // axis: 벽이 길게 뻗는 쪽('x' 또는 'z')
 const wallSize = (axis) => {
@@ -4534,7 +4569,7 @@ function wallModel(axis) {
   return group;
 }
 
-// solids: 몸과 눈덩이를 막는 상자 목록(눈 방벽이 여기에 들어갔다 나온다)
+// solids: 몸과 눈덩이를 막는 상자 목록(빙벽이 여기에 들어갔다 나온다)
 function createPickups(scene, spots, solids, centers = []) {
   const cfg = CONFIG.pickup;
   const badges = {};
@@ -4556,13 +4591,13 @@ function createPickups(scene, spots, solids, centers = []) {
   }
   function addTrap(id, kind, x, y, z, extra) {             // extra: 함정은 놓은 사람, 방벽은 뻗는 쪽
     const wall = kind === 'wall';
-    const mesh = wall ? wallModel(extra) : trapModel(kind);
+    const mesh = wall ? wallModel(extra) : kind === 'ice' ? iceModel() : trapModel(kind);
     mesh.position.set(x, y, z);
     scene.add(mesh);
-    const trap = { id, kind, x, y, z, mesh, owner: wall ? null : extra, axis: wall ? extra : '', life: wall ? cfg.wall : cfg.trapTime };
+    const trap = { id, kind, x, y, z, mesh, owner: wall ? null : extra, axis: wall ? extra : '', hits: 0 };
     if (wall) {
       const [w, d] = wallSize(extra);
-      trap.solid = { type: 'snow', min: new THREE.Vector3(x - w / 2, y, z - d / 2), max: new THREE.Vector3(x + w / 2, y + cfg.wallHigh, z + d / 2) };
+      trap.solid = { type: 'snow', hits: 0, min: new THREE.Vector3(x - w / 2, y, z - d / 2), max: new THREE.Vector3(x + w / 2, y + cfg.wallHigh, z + d / 2) };
       solids.push(trap.solid);
     }
     traps.push(trap);
@@ -4588,7 +4623,8 @@ function createPickups(scene, spots, solids, centers = []) {
       Math.abs(o.pos.x - x) < w / 2 + r && Math.abs(o.pos.z - z) < d / 2 + r);
     const behind = solids.some((c) => c.type === 'wall' && c.min.y < ground + 1 && c.max.y > ground + 0.5 &&
       Math.max(ch.pos.x, x) > c.min.x && Math.min(ch.pos.x, x) < c.max.x && Math.max(ch.pos.z, z) > c.min.z && Math.min(ch.pos.z, z) < c.max.z);
-    return body || behind ? null : { x, z, axis };
+    const built = traps.some((t) => t.solid && Math.abs(t.y - ground) < 1 && Math.hypot(t.x - x, t.z - z) < cfg.trapGap);
+    return body || behind || built ? null : { x, z, axis };
   }
 
   // 층마다 교실 안 빈자리 한 곳에 하나씩
@@ -4630,6 +4666,7 @@ function createPickups(scene, spots, solids, centers = []) {
         if (i >= 0) {
           if (!f.items.length) f.itemAge = 0;
           f.items.push(boxes[i].kind);
+          f.stock[f.items.length - 1] = boxes[i].kind === 'banana' ? cfg.bananaUses : 1;
           removeAt(boxes, i);
           onEvent('pickup', f);
         }
@@ -4643,6 +4680,9 @@ function createPickups(scene, spots, solids, centers = []) {
           ch.vel.x = dir.x * 8;
           ch.vel.z = dir.z * 8;
           onEvent('slip', f);
+        } else if (traps[i].kind === 'ice') {
+          ch.hp = Math.max(0, ch.hp - cfg.ice);
+          onEvent('ice', f);
         } else {
           ch.fx.slow = cfg.slow;
           onEvent('sticky', f);
@@ -4650,9 +4690,11 @@ function createPickups(scene, spots, solids, centers = []) {
         removeAt(traps, i);
       }
     }
-    for (let i = traps.length - 1; i >= 0; i--) {
-      traps[i].life -= dt;
-      if (traps[i].life <= 0) removeAt(traps, i);
+    for (let i = traps.length - 1; i >= 0; i--) {           // 빙벽은 눈덩이를 여러 번 맞으면 깨진다
+      const t = traps[i];
+      if (!t.solid) continue;
+      t.hits = t.solid.hits;
+      if (t.hits >= cfg.wallHits) removeAt(traps, i);
     }
   }
 
@@ -4667,8 +4709,9 @@ function createPickups(scene, spots, solids, centers = []) {
     } else if (item === 'heal') {
       if (ch.hp >= CONFIG.combat.maxHp) { onEvent('full', f); return; }      // 가득 차 있으면 아껴 둔다
       ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + cfg.heal);
-    } else if (item === 'banana' || item === 'glue') {
+    } else if (item === 'banana' || item === 'glue' || item === 'ice') {
       if (!Number.isFinite(ground)) return;
+      if (traps.some((t) => !t.solid && Math.abs(t.y - ground) < 1 && Math.hypot(t.x - ch.pos.x, t.z - ch.pos.z) < cfg.trapGap)) { onEvent('notrap', f); return; }
       addTrap(nextId++, item, ch.pos.x, ground, ch.pos.z, f);
     } else if (item === 'wall') {
       const spot = Number.isFinite(ground) && wallSpot(ch, ground, others);
@@ -4676,14 +4719,16 @@ function createPickups(scene, spots, solids, centers = []) {
       addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
     } else if (item === 'power') ch.power = cfg.power;
     else ch.fx[item] = cfg[item];
-    f.items.splice(slot, 1);
+    const left = item === 'banana' ? (f.stock[slot] || cfg.bananaUses) - 1 : 0;
+    if (left > 0) f.stock[slot] = left;                     // 바나나는 세 번 놓는다
+    else { f.items.splice(slot, 1); f.stock.splice(slot, 1); }
     onEvent('use', f, item);
   }
 
   const round2 = (v) => Math.round(v * 100) / 100;
   const snapshot = () => ({
     b: boxes.map((b) => [b.id, b.kind, round2(b.x), b.y, round2(b.z)]),
-    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z), t.axis]),
+    t: traps.map((t) => [t.id, t.kind, round2(t.x), round2(t.y), round2(t.z), t.axis, t.hits]),
   });
   // 학생 화면: 방장이 보낸 것과 똑같이 맞춘다.
   function apply(data) {
@@ -4693,6 +4738,7 @@ function createPickups(scene, spots, solids, centers = []) {
       const have = new Set(list.map((o) => o.id));
       for (const row of rows) if (!have.has(row[0])) add(...row);
     }
+    for (const row of data.t) { const t = traps.find((o) => o.id === row[0]); if (t) t.hits = row[6] || 0; }
   }
 
   // 지금 층의 것만 보여 주고, 아이템은 둥실둥실 뜬다.
@@ -4704,7 +4750,12 @@ function createPickups(scene, spots, solids, centers = []) {
       b.mesh.position.y = b.y + 1.25 + Math.sin(age * 3 + b.id) * 0.14;
       b.ring.scale.setScalar(1 + Math.sin(age * 5 + b.id) * 0.15);
     }
-    for (const t of traps) t.mesh.visible = levelOfY(t.y) === level;
+    for (const t of traps) {
+      t.mesh.visible = levelOfY(t.y) === level;
+      if (t.kind !== 'wall') continue;                      // 맞은 만큼 위쪽 얼음 벽돌이 떨어져 나간다
+      const bricks = t.mesh.children;
+      bricks.forEach((brick, i) => { brick.visible = i < bricks.length - t.hits * 2; });
+    }
   }
 
   return { boxes, traps, reset, update, use, snapshot, apply, draw };
@@ -5769,6 +5820,11 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
   } else if (kind === 'cold' && f) {
     if (mine) { audio.play('hurt', 0.6); flash = Math.max(flash, 0.6); }
     popup(mine ? 'popup mine' : 'popup', `❄️ -${CONFIG.cold.damage}`, x, y, z);
+  } else if (kind === 'ice' && f) {
+    if (mine) { audio.play('hurt'); flash = 1; }
+    popup(mine ? 'popup mine' : 'popup', `🧊 -${CONFIG.pickup.ice}`, x, y, z);
+  } else if (kind === 'notrap') {
+    if (mine) popup('popup note', '함정이 너무 가까워요', x, y, z);
   } else if (kind === 'full') {
     if (mine) popup('popup note', '체력이 가득해요', x, y, z);
   } else if (kind === 'nowall') {
@@ -5809,6 +5865,7 @@ function revive(ch) {
 
 function itemEvent(kind, fighter, item) {
   if (kind === 'revive') { fighter.stats.saves += 1; revive(item); return; }        // item 자리에 살릴 캐릭터가 온다
+  if (kind === 'ice' && fighter.ch.hp <= 0) fighter.stats.diedAt = elapsed();   // 함정은 맞은 횟수·얼린 횟수에 넣지 않는다
   const { x, y, z } = fighter.ch.pos;
   effect(kind, fighters.indexOf(fighter), x, y, z, item);
 }
@@ -6048,7 +6105,7 @@ function gather(fighter, hold, dt) {
   const { ch, weapon: gun } = fighter;
   fighter.giantGuard = Math.max(0, fighter.giantGuard - dt);
   const can = hold && !ch.giant && !fighter.pending && ch.stun <= 0 && ch.hp > 0 && gun.ammo >= CONFIG.combat.magazine;
-  ch.charge = can ? ch.charge + dt / CONFIG.gameSpeed : 0;
+  ch.charge = can ? ch.charge + (dt / CONFIG.gameSpeed) * (ch.fx.slow > 0 ? CONFIG.pickup.slowPace : 1) : 0;
   if (ch.charge < CONFIG.giant.charge) return;
   ch.giant = true;
   ch.charge = 0;
@@ -6198,7 +6255,7 @@ function botUses(f, foe, dt) {
     if (f.itemAge < 3) return false;
     if (item === 'heal') return f.ch.hp <= 60;
     if (item === 'power' && f.ch.power > 0) return false;
-    return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall'].includes(item) ? 5 : 8);
+    return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall', 'ice'].includes(item) ? 5 : 8);
   };
   const slot = f.items.findIndex(useful);
   if (slot < 0) return 0;
@@ -6305,6 +6362,7 @@ const snapshot = () => ({
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.items),                         // 가진 아이템
+    k: fighters.map((f) => f.stock),                         // 남은 사용 횟수
   p: pickups.snapshot(),
   b: combat.balls.map(({ mesh, style }) => [...[mesh.position.x, mesh.position.y, mesh.position.z].map(round2), BALL_STYLES.indexOf(style)]),
   g: gimmicks.snapshot(),
@@ -6324,6 +6382,7 @@ function receiveState(data) {
     Object.assign(f.ch, { giant: !!giant, charge });
     Object.assign(f.ch.fx, { shield, range, speed, slow });
     f.items = data.h[i];
+    f.stock = data.k[i];
     f.goal.set(x, y, z);
     if (f.goal.distanceTo(f.ch.pos) > 3) f.ch.pos.copy(f.goal);
     f.ch.vel.set(vx, 0, vz);
@@ -6416,7 +6475,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], itemAge: 0, giantGuard: 0, gathering: 0,
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], stock: [], itemAge: 0, giantGuard: 0, gathering: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, saves: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, s: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
@@ -6571,18 +6630,18 @@ const dashText = document.getElementById('dashText');
 
 const slotButtons = [...document.querySelectorAll('#items .slot')];
 const effectText = document.getElementById('effects');
-function updateItemBox({ items, ch }) {                     // 아이템 두 칸과 걸려 있는 효과
+function updateItemBox({ items, stock, ch }) {                     // 아이템 두 칸과 걸려 있는 효과
   slotButtons.forEach((button, i) => {
     const power = POWERS[items[i]];
     setText(button.querySelector('.icon'), power ? power.icon : '');
-    setText(button.querySelector('b'), power ? power.name : '빈 칸');
+    setText(button.querySelector('b'), power ? `${power.name}${stock[i] > 1 ? ` ×${stock[i]}` : ''}` : '빈 칸');
     setText(button.querySelector('small'), power ? power.tip : '교실에서 주워요');
     button.classList.toggle('full', !!power);
   });
   document.getElementById('itemButton').textContent = POWERS[items[0]]?.icon || '템';
   const snow = ch.giant ? '⛄ 거대 눈덩이! ' + (touch.enabled ? '❄️로 굴리기' : '클릭해서 굴리기')
     : ch.charge > CONFIG.giant.show ? `⛄ 눈 모으는 중 ${Math.round((ch.charge / CONFIG.giant.charge) * 100)}%` : '';
-  setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })
+  setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 번개', slow: '🍯 끈적' })
     .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`)].filter(Boolean).join(' · '));
 }
 
