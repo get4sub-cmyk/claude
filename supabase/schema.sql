@@ -1452,3 +1452,108 @@ end $$;
 
 revoke execute on function public.reward_tiers() from public, anon, authenticated;
 grant execute on function public.claim_reward(text, text, uuid, uuid) to anon, authenticated;
+
+-- ===== 25차: 오늘의 퀘스트 (배포할 때 적용) =====
+-- quest: {"day": "2027-01-03", "done": ["play"], "claimed": ["play"]}. 날짜(한국 시간)가 바뀌면 새로 시작한다.
+alter table public.accounts add column quest jsonb not null default '{}';
+alter table public.teachers add column quest jsonb not null default '{}';
+
+create or replace function public.quest_list() returns table (id text, dung int, sort int) language sql immutable set search_path = '' as $$
+  values ('play', 1, 1), ('win', 1, 2)
+$$;
+
+-- 저장된 기록이 오늘 것이 아니면 빈 기록
+create or replace function public.today_quest(p_quest jsonb) returns jsonb language sql stable set search_path = '' as $$
+  select case when p_quest->>'day' = (now() at time zone 'Asia/Seoul')::date::text then p_quest
+    else jsonb_build_object('day', (now() at time zone 'Asia/Seoul')::date::text, 'done', '[]'::jsonb, 'claimed', '[]'::jsonb) end
+$$;
+
+create or replace function public.mark_quest(p_quest jsonb, p_done text[]) returns jsonb language sql stable set search_path = '' as $$
+  select case when cardinality(p_done) = 0 then p_quest else jsonb_set(public.today_quest(p_quest), '{done}',
+    (select jsonb_agg(distinct v) from (select jsonb_array_elements_text(public.today_quest(p_quest)->'done')
+      union all select unnest(p_done)) t(v))) end
+$$;
+
+create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; humans int; item record; total int; totals jsonb := '{}'; pay int; got jsonb; cleared text[];
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  select count(distinct e->>'id') into humans from jsonb_array_elements(p_ranks) e
+    where e->>'id' = 'teacher' or exists (select 1 from public.players p where p.room_code = p_code and p.id::text = e->>'id' and p.account_id is not null);
+  fresh := fresh and humans >= 2;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank, e->'awards' as awards, (e->>'won')::boolean as won from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    pay := case when not fresh then 0 else
+      (case when item.won is not null then (case when item.won then 3 else 1 end)      -- 팀전은 승패
+        else (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end) end)
+      + (case when item.awards ? 'dodge' or item.awards ? 'peace' then 1 else 0 end)
+      + (case when item.awards ? 'hit' then 2 else 0 end)
+      + (case when item.awards ? 'rescue' then 1 else 0 end) end;
+    got := case when jsonb_typeof(item.awards) = 'array' then item.awards else '[]'::jsonb end
+      || case when item.won then '["teamwin"]'::jsonb else '[]'::jsonb end;
+    -- 오늘의 퀘스트: 참여는 누구나, 승리는 팀전 승리 팀 또는 개인전 3위 안
+    cleared := case when not fresh then '{}'::text[]
+      when coalesce(item.won, item.rank <= 3) then array['play', 'win'] else array['play'] end;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + pay, awards = case when fresh then public.add_awards(awards, got) else awards end,
+        quest = public.mark_quest(quest, cleared)
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + pay, awards = case when fresh then public.add_awards(a.awards, got) else a.awards end,
+        quest = public.mark_quest(a.quest, cleared)
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;
+
+create or replace function public.shop(p_code text, p_token uuid default null, p_host uuid default null)
+returns json language plpgsql security definer set search_path = '' as $$
+declare money int; mine text[]; worn jsonb; won jsonb; taken text[]; q jsonb;
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned, wear, awards, claimed, quest into money, mine, worn, won, taken, q from public.teachers where room_code = p_code;
+  else
+    select dung, owned, wear, awards, claimed, quest into money, mine, worn, won, taken, q from public.accounts where id = public.my_account(p_code, p_token);
+  end if;
+  return json_build_object('dung', money, 'owned', to_json(mine), 'wear', worn, 'awards', won, 'claimed', to_json(taken),
+    'quests', (select json_agg(json_build_object('id', t.id, 'dung', t.dung,
+        'done', coalesce((public.today_quest(q)->'done') ? t.id, false),
+        'claimed', coalesce((public.today_quest(q)->'claimed') ? t.id, false)) order by t.sort) from public.quest_list() t),
+    'rewards', (select json_agg(json_build_object('award', award, 'need', need, 'dung', dung) order by award, need) from public.reward_tiers()),
+    'items', (select json_agg(json_build_object('id', id, 'slot', slot, 'name', name, 'price', price,
+      'need', case when p_host is null then need_award end, 'count', case when p_host is null then need_count end) order by sort) from public.shop_items));
+end $$;
+
+-- 달성한 오늘의 퀘스트 보상을 하나 받는다. 받은 덩이를 돌려준다.
+create or replace function public.claim_quest(p_code text, p_quest text, p_token uuid default null, p_host uuid default null)
+returns int language plpgsql security definer set search_path = '' as $$
+declare a uuid; q jsonb; pay int;
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select public.today_quest(quest) into q from public.teachers where room_code = p_code for update;
+  else
+    a := public.my_account(p_code, p_token);
+    select public.today_quest(quest) into q from public.accounts where id = a for update;
+  end if;
+  select t.dung into pay from public.quest_list() t
+    where t.id = p_quest and (q->'done') ? t.id and not (q->'claimed') ? t.id;
+  if pay is null then raise exception '받을 수 있는 보상이 없습니다.'; end if;
+  q := jsonb_set(q, '{claimed}', (q->'claimed') || to_jsonb(p_quest));
+  if p_host is not null then
+    update public.teachers set dung = dung + pay, quest = q where room_code = p_code;
+  else
+    update public.accounts set dung = dung + pay, quest = q where id = a;
+  end if;
+  return pay;
+end $$;
+
+revoke execute on function public.quest_list(), public.today_quest(jsonb), public.mark_quest(jsonb, text[]) from public, anon, authenticated;
+grant execute on function public.claim_quest(text, text, uuid, uuid) to anon, authenticated;

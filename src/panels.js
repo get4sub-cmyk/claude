@@ -116,10 +116,30 @@ export function createPanels({ rpc, auth, me, changed }) {
   }
 
   // ---------- 내 업적 ----------
+  const QUESTS = { play: '게임 1판 참여하기', win: '게임 1판 승리하기' };
+  // 오늘의 퀘스트: 달성하면 '보상 받기'
+  function drawQuests(quests = []) {
+    $('questBox').hidden = !quests.length;
+    $('questList').replaceChildren(...quests.map((q) => {
+      const li = tag('li', undefined, q.done && !q.claimed ? 'ready' : '');
+      li.append(tag('b', QUESTS[q.id] || q.id), tag('small', q.id === 'win' ? '팀전은 우리 팀 승리, 개인전은 3위 안' : '개인전·팀전 아무거나'));
+      const get = button(q.claimed ? '✅ 받았어요' : `보상 받기 +${q.dung}`, () => run('awardsPanel', async () => {
+        const pay = await rpc('claim_quest', { ...auth(), p_quest: q.id });
+        await drawAwards();
+        note('awardsPanel', `${QUESTS[q.id]} 보상 ${pay}덩이를 받았습니다!`);
+        await changed();
+      }));
+      get.disabled = !q.done || q.claimed;
+      li.append(get);
+      return li;
+    }));
+  }
+
   // 상마다 횟수, 보상 단계, 그리고 받을 것이 있으면 '보상 받기'
   async function drawAwards() {
     const data = await rpc('shop', auth());
     const taken = data.claimed || [];
+    drawQuests(data.quests);
     const list = [...Object.entries(AWARD_KEYS), ['🚩 팀전 승리', 'teamwin']];
     $('awardList').replaceChildren(...list.map(([title, key]) => {
       const count = (data.awards || {})[key] || 0;
@@ -183,7 +203,7 @@ export function createPanels({ rpc, auth, me, changed }) {
 
   $('shopButton').onclick = () => { open('shop'); $('shopShelf').replaceChildren(); run('shop', drawShop); };
   $('closetButton').onclick = () => { open('closet'); $('closetShelf').replaceChildren(); run('closet', drawCloset); };
-  $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); run('awardsPanel', drawAwards); };
+  $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); drawQuests(); run('awardsPanel', drawAwards); };
   $('studentsButton').onclick = () => { open('students'); $('studentList').replaceChildren(); run('students', drawStudents); };
   $('pinButton').onclick = () => { open('pinPanel'); $('pinForm').reset(); };
   $('pinForm').onsubmit = (e) => {

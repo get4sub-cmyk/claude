@@ -190,6 +190,12 @@
     .hint { margin: 0 0 8px; color: #bfeaff; }
     #awardList { max-width: 784px; margin: 0 auto; }           /* 한 줄에 4칸: 위 4개, 아래 3개 */
     #awardList li { box-sizing: border-box; width: 190px; padding: 10px 8px; gap: 2px; }
+    #questBox { margin-bottom: 14px; }
+    #questBox h3 { margin: 0 0 8px; }
+    #questBox h3 small { font-size: 12px; font-weight: normal; color: #bfeaff; }
+    #questList li { box-sizing: border-box; width: 260px; padding: 10px 8px; gap: 4px; }
+    #questList li.ready { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
+    #questList small { color: #bfeaff; margin: 0; }
     #awardList strong { font-size: 30px; color: #ffd45c; }
     #awardList small { color: #bfeaff; word-break: keep-all; margin: 0; }
     #awardList .steps { list-style: none; margin: 2px 0 4px; padding: 0; font-size: 12px; line-height: 1.5; }
@@ -428,6 +434,10 @@
     <div id="awardsPanel" class="panel" hidden>
       <div class="panelHead"><h2 class="title">🏅 내 업적</h2><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
+      <div id="questBox" hidden>
+        <h3>📅 오늘의 퀘스트 <small>밤 12시에 새로 시작해요</small></h3>
+        <ul id="questList" class="goods"></ul>
+      </div>
       <ul id="awardList" class="goods"></ul>
       <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요. 팀전 승리는 이번 업데이트 뒤부터 세요.</p>
     </div>
@@ -5317,10 +5327,30 @@ function createPanels({ rpc, auth, me, changed }) {
   }
 
   // ---------- 내 업적 ----------
+  const QUESTS = { play: '게임 1판 참여하기', win: '게임 1판 승리하기' };
+  // 오늘의 퀘스트: 달성하면 '보상 받기'
+  function drawQuests(quests = []) {
+    $('questBox').hidden = !quests.length;
+    $('questList').replaceChildren(...quests.map((q) => {
+      const li = tag('li', undefined, q.done && !q.claimed ? 'ready' : '');
+      li.append(tag('b', QUESTS[q.id] || q.id), tag('small', q.id === 'win' ? '팀전은 우리 팀 승리, 개인전은 3위 안' : '개인전·팀전 아무거나'));
+      const get = button(q.claimed ? '✅ 받았어요' : `보상 받기 +${q.dung}`, () => run('awardsPanel', async () => {
+        const pay = await rpc('claim_quest', { ...auth(), p_quest: q.id });
+        await drawAwards();
+        note('awardsPanel', `${QUESTS[q.id]} 보상 ${pay}덩이를 받았습니다!`);
+        await changed();
+      }));
+      get.disabled = !q.done || q.claimed;
+      li.append(get);
+      return li;
+    }));
+  }
+
   // 상마다 횟수, 보상 단계, 그리고 받을 것이 있으면 '보상 받기'
   async function drawAwards() {
     const data = await rpc('shop', auth());
     const taken = data.claimed || [];
+    drawQuests(data.quests);
     const list = [...Object.entries(AWARD_KEYS), ['🚩 팀전 승리', 'teamwin']];
     $('awardList').replaceChildren(...list.map(([title, key]) => {
       const count = (data.awards || {})[key] || 0;
@@ -5384,7 +5414,7 @@ function createPanels({ rpc, auth, me, changed }) {
 
   $('shopButton').onclick = () => { open('shop'); $('shopShelf').replaceChildren(); run('shop', drawShop); };
   $('closetButton').onclick = () => { open('closet'); $('closetShelf').replaceChildren(); run('closet', drawCloset); };
-  $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); run('awardsPanel', drawAwards); };
+  $('awardsButton').onclick = () => { open('awardsPanel'); $('awardList').replaceChildren(); drawQuests(); run('awardsPanel', drawAwards); };
   $('studentsButton').onclick = () => { open('students'); $('studentList').replaceChildren(); run('students', drawStudents); };
   $('pinButton').onclick = () => { open('pinPanel'); $('pinForm').reset(); };
   $('pinForm').onsubmit = (e) => {

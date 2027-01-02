@@ -190,6 +190,12 @@
     .hint { margin: 0 0 8px; color: #bfeaff; }
     #awardList { max-width: 784px; margin: 0 auto; }           /* 한 줄에 4칸: 위 4개, 아래 3개 */
     #awardList li { box-sizing: border-box; width: 190px; padding: 10px 8px; gap: 2px; }
+    #questBox { margin-bottom: 14px; }
+    #questBox h3 { margin: 0 0 8px; }
+    #questBox h3 small { font-size: 12px; font-weight: normal; color: #bfeaff; }
+    #questList li { box-sizing: border-box; width: 260px; padding: 10px 8px; gap: 4px; }
+    #questList li.ready { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
+    #questList small { color: #bfeaff; margin: 0; }
     #awardList strong { font-size: 30px; color: #ffd45c; }
     #awardList small { color: #bfeaff; word-break: keep-all; margin: 0; }
     #awardList .steps { list-style: none; margin: 2px 0 4px; padding: 0; font-size: 12px; line-height: 1.5; }
@@ -428,6 +434,10 @@
     <div id="awardsPanel" class="panel" hidden>
       <div class="panelHead"><h2 class="title">🏅 내 업적</h2><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
+      <div id="questBox" hidden>
+        <h3>📅 오늘의 퀘스트 <small>밤 12시에 새로 시작해요</small></h3>
+        <ul id="questList" class="goods"></ul>
+      </div>
       <ul id="awardList" class="goods"></ul>
       <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요. 팀전 승리는 이번 업데이트 뒤부터 세요.</p>
     </div>
