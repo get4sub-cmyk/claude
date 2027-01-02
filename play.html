@@ -4435,9 +4435,11 @@ const revivable = (ch, others) => others.filter((o) => o !== ch && o.team === ch
 const newEffects = () => ({ shield: 0, range: 0, speed: 0, slow: 0 });
 
 // 사방이 넓은 바닥(교실)만 고른다. 복도(폭 6m)와 계단 통로(폭 4m)는 빠진다.
+// 양 끝 계단실(x ±20 바깥)도 넓지만 교실이 아니라서 뺀다.
 function roomSpots(floors, walkable) {
   return floors.map((floor) => {
-    const rooms = floor.colliders.filter((c) => c.type === 'slab' && c.max.x - c.min.x >= 8 && c.max.z - c.min.z >= 12);
+    const rooms = floor.colliders.filter((c) => c.type === 'slab' && c.max.x - c.min.x >= 8 && c.max.z - c.min.z >= 12 &&
+      c.min.x >= -20 && c.max.x <= 20);
     const things = floor.colliders.filter((c) => c.type !== 'slab' && c.type !== 'ramp');
     const clear = (p) => !things.some((c) => c.max.y > p.y + 0.05 && c.min.y < p.y + 1.4 &&      // 낮은 방석 위도 뺀다
       p.x + 0.5 > c.min.x && p.x - 0.5 < c.max.x && p.z + 0.5 > c.min.z && p.z - 0.5 < c.max.z);
