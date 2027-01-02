@@ -8,6 +8,8 @@ export const AWARD_ABOUT = {
   '🥊 타격상': '친구를 가장 많이 얼림 (+2덩이)',
   '⛑️ 구출상': '팀전에서 구급상자로 팀원을 2번 이상 살리면 누구나 (+1덩이)',
   '⚔️ 제압상': '세력전에서 상대 팀 왕을 쓰러뜨림 (+1덩이)',
+  '🔓 탈출상': '탈출전에서 열쇠로 자물쇠를 엶 (+1덩이)',
+  '🚨 검거상': '탈출전에서 열쇠를 가진 상대를 쓰러뜨림 (+1덩이)',
 };
 const AWARDS = Object.entries(AWARD_ABOUT);
 
@@ -28,7 +30,8 @@ export function createResults() {
     if (signature === drawn) return;
     drawn = signature;
     $('awards').replaceChildren(...AWARDS.filter(([award]) => (award !== '⛑️ 구출상' || rows.some((r) => r.team && r.deaths === undefined))
-      && (award !== '⚔️ 제압상' || rows.some((r) => r.king))).map(([award, about]) => {
+      && (award !== '⚔️ 제압상' || rows.some((r) => r.king))
+      && (!['🔓 탈출상', '🚨 검거상'].includes(award) || rows.some((r) => r.winTeam))).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');

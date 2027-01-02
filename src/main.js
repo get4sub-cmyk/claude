@@ -250,6 +250,7 @@ function itemEvent(kind, fighter, item) {
       return false;
     }
     locks[item].open = true;
+    fighter.stats.unlocked = true;                          // 탈출상
     effect('unlock', fighters.indexOf(fighter), door.x, floors[0].baseY, door.z - 1, item);
     return true;
   }
@@ -268,6 +269,7 @@ function score(attacker, victim) {
     victim.stats.diedAt = CONFIG.matchTime - timeLeft;
     if (attacker) attacker.stats.kills += 1;
     if (attacker && victim.king) attacker.stats.slew = true;      // 세력전: 왕을 쓰러뜨림(제압상)
+    if (attacker && victim.items.some((k) => KEYS.includes(k))) attacker.stats.caught = true;   // 탈출전: 검거상
   }
 }
 
