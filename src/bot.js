@@ -174,7 +174,7 @@ export function createBot(nav, colliders) {
   reset();
 
   // 반환: 이동 방향(x, z), 점프 여부, 던질 곳(없으면 null)
-  function update(dt, me, foe, want) {                     // want: 주우러 갈 아이템 자리
+  function update(dt, me, foe, want, flee = false) {       // want: 주우러 갈 아이템 자리, flee: 한파를 피해 want로 간다
     const out = { x: 0, z: 0, jump: false, target: null };
     if (s.wait > 0) { s.wait -= dt; return out; }
     const distance = Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z);
@@ -188,7 +188,7 @@ export function createBot(nav, colliders) {
       s.think = cfg.think;
       s.visible = Math.abs(foe.pos.y - me.pos.y) < 3 && canSee(me.pos, foe.pos, colliders);
       if (s.visible && distance < cfg.sight) s.seen = cfg.memory;
-      if (want && !(s.visible && distance < cfg.keepNear)) { // 가까이에 상대가 없으면 아이템부터
+      if (want && (flee || !(s.visible && distance < cfg.keepNear))) { // 가까이에 상대가 없으면 아이템부터
         s.goal = null;
         s.path = nav.findPath(me.pos, want);
       } else if (s.seen > 0) {                              // 추적
@@ -205,7 +205,7 @@ export function createBot(nav, colliders) {
       }
     }
 
-    if (s.seen > 0 && s.visible && distance < (want ? cfg.keepNear : cfg.keepNear + 2)) {        // 보이고 가까우면 좌우로 움직이며 견제
+    if (!flee && s.seen > 0 && s.visible && distance < (want ? cfg.keepNear : cfg.keepNear + 2)) {        // 보이고 가까우면 좌우로 움직이며 견제
       s.sideTime -= dt;
       if (s.sideTime <= 0) { s.side = -s.side; s.sideTime = 0.6 + Math.random(); }
       const ux = (foe.pos.x - me.pos.x) / (distance || 1), uz = (foe.pos.z - me.pos.z) / (distance || 1);

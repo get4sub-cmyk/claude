@@ -46,6 +46,10 @@
     #dash b { position: relative; display: block; text-align: center; line-height: 20px; font-size: 12px; text-shadow: 0 1px 2px #000; }
     #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background-size: 100% 100%;
              box-shadow: inset 0 0 60px 14px rgba(200,235,255,.8); }
+    #cold { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px rgba(60,150,255,.95); }
+    #cold.soon { animation: coldBlink 1.4s ease-in-out infinite; }
+    #cold.on { animation: coldBlink .7s ease-in-out infinite; }
+    @keyframes coldBlink { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
     #hud, #status { z-index: 1; }
     #itemBox { position: fixed; right: 12px; top: 165px; z-index: 1; width: 220px; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; pointer-events: none; }
     body.touch #itemBox { width: 160px; top: 125px; }
@@ -213,6 +217,7 @@
       padding: 12px 28px; border-radius: 18px; border: 4px solid #fff; color: #fff; font-size: clamp(24px, 5vw, 46px); font-weight: 900; }
     #teamIntro.red { background: #e23c3c; }
     #teamIntro.blue { background: #2a74e0; }
+    #teamIntro.cold { background: #1f5f8f; font-size: clamp(18px, 4vw, 40px); }
     #teamIntro[hidden] { display: none; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
     .roomHead > div { text-align: left; font-size: 16px; }
@@ -456,6 +461,7 @@
     <div id="effects"></div>
   </div>
   <div id="flash"></div>
+  <div id="cold"></div>
   <div id="touch">
     <div id="rotate">📱 가로로 돌리면 더 넓게 보입니다</div>
     <div id="moveStick" class="stick"><i>🏃</i></div>

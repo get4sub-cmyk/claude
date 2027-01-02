@@ -46,6 +46,10 @@
     #dash b { position: relative; display: block; text-align: center; line-height: 20px; font-size: 12px; text-shadow: 0 1px 2px #000; }
     #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background-size: 100% 100%;
              box-shadow: inset 0 0 60px 14px rgba(200,235,255,.8); }
+    #cold { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px rgba(60,150,255,.95); }
+    #cold.soon { animation: coldBlink 1.4s ease-in-out infinite; }
+    #cold.on { animation: coldBlink .7s ease-in-out infinite; }
+    @keyframes coldBlink { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
     #hud, #status { z-index: 1; }
     #itemBox { position: fixed; right: 12px; top: 165px; z-index: 1; width: 220px; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; pointer-events: none; }
     body.touch #itemBox { width: 160px; top: 125px; }
@@ -213,6 +217,7 @@
       padding: 12px 28px; border-radius: 18px; border: 4px solid #fff; color: #fff; font-size: clamp(24px, 5vw, 46px); font-weight: 900; }
     #teamIntro.red { background: #e23c3c; }
     #teamIntro.blue { background: #2a74e0; }
+    #teamIntro.cold { background: #1f5f8f; font-size: clamp(18px, 4vw, 40px); }
     #teamIntro[hidden] { display: none; }
     .roomHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
     .roomHead > div { text-align: left; font-size: 16px; }
@@ -456,6 +461,7 @@
     <div id="effects"></div>
   </div>
   <div id="flash"></div>
+  <div id="cold"></div>
   <div id="touch">
     <div id="rotate">📱 가로로 돌리면 더 넓게 보입니다</div>
     <div id="moveStick" class="stick"><i>🏃</i></div>
@@ -556,6 +562,7 @@ const CONFIG = {
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 60 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
+  cold: { after: 180, warn: 30, every: 5, damage: 20, floors: [1, 4] },   // 한파: 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },
@@ -4262,7 +4269,7 @@ function createBot(nav, colliders) {
   reset();
 
   // 반환: 이동 방향(x, z), 점프 여부, 던질 곳(없으면 null)
-  function update(dt, me, foe, want) {                     // want: 주우러 갈 아이템 자리
+  function update(dt, me, foe, want, flee = false) {       // want: 주우러 갈 아이템 자리, flee: 한파를 피해 want로 간다
     const out = { x: 0, z: 0, jump: false, target: null };
     if (s.wait > 0) { s.wait -= dt; return out; }
     const distance = Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z);
@@ -4276,7 +4283,7 @@ function createBot(nav, colliders) {
       s.think = cfg.think;
       s.visible = Math.abs(foe.pos.y - me.pos.y) < 3 && canSee(me.pos, foe.pos, colliders);
       if (s.visible && distance < cfg.sight) s.seen = cfg.memory;
-      if (want && !(s.visible && distance < cfg.keepNear)) { // 가까이에 상대가 없으면 아이템부터
+      if (want && (flee || !(s.visible && distance < cfg.keepNear))) { // 가까이에 상대가 없으면 아이템부터
         s.goal = null;
         s.path = nav.findPath(me.pos, want);
       } else if (s.seen > 0) {                              // 추적
@@ -4293,7 +4300,7 @@ function createBot(nav, colliders) {
       }
     }
 
-    if (s.seen > 0 && s.visible && distance < (want ? cfg.keepNear : cfg.keepNear + 2)) {        // 보이고 가까우면 좌우로 움직이며 견제
+    if (!flee && s.seen > 0 && s.visible && distance < (want ? cfg.keepNear : cfg.keepNear + 2)) {        // 보이고 가까우면 좌우로 움직이며 견제
       s.sideTime -= dt;
       if (s.sideTime <= 0) { s.side = -s.side; s.sideTime = 0.6 + Math.random(); }
       const ux = (foe.pos.x - me.pos.x) / (distance || 1), uz = (foe.pos.z - me.pos.z) / (distance || 1);
@@ -5646,6 +5653,7 @@ const ice = createIce(scene, (ch) => {
 let shake = 0;
 let flash = 0;
 const flashScreen = document.getElementById('flash');
+const coldScreen = document.getElementById('cold');
 const popups = [];
 
 // 화면 가장자리에 낄 서리 무늬를 한 번 그려 둔다.
@@ -5701,6 +5709,9 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     shake = Math.max(shake, mine ? 0.35 : 0.15 * volumeAt(at));
     if (mine) flash = 1;
     popup(mine ? 'popup mine' : 'popup', `-${extra || CONFIG.combat.damage}`, x, y, z);
+  } else if (kind === 'cold' && f) {
+    if (mine) { audio.play('hurt', 0.6); flash = Math.max(flash, 0.6); }
+    popup(mine ? 'popup mine' : 'popup', `❄️ -${CONFIG.cold.damage}`, x, y, z);
   } else if (kind === 'full') {
     if (mine) popup('popup note', '체력이 가득해요', x, y, z);
   } else if (kind === 'nowall') {
@@ -6047,6 +6058,33 @@ function nearestFoe(f) {
 }
 
 const idle = { x: 0, z: 0, jump: false, item: false, hold: false, target: null };
+// 한파: 정해진 시간이 지나면 1층·4층에 머무는 동안 체력이 닳는다.
+const elapsed = () => CONFIG.matchTime - timeLeft;
+const coldFloor = (y) => CONFIG.cold.floors.includes(levelOf(y));         // levelOf 는 1층이 1
+function applyCold(dt) {
+  if (elapsed() < CONFIG.cold.after) return;
+  fighters.forEach((f, i) => {
+    const { ch } = f;
+    if (ch.hp <= 0 || !coldFloor(ch.pos.y)) return;
+    ch.cold = (ch.cold || 0) + dt / CONFIG.gameSpeed;       // 잠깐 나갔다 와도 머문 시간은 이어서 센다
+    if (ch.cold < CONFIG.cold.every) return;
+    ch.cold -= CONFIG.cold.every;
+    ch.hp = Math.max(0, ch.hp - CONFIG.cold.damage);
+    if (ch.hp <= 0) f.stats.diedAt = elapsed();             // 맞은 횟수·얼린 횟수에는 넣지 않는다
+    effect('cold', i, ch.pos.x, ch.pos.y, ch.pos.z);
+  });
+}
+// 봇은 예고가 뜨면 2~3층으로 피하고, 상대가 추운 층에 있어도 따라가지 않는다.
+let refugeSpots = null;
+function refuge(f) {
+  const { pos } = f.ch;
+  if (f.safe && Math.hypot(f.safe.x - pos.x, f.safe.z - pos.z) > 1.5) return f.safe;
+  refugeSpots ||= nav.reachable(CONFIG.spawn).filter((p) => !coldFloor(p.y));
+  const y = floors[levelOf(pos.y) <= 2 ? 1 : 2].baseY;
+  const spots = refugeSpots.filter((p) => Math.abs(p.y - y) < 0.1);
+  return (f.safe = spots[Math.floor(Math.random() * spots.length)]);
+}
+
 function orderFor(f, dt) {
   if (f.kind === 'local') {
     return { ...moveInput(), jump: jumpQueued, item: itemQueued, hold: holding || stickHolds, target: clicked && aim ? aim.point : null };
@@ -6062,7 +6100,8 @@ function orderFor(f, dt) {
   }
   const foe = !winner && f.ch.stun <= 0 && f.ch.hp > 0 && nearestFoe(f);
   if (!foe) return idle;
-  const order = { ...f.bot.update(dt, f.ch, foe.ch, botWants(f)), item: botUses(f, foe, dt) };
+  const flee = elapsed() >= CONFIG.cold.after - CONFIG.cold.warn && (coldFloor(f.ch.pos.y) || coldFloor(foe.ch.pos.y));
+  const order = { ...f.bot.update(dt, f.ch, foe.ch, flee ? refuge(f) : botWants(f), flee), item: botUses(f, foe, dt) };
   order.hold = botGathers(f, foe, dt);
   if (order.hold) order.target = null;                       // 눈을 모으는 동안은 던지지 않는다
   return order;
@@ -6125,6 +6164,7 @@ function update(dt) {
   gimmicks.update(dt, characters, combat.balls);
   if (!winner) pickups.update(dt / CONFIG.gameSpeed, fighters, itemEvent);
   combat.update(dt, colliders, winner ? [] : characters);
+  if (!winner) applyCold(dt);
   freezeFallen();
   for (const { ch } of fighters) {                          // 팀전: 얼음 시간이 지나면 탈락
     if (!teamMode || !ch.frozen || ch.dead) continue;
@@ -6321,6 +6361,7 @@ function buildFighters(list, myIndex) {
   board = null;
   saveNote = '';
   kitNoticed = false;
+  coldStage = 0;
   matchNumber += 1;
   events = [];
   Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
@@ -6476,6 +6517,22 @@ function updateItemBox({ item, ch }) {                      // 아이템 칸과 
     .filter(([key]) => ch.fx[key] > 0).map(([key, name]) => `${name} ${Math.ceil(ch.fx[key])}초`)].filter(Boolean).join(' · '));
 }
 
+let coldStage = 0;                                          // 0: 평소, 1: 예고함, 2: 한파 시작을 알림
+function noticeCold() {                                     // 방장·학생 공통
+  const { after, warn } = CONFIG.cold;
+  const stage = elapsed() >= after ? 2 : elapsed() >= after - warn ? 1 : 0;
+  const here = stage > 0 && !winner && !!me && me.ch.hp > 0 && coldFloor(me.ch.pos.y);
+  coldScreen.className = here ? (stage === 2 ? 'on' : 'soon') : '';
+  if (stage <= coldStage || winner) return;
+  coldStage = stage;
+  const intro = document.getElementById('teamIntro');
+  clearTimeout(introTimer);
+  intro.className = 'cold';
+  intro.textContent = stage === 1 ? `❄️ ${warn}초 뒤 1층·4층이 추워져요!` : '❄️ 1층·4층 한파! 2~3층으로 가세요';
+  intro.hidden = false;
+  introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
+}
+
 function updateHud() {
   const shown = watched;
   const { ch, weapon, dash } = shown;
@@ -6514,6 +6571,7 @@ function updateHud() {
     f.bar.lastChild.firstChild.style.width = `${(f.ch.hp / CONFIG.combat.maxHp) * 100}%`;
   }
   noticeKits();
+  noticeCold();
   const seconds = Math.ceil(timeLeft);
   setText(timerText, `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
   timerText.classList.toggle('hurry', seconds <= 30);
