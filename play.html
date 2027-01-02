@@ -54,12 +54,15 @@
     #itemBox { position: fixed; right: 12px; top: 165px; z-index: 1; width: 220px; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; pointer-events: none; }
     body.touch #itemBox { width: 160px; top: 125px; }
     body.touch.solo #itemBox { top: 190px; }
-    #item { display: flex; align-items: center; gap: 8px; }
-    #itemIcon { flex: none; width: 62px; height: 62px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 42px; line-height: 1; }
-    #item.full #itemIcon { border: 3px solid #ffd45c; background: #fff; box-shadow: 0 0 12px #ffd45c; }
-    body.touch #itemIcon { width: 48px; height: 48px; font-size: 32px; }
-    #item b, #item small { display: block; }
-    #item small { font-size: 11px; color: #bfeaff; }
+    #items { display: grid; gap: 6px; }
+    .slot { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; pointer-events: auto; touch-action: none; cursor: pointer; }
+    .slot kbd { position: absolute; left: -2px; top: -2px; z-index: 1; min-width: 17px; border-radius: 6px; background: #17324d; border: 1px solid #fff; color: #fff; font: bold 12px sans-serif; text-align: center; }
+    .slot .icon { flex: none; width: 48px; height: 48px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 32px; line-height: 1; }
+    .slot.full .icon { border: 3px solid #ffd45c; background: #fff; box-shadow: 0 0 10px #ffd45c; }
+    .slot b, .slot small { display: block; }
+    .slot small { font-size: 11px; color: #bfeaff; }
+    body.touch .slot .icon { width: 40px; height: 40px; font-size: 26px; }
+    body.touch .slot small, body.touch .slot kbd { display: none; }
     #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
     #effects:empty { display: none; }
     .popup { position: fixed; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
@@ -295,7 +298,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · T 아이템 · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · 1·2 아이템(T: 1번) · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5fd0"/><stop offset=".4" stop-color="#2f9bf0"/><stop offset=".65" stop-color="#a6e4ff"/></linearGradient>
@@ -457,7 +460,10 @@
     <div id="dash" class="ready"><i id="dashFill"></i><b id="dashText">대시 준비 (Shift)</b></div>
   </div>
   <div id="itemBox">
-    <div id="item"><span id="itemIcon"></span><div><b id="itemName">아이템 없음</b><small id="itemTip">교실에서 주워요</small></div></div>
+    <div id="items">
+      <button class="slot" data-press="slot1"><kbd>1</kbd><span class="icon"></span><span><b>빈 칸</b><small>교실에서 주워요</small></span></button>
+      <button class="slot" data-press="slot2"><kbd>2</kbd><span class="icon"></span><span><b>빈 칸</b><small>교실에서 주워요</small></span></button>
+    </div>
     <div id="effects"></div>
   </div>
   <div id="flash"></div>
@@ -556,7 +562,7 @@ const CONFIG = {
     size: 1.4, radius: 0.7, over: 1.15,                      // 그림 배율, 맞는 크기, 이 높이까지의 사물은 뚫고 간다
   },
   pickup: {                                                  // 교실 아이템(시간은 초)
-    every: 30, most: 3, grab: 0.9, trapReach: 0.8, trapTime: 60,
+    every: 30, most: 3, hold: 2, grab: 0.9, trapReach: 0.8, trapTime: 60,
     wall: 10, wallLong: 2.4, wallThick: 0.5, wallHigh: 1.4, wallGap: 1.1, power: 3, powerBoost: 2,
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
@@ -4608,7 +4614,7 @@ function createPickups(scene, spots, solids, centers = []) {
 
   const near = (ch, o, reach) => Math.hypot(ch.pos.x - o.x, ch.pos.z - o.z) < reach && Math.abs(ch.pos.y - o.y) < 0.8;
 
-  // fighters: { ch, item }, dt: 실제 시간(초). onEvent(kind, fighter)
+  // fighters: { ch, items }, dt: 실제 시간(초). onEvent(kind, fighter)
   function update(dt, fighters, onEvent) {
     clock -= dt;
     if (clock <= 0) { spawn(); clock += cfg.every; }
@@ -4619,11 +4625,11 @@ function createPickups(scene, spots, solids, centers = []) {
       const { ch } = f;
       for (const key of Object.keys(ch.fx)) ch.fx[key] = Math.max(0, ch.fx[key] - dt);
       if (ch.hp <= 0) continue;
-      if (!f.item) {                                        // 가진 것이 없을 때만 줍는다
+      if (f.items.length < cfg.hold) {                      // 두 칸이 다 차면 써야 또 줍는다
         const i = boxes.findIndex((b) => near(ch, b, cfg.grab));
         if (i >= 0) {
-          f.item = boxes[i].kind;
-          f.itemAge = 0;
+          if (!f.items.length) f.itemAge = 0;
+          f.items.push(boxes[i].kind);
           removeAt(boxes, i);
           onEvent('pickup', f);
         }
@@ -4650,9 +4656,9 @@ function createPickups(scene, spots, solids, centers = []) {
     }
   }
 
-  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
-  function use(f, ground, onEvent, others = []) {
-    const { ch, item } = f;
+  // slot 번째 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
+  function use(f, ground, onEvent, others = [], slot = 0) {
+    const { ch } = f, item = f.items[slot];
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
     if (item === 'kit') {                                  // 살릴 팀원이 없어도 아이템은 없어진다
       const far = (o) => Math.hypot(o.pos.x - ch.pos.x, o.pos.z - ch.pos.z);
@@ -4670,7 +4676,7 @@ function createPickups(scene, spots, solids, centers = []) {
       addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
     } else if (item === 'power') ch.power = cfg.power;
     else ch.fx[item] = cfg[item];
-    f.item = null;
+    f.items.splice(slot, 1);
     onEvent('use', f, item);
   }
 
@@ -5694,7 +5700,7 @@ const friend = (a, b) => teamMode && a.ch.team === b.ch.team;
 let outAge = 0;                // 탈락한 뒤 지난 시간
 let events = [];               // 학생에게 보낼 효과
 let sendClock = 0;
-const sent = { j: 0, d: 0, t: 0, i: 0, h: 0, point: null };          // 학생이 누른 횟수
+const sent = { j: 0, d: 0, t: 0, i: 0, s: 0, h: 0, point: null };          // 학생이 누른 횟수
 const audio = createAudio();
 const volumeAt = (pos) => (watched ? Math.max(0, 1 - Math.hypot(pos.x - watched.ch.pos.x, (pos.y - watched.ch.pos.y) * 2, pos.z - watched.ch.pos.z) / 22) : 0);
 const ice = createIce(scene, (ch) => {
@@ -5848,7 +5854,7 @@ scene.add(aimRing);
 
 const keys = new Set();
 let jumpQueued = false;
-let itemQueued = false;                                    // T키나 아이템 단추
+let itemQueued = 0;                                        // 쓸 아이템 칸(1·2), 0이면 안 씀
 let clicked = false;
 let holding = false;                                       // 탄창이 가득할 때 누른 채(손을 떼면 던진다)
 let paused = false;
@@ -5865,7 +5871,7 @@ function setPaused(value) {
   paused = value;
   pauseScreen.style.display = paused ? 'grid' : 'none';
   jumpQueued = false;
-  itemQueued = false;
+  itemQueued = 0;
   clicked = false;
   holding = false;
 }
@@ -5896,7 +5902,8 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
     if (e.code === 'KeyB' && !paused) moveDummy();
   }
-  if (e.code === 'KeyT' && !e.repeat && me && !paused) itemQueued = true;
+  const slot = { KeyT: 1, Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2 }[e.code];
+  if (slot && !e.repeat && me && !paused) itemQueued = slot;
   if (e.code.startsWith('Shift') && !e.repeat && me && !paused) {
     if (role === 'guest') sent.d += 1; else startDash(me);
   }
@@ -5955,7 +5962,8 @@ const touch = createTouch({
     if (role === 'solo' && name === 'pause') { setPaused(!paused); return; }
     if (!me || paused) return;
     if (name === 'jump') jumpQueued = true;
-    if (name === 'item') itemQueued = true;
+    if (name === 'item' || name === 'slot1') itemQueued = 1;
+    if (name === 'slot2') itemQueued = 2;
     if (name === 'dash') { if (role === 'guest') sent.d += 1; else startDash(me); }
   },
 });
@@ -6143,7 +6151,7 @@ function orderFor(f, dt) {
   if (f.kind === 'remote') {                                 // 학생이 보낸 조작
     const { input, used } = f;
     if (input.d > used.d) { used.d = input.d; startDash(f); }
-    const order = { x: input.x, z: input.z, jump: input.j > used.j, item: input.i > used.i, hold: !!input.h, target: input.t > used.t ? input.point : null };
+    const order = { x: input.x, z: input.z, jump: input.j > used.j, item: input.i > used.i ? (input.s === 2 ? 2 : 1) : 0, hold: !!input.h, target: input.t > used.t ? input.point : null };
     used.j = input.j;
     used.t = input.t;
     used.i = input.i;
@@ -6160,11 +6168,11 @@ function orderFor(f, dt) {
 
 // 손이 비었으면 같은 층의 가까운 아이템을 주우러 간다.
 function botWants(f) {
-  if (f.item === 'kit') {                                   // 얼음이 된 팀원에게 달려간다
+  if (f.items.includes('kit')) {                            // 얼음이 된 팀원에게 달려간다
     const down = fighters.find((o) => o !== f && friend(o, f) && o.ch.frozen && !o.ch.dead && o.ch.hp <= 0 && Math.abs(o.ch.pos.y - f.ch.pos.y) < 1);
-    return down ? down.ch.pos : null;
+    if (down) return down.ch.pos;
   }
-  if (f.item) return null;
+  if (f.items.length >= CONFIG.pickup.hold) return null;
   const { pos } = f.ch;
   const far = (b) => Math.hypot(b.x - pos.x, b.z - pos.z);
   return pickups.boxes.filter((b) => Math.abs(b.y - pos.y) < 1 && far(b) < CONFIG.bot.itemSight).sort((a, b) => far(a) - far(b))[0] || null;
@@ -6180,27 +6188,33 @@ function botGathers(f, foe, dt) {
   return f.gathering > 0;
 }
 
-// 봇은 잠깐 들고 있다가, 쓸모 있을 때 쓴다.
+// 봇은 잠깐 들고 있다가, 쓸모 있을 때 쓴다. 돌려주는 값은 쓸 칸(1·2), 0이면 안 씀.
 function botUses(f, foe, dt) {
-  if (!f.item) return false;
-  if (f.item === 'kit') return revivable(f.ch, fighters.map((o) => o.ch)).length > 0;
+  if (!f.items.length) return 0;
   f.itemAge += dt;
-  if (f.itemAge < 3) return false;
-  if (f.item === 'heal') return f.ch.hp <= 60;
-  if (f.item === 'power' && f.ch.power > 0) return false;
   const gap = Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z);
-  return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall'].includes(f.item) ? 5 : 8);
+  const useful = (item) => {
+    if (item === 'kit') return revivable(f.ch, fighters.map((o) => o.ch)).length > 0;
+    if (f.itemAge < 3) return false;
+    if (item === 'heal') return f.ch.hp <= 60;
+    if (item === 'power' && f.ch.power > 0) return false;
+    return Math.abs(foe.ch.pos.y - f.ch.pos.y) < 1 && gap < (['banana', 'glue', 'wall'].includes(item) ? 5 : 8);
+  };
+  const slot = f.items.findIndex(useful);
+  if (slot < 0) return 0;
+  if (f.items[slot] !== 'kit') f.itemAge = 0;                // 다음 것은 조금 뒤에
+  return slot + 1;
 }
 
 function update(dt) {
   const orders = fighters.map((f) => orderFor(f, dt));
   clicked = false;
   jumpQueued = false;
-  itemQueued = false;
+  itemQueued = 0;
   const characters = fighters.map((f) => f.ch);
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
-    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent, characters);
+    if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent, characters, order.item - 1);
     gather(f, order.hold && !winner, dt);
     if (order.target) startThrow(f, order.target);          // 던지기를 먼저 정해야 같은 순간에 멈춘다
     f.dash.left = Math.max(0, f.dash.left - dt / CONFIG.gameSpeed);
@@ -6280,7 +6294,7 @@ function receiveInput(id, data) {
   const f = fighters.find((o) => o.id === id);
   if (!f || f.kind !== 'remote' || data.type !== 'input') return;
   const p = data.point;
-  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0, h: data.h | 0,
+  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0, s: data.s | 0, h: data.h | 0,
     point: p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null });
 }
 
@@ -6290,7 +6304,7 @@ const snapshot = () => ({
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
-  h: fighters.map((f) => f.item),                          // 가진 아이템
+  h: fighters.map((f) => f.items),                         // 가진 아이템
   p: pickups.snapshot(),
   b: combat.balls.map(({ mesh, style }) => [...[mesh.position.x, mesh.position.y, mesh.position.z].map(round2), BALL_STYLES.indexOf(style)]),
   g: gimmicks.snapshot(),
@@ -6309,7 +6323,7 @@ function receiveState(data) {
     f.ch.power = power;
     Object.assign(f.ch, { giant: !!giant, charge });
     Object.assign(f.ch.fx, { shield, range, speed, slow });
-    f.item = data.h[i];
+    f.items = data.h[i];
     f.goal.set(x, y, z);
     if (f.goal.distanceTo(f.ch.pos) > 3) f.ch.pos.copy(f.goal);
     f.ch.vel.set(vx, 0, vz);
@@ -6335,8 +6349,9 @@ function receiveState(data) {
 function guestStep(dt) {
   if (jumpQueued) sent.j += 1;
   if (clicked && aim) { sent.t += 1; sent.point = aim.point; }
-  if (itemQueued) sent.i += 1;
-  clicked = jumpQueued = itemQueued = false;
+  if (itemQueued) { sent.i += 1; sent.s = itemQueued; }
+  clicked = jumpQueued = false;
+  itemQueued = 0;
   sendClock += dt;
   if (sendClock >= 1 / 30) {
     sendClock = 0;
@@ -6401,9 +6416,9 @@ function buildFighters(list, myIndex, mode = 'solo') {
       bar.append(label, gauge);
       document.getElementById('bars').appendChild(bar);
     }
-    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0, gathering: 0,
+    return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], itemAge: 0, giantGuard: 0, gathering: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, saves: 0, diedAt: null },
-      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
+      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, s: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
   });
   me = fighters[myIndex] || null;
@@ -6417,7 +6432,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
   matchNumber += 1;
   events = [];
   Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
-  itemQueued = false;
+  itemQueued = 0;
   holding = stickCharge = stickHolds = stickMade = stickDown = false;
   pickups.reset(teamMode);
   combat.clear();
@@ -6554,15 +6569,17 @@ const dashBox = document.getElementById('dash');
 const dashFill = document.getElementById('dashFill');
 const dashText = document.getElementById('dashText');
 
-const itemBox = document.getElementById('item');
+const slotButtons = [...document.querySelectorAll('#items .slot')];
 const effectText = document.getElementById('effects');
-function updateItemBox({ item, ch }) {                      // 아이템 칸과 걸려 있는 효과
-  const power = POWERS[item];
-  setText(document.getElementById('itemIcon'), power ? power.icon : '');
-  setText(document.getElementById('itemName'), power ? `${power.name}${touch.enabled ? '' : ' (T)'}` : '아이템 없음');
-  setText(document.getElementById('itemTip'), power ? power.tip : '교실에서 주워요');
-  itemBox.classList.toggle('full', !!power);
-  document.getElementById('itemButton').textContent = power ? power.icon : '템';
+function updateItemBox({ items, ch }) {                     // 아이템 두 칸과 걸려 있는 효과
+  slotButtons.forEach((button, i) => {
+    const power = POWERS[items[i]];
+    setText(button.querySelector('.icon'), power ? power.icon : '');
+    setText(button.querySelector('b'), power ? power.name : '빈 칸');
+    setText(button.querySelector('small'), power ? power.tip : '교실에서 주워요');
+    button.classList.toggle('full', !!power);
+  });
+  document.getElementById('itemButton').textContent = POWERS[items[0]]?.icon || '템';
   const snow = ch.giant ? '⛄ 거대 눈덩이! ' + (touch.enabled ? '❄️로 굴리기' : '클릭해서 굴리기')
     : ch.charge > CONFIG.giant.show ? `⛄ 눈 모으는 중 ${Math.round((ch.charge / CONFIG.giant.charge) * 100)}%` : '';
   setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 빠름', slow: '🍯 끈적' })

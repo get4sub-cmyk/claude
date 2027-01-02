@@ -217,7 +217,7 @@ export function createPickups(scene, spots, solids, centers = []) {
 
   const near = (ch, o, reach) => Math.hypot(ch.pos.x - o.x, ch.pos.z - o.z) < reach && Math.abs(ch.pos.y - o.y) < 0.8;
 
-  // fighters: { ch, item }, dt: 실제 시간(초). onEvent(kind, fighter)
+  // fighters: { ch, items }, dt: 실제 시간(초). onEvent(kind, fighter)
   function update(dt, fighters, onEvent) {
     clock -= dt;
     if (clock <= 0) { spawn(); clock += cfg.every; }
@@ -228,11 +228,11 @@ export function createPickups(scene, spots, solids, centers = []) {
       const { ch } = f;
       for (const key of Object.keys(ch.fx)) ch.fx[key] = Math.max(0, ch.fx[key] - dt);
       if (ch.hp <= 0) continue;
-      if (!f.item) {                                        // 가진 것이 없을 때만 줍는다
+      if (f.items.length < cfg.hold) {                      // 두 칸이 다 차면 써야 또 줍는다
         const i = boxes.findIndex((b) => near(ch, b, cfg.grab));
         if (i >= 0) {
-          f.item = boxes[i].kind;
-          f.itemAge = 0;
+          if (!f.items.length) f.itemAge = 0;
+          f.items.push(boxes[i].kind);
           removeAt(boxes, i);
           onEvent('pickup', f);
         }
@@ -259,9 +259,9 @@ export function createPickups(scene, spots, solids, centers = []) {
     }
   }
 
-  // 가진 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
-  function use(f, ground, onEvent, others = []) {
-    const { ch, item } = f;
+  // slot 번째 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
+  function use(f, ground, onEvent, others = [], slot = 0) {
+    const { ch } = f, item = f.items[slot];
     if (!item || ch.hp <= 0 || ch.stun > 0) return;
     if (item === 'kit') {                                  // 살릴 팀원이 없어도 아이템은 없어진다
       const far = (o) => Math.hypot(o.pos.x - ch.pos.x, o.pos.z - ch.pos.z);
@@ -279,7 +279,7 @@ export function createPickups(scene, spots, solids, centers = []) {
       addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
     } else if (item === 'power') ch.power = cfg.power;
     else ch.fx[item] = cfg[item];
-    f.item = null;
+    f.items.splice(slot, 1);
     onEvent('use', f, item);
   }
 

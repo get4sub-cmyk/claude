@@ -54,12 +54,15 @@
     #itemBox { position: fixed; right: 12px; top: 165px; z-index: 1; width: 220px; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; pointer-events: none; }
     body.touch #itemBox { width: 160px; top: 125px; }
     body.touch.solo #itemBox { top: 190px; }
-    #item { display: flex; align-items: center; gap: 8px; }
-    #itemIcon { flex: none; width: 62px; height: 62px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 42px; line-height: 1; }
-    #item.full #itemIcon { border: 3px solid #ffd45c; background: #fff; box-shadow: 0 0 12px #ffd45c; }
-    body.touch #itemIcon { width: 48px; height: 48px; font-size: 32px; }
-    #item b, #item small { display: block; }
-    #item small { font-size: 11px; color: #bfeaff; }
+    #items { display: grid; gap: 6px; }
+    .slot { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; pointer-events: auto; touch-action: none; cursor: pointer; }
+    .slot kbd { position: absolute; left: -2px; top: -2px; z-index: 1; min-width: 17px; border-radius: 6px; background: #17324d; border: 1px solid #fff; color: #fff; font: bold 12px sans-serif; text-align: center; }
+    .slot .icon { flex: none; width: 48px; height: 48px; border-radius: 12px; border: 2px dashed #888; display: grid; place-items: center; font-size: 32px; line-height: 1; }
+    .slot.full .icon { border: 3px solid #ffd45c; background: #fff; box-shadow: 0 0 10px #ffd45c; }
+    .slot b, .slot small { display: block; }
+    .slot small { font-size: 11px; color: #bfeaff; }
+    body.touch .slot .icon { width: 40px; height: 40px; font-size: 26px; }
+    body.touch .slot small, body.touch .slot kbd { display: none; }
     #effects { margin-top: 4px; font-weight: bold; color: #ffd45c; }
     #effects:empty { display: none; }
     .popup { position: fixed; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; font-weight: bold; font-size: 24px;
@@ -295,7 +298,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · T 아이템 · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시 · 1·2 아이템(T: 1번) · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5fd0"/><stop offset=".4" stop-color="#2f9bf0"/><stop offset=".65" stop-color="#a6e4ff"/></linearGradient>
@@ -457,7 +460,10 @@
     <div id="dash" class="ready"><i id="dashFill"></i><b id="dashText">대시 준비 (Shift)</b></div>
   </div>
   <div id="itemBox">
-    <div id="item"><span id="itemIcon"></span><div><b id="itemName">아이템 없음</b><small id="itemTip">교실에서 주워요</small></div></div>
+    <div id="items">
+      <button class="slot" data-press="slot1"><kbd>1</kbd><span class="icon"></span><span><b>빈 칸</b><small>교실에서 주워요</small></span></button>
+      <button class="slot" data-press="slot2"><kbd>2</kbd><span class="icon"></span><span><b>빈 칸</b><small>교실에서 주워요</small></span></button>
+    </div>
     <div id="effects"></div>
   </div>
   <div id="flash"></div>
