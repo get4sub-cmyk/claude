@@ -1355,3 +1355,6 @@ insert into public.shop_items (id, slot, name, price, sort, need_award, need_cou
  ('glove_penguin','glove','펭귄 날개 장갑',60,1311,'rescue',3),
  ('glove_polar','glove','북극곰 발 장갑',60,1312,'rescue',3)
 on conflict (id) do nothing;
+
+-- ===== 23차: 눈덩이·이름표 꾸미기 값은 150덩이 (2027-01-02 적용) =====
+update public.shop_items set price = 150 where slot in ('ball', 'name');
