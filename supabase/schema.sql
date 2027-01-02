@@ -1837,3 +1837,14 @@ insert into public.shop_items (id, slot, name, price, sort) values
  ('ice_gift','ice','선물 상자 얼음',200,1403),
  ('ice_bar','ice','아이스바 얼음',200,1404)
 on conflict (id) do nothing;
+
+-- 39. 멸망전('doom') 모드. 덩이는 팀전과 같다(클라이언트가 mode 'team'으로 보낸다)
+alter table public.rooms drop constraint rooms_mode_check;
+alter table public.rooms add constraint rooms_mode_check check (mode in ('solo', 'team', 'king', 'escape', 'doom'));
+
+create or replace function public.host_set_mode(p_code text, p_host uuid, p_mode text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_host(p_code, p_host);
+  if p_mode is null or p_mode not in ('solo', 'team', 'king', 'escape', 'doom') then raise exception '알 수 없는 게임 모드입니다.'; end if;
+  update public.rooms set mode = p_mode where code = p_code and status = 'lobby';
+end $$;

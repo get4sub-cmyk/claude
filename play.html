@@ -318,6 +318,12 @@
     .pad[data-press=jump] { right: 220px; bottom: 30px; }
     .pad[data-press=dash] { right: 196px; bottom: 124px; background: rgba(242,169,59,.8); }
     .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 40px; }
+    body:not(.doom) #skillKeys { display: none; }
+    body.player.doom .pad[data-press=skill] { display: grid; }
+    .pad[data-press=skill] { right: 60px; bottom: 218px; background: rgba(110,90,210,.9); font-size: 34px; }
+    #skillBox { margin-top: 8px; border-radius: 10px; background: #333; color: #c9d2e3; font-size: 12px; font-weight: bold; line-height: 24px; text-align: center; white-space: nowrap; }
+    #skillBox.ready { background: #ffd45c; color: #222; }
+    #skillBox[hidden] { display: none; }
     .pad[data-press=pause], .pad[data-press=restart] { top: 12px; width: 52px; height: 52px; font-size: 22px; }
     body.solo .pad[data-press=pause], body.solo .pad[data-press=restart] { display: grid; }
     .pad[data-press=restart] { right: 12px; } .pad[data-press=pause] { right: 76px; }
@@ -332,7 +338,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시<span id="itemKeys"> · 1·2 아이템(T: 1번)</span> · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시<span id="skillKeys"> · R 스킬</span><span id="itemKeys"> · 1·2 아이템(T: 1번)</span> · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5fd0"/><stop offset=".4" stop-color="#2f9bf0"/><stop offset=".65" stop-color="#a6e4ff"/></linearGradient>
@@ -430,7 +436,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
-        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><button data-mode="escape">🔑 탈출전</button><span id="modeHint"></span></div>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><button data-mode="escape">🔑 탈출전</button><button data-mode="doom">💥 멸망전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
@@ -495,6 +501,7 @@
     <div class="gauge"><i id="hpTrail"></i><i id="hpFill"></i></div>
     <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
     <div id="dash" class="ready"><i id="dashFill"></i><b id="dashText">대시 준비 (Shift)</b></div>
+    <div id="skillBox" hidden></div>
   </div>
   <div id="itemBox">
     <div id="items">
@@ -512,6 +519,7 @@
     <button class="pad" data-press="jump">점프</button>
     <button class="pad" data-press="dash">대시</button>
     <button class="pad" data-press="item" id="itemButton">템</button>
+    <button class="pad" data-press="skill" id="skillButton">R</button>
     <button class="pad" data-press="pause">⏸</button>
     <button class="pad" data-press="restart">↻</button>
   </div>
@@ -607,6 +615,8 @@ const CONFIG = {
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
   king: { down: 1, respawn: 20, safe: 2 },   // 세력전: 얼음(초) 뒤 사망, 부활까지(초), 부활 직후 무적(초)
   escape: { down: 1, respawn: 60, safe: 2, lockReach: 2.5, door: { x: -4, z: 22 } },   // 탈출전: 부활까지 60초, 자물쇠에 열쇠를 쓸 수 있는 거리(m), 1층 출입문
+  doom: { down: 1, heal: 20, wallTime: 30, wallGiant: 2.5,   // 멸망전: 얼음(초) 뒤 탈락, 일반인 회복량, 눈벽 유지(초), 거대 눈덩이 한 번이 치는 횟수(2번이면 깨짐)
+    cooldown: { tank: 30, healer: 30, assassin: 60, normal: 30 } },   // R 스킬을 다시 쓰기까지(초)
   cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
@@ -677,6 +687,80 @@ const CONFIG = {
     boardFrame: 0x9b6b43,
   },
 };
+// 멸망전: 역할과 R 스킬, 발밑 역할 마커
+
+const JOBS = {
+  tank:     { icon: '🛡️', name: '탱커',   skill: '눈벽 세우기',  tip: '눈덩이 5번, 거대 눈덩이 2번에 깨지고 30초 뒤 녹아요' },
+  healer:   { icon: '❤️', name: '힐러',   skill: '우리 팀 회복', tip: '우리 팀 모두의 체력을 가득 채워요' },
+  assassin: { icon: '🧊', name: '암살자', skill: '얼음 큐브',    tip: '맞으면 바로 얼어요. 눈벽과 건물 벽에는 막혀요' },
+  normal:   { icon: '✚',  name: '일반인', skill: '체력 한 칸',   tip: '내 체력을 20 채워요' },
+};
+const ROLE_MARKS = ['tank', 'healer', 'assassin'];
+
+// 섞은 뒤 나눠 준다. 3명 이하면 일반인 없이 탱커·힐러·암살자 가운데서 겹치지 않게
+function assignJobs(teams, random = Math.random) {
+  const shuffle = (list) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const k = Math.floor(random() * (i + 1));
+      [list[i], list[k]] = [list[k], list[i]];
+    }
+    return list;
+  };
+  const jobs = [];
+  for (const key of new Set(teams)) {
+    const members = shuffle(teams.map((t, i) => (t === key ? i : -1)).filter((i) => i >= 0));
+    const marks = members.length <= ROLE_MARKS.length ? shuffle([...ROLE_MARKS]) : ROLE_MARKS;
+    members.forEach((index, n) => { jobs[index] = marks[n] || 'normal'; });
+  }
+  return jobs;
+}
+
+// 발밑 마커. 일반인은 원래 팀 고리를 쓴다.
+const flat = (outline) => {
+  const shape = new THREE.Shape();
+  outline(shape, 1);
+  const hole = new THREE.Path();
+  outline(hole, 0.66);
+  shape.holes.push(hole);
+  return new THREE.ShapeGeometry(shape, 12).rotateX(-Math.PI / 2);
+};
+const shieldShape = flat((p, s) => {
+  p.moveTo(-0.8 * s, 0.72 * s);
+  p.quadraticCurveTo(0, 0.95 * s, 0.8 * s, 0.72 * s);
+  p.lineTo(0.78 * s, 0);
+  p.quadraticCurveTo(0.6 * s, -0.7 * s, 0, -1.02 * s);
+  p.quadraticCurveTo(-0.6 * s, -0.7 * s, -0.78 * s, 0);
+  p.lineTo(-0.8 * s, 0.72 * s);
+});
+const heartShape = flat((p, s) => {
+  p.moveTo(0, -0.95 * s);
+  p.bezierCurveTo(-1.5 * s, 0.05 * s, -0.75 * s, 1.2 * s, 0, 0.45 * s);
+  p.bezierCurveTo(0.75 * s, 1.2 * s, 1.5 * s, 0.05 * s, 0, -0.95 * s);
+});
+const bar = new THREE.BoxGeometry(1, 1, 1);
+const iceGlass = new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.3, depthWrite: false });
+function cubeMark(paint) {                                   // 정육면체 얼음: 모서리 12개와 옅은 얼음
+  const group = new THREE.Group();
+  const size = 1.15, high = 0.55, edge = 0.07;
+  const add = (w, h, d, x, y, z, material = paint) => {
+    const mesh = new THREE.Mesh(bar, material);
+    mesh.scale.set(w, h, d);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+  };
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    add(size, edge, edge, 0, high / 2 + a * high / 2, b * size / 2);
+    add(edge, edge, size, b * size / 2, high / 2 + a * high / 2, 0);
+    add(edge, high, edge, a * size / 2, high / 2, b * size / 2);
+  }
+  add(size, high, size, 0, high / 2, 0, iceGlass);
+  return group;
+}
+function jobMark(job, paint) {
+  if (job === 'assassin') return cubeMark(paint);
+  const geometry = job === 'tank' ? shieldShape : job === 'healer' ? heartShape : null;
+  return geometry && new THREE.Mesh(geometry, paint);
+}
 // Canvas로 만드는 프로시저럴 텍스처. 면적이 큰 곳에만 쓴다.
 
 const SIZE = 256;
@@ -3878,7 +3962,7 @@ function lump(parent, geometry, material, w, h, d, x, y, z) {
 // style: 꾸미기 이름(없으면 흰 눈), 'power'는 강화 눈덩이
 const BALL_COLORS = { pink: 0xff9ecb, mint: 0x8ff0cf, gold: 0xffd23f, star: 0xfff3a8, heart: 0xffc2d6, power: 0xff5a36 };
 const RAINBOW = [0xff6b6b, 0xffb347, 0xffe35a, 0x7be07b, 0x6fc3f0, 0xb89cff];
-const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power', 'cola', 'burger', 'meteor', 'flame', 'bomb'];
+const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power', 'cola', 'burger', 'meteor', 'flame', 'bomb', 'cube'];
 const tints = {};
 const tint = (color) => tints[color] || (tints[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.45, emissive: color, emissiveIntensity: 0.3 }));
 const marks = {};
@@ -3895,12 +3979,17 @@ function mark(text, color) {                                // 꼬리에 날리�
   g.fillText(text, 32, 36);
   return (marks[key] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false }));
 }
-const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36], cola: ['●', 0xd9a066], burger: ['●', 0xf2b45a], meteor: ['●', 0xff8a2a], flame: ['▲', 0xff5a1f], bomb: ['✦', 0xffd23f] };
+const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36], cola: ['●', 0xd9a066], burger: ['●', 0xf2b45a], meteor: ['●', 0xff8a2a], flame: ['▲', 0xff5a1f], bomb: ['✦', 0xffd23f], cube: ['◆', 0xaee6ff] };
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const rock = new THREE.DodecahedronGeometry(0.5);
+const iceSkin = new THREE.MeshStandardMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.75, roughness: 0.1, metalness: 0.2, emissive: 0x3a7aaa, emissiveIntensity: 0.5 });
 // 눈 모양이 아닌 눈덩이들. 겉모습만 다르고 크기·판정은 같다.
 const SHAPES = {
+  cube(g) {                                                 // 멸망전 암살자의 정육면체 얼음
+    lump(g, cube, iceSkin, 0.56, 0.56, 0.56, 0, 0.02, 0).rotation.set(0.5, 0.7, 0);
+    lump(g, cube, tint(0xeaf8ff), 0.28, 0.28, 0.28, 0, 0.02, 0).rotation.set(-0.3, 0.2, 0.4);
+  },
   cola(g) {                                                 // 콜라색 몸통 + 거품 + 빨대
     lump(g, snowSphere, tint(0x5a2a14), 0.5, 0.46, 0.5, 0, -0.04, 0);
     for (const [x, y, s] of [[0, 0.2, 0.24], [-0.12, 0.16, 0.16], [0.13, 0.17, 0.15]]) lump(g, snowSphere, tint(0xf3e2c4), s, s * 0.7, s, x, y, 0);
@@ -3945,7 +4034,7 @@ function createSnowball(style = '') {
   const eyes = (z) => { for (const s of [-1, 1]) lump(group, snowSphere, snowEye, 0.06, 0.09, 0.05, s * 0.08, 0.03, z); };
   if (SHAPES[style]) {
     SHAPES[style](group);
-    eyes(0.27);
+    if (style !== 'cube') eyes(0.27);
     return group;
   }
   const color = (i) => style === 'rainbow' ? tint(RAINBOW[i]) : BALL_COLORS[style] ? tint(BALL_COLORS[style]) : snowWhite;
@@ -4045,6 +4134,15 @@ function createCombat(scene, onEvent = () => {}) {
     return true;
   }
 
+  // 멸망전 암살자의 얼음 큐브: 맞으면 남은 체력과 상관없이 얼어붙는다
+  function cube(owner, dir) {
+    const mesh = createSnowball('cube');
+    mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
+    mesh.scale.setScalar(1.5);
+    scene.add(mesh);
+    balls.push({ mesh, owner, style: 'cube', age: 0, damage: CONFIG.combat.maxHp, lethal: true, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange });
+  }
+
   const hitsSolid = (p, colliders) => {
     const r = CONFIG.combat.ballRadius;
     const low = (c) => (c.type === 'labTable' ? 0.06 : r);     // 실험대 위의 비커까지 눈이 닿게
@@ -4107,7 +4205,7 @@ function createCombat(scene, onEvent = () => {}) {
       const wall = colliders.find((c) => c.type !== 'slab' && c.type !== 'ramp' &&
         c.max.y > g.y + over && c.min.y < g.y + radius * 2 &&
         x + r > c.min.x && x - r < c.max.x && z + r > c.min.z && z - r < c.max.z);
-      if (wall && wall.type === 'snow') wall.hits += 1;
+      if (wall && wall.type === 'snow') wall.hits += wall.giant || 1;
       if (target || wall || g.left <= 0 || g.y < -5) {
         onEvent('splash', null, p, 40);
         scene.remove(g.mesh);
@@ -4116,9 +4214,9 @@ function createCombat(scene, onEvent = () => {}) {
     }
   }
 
-  function damage(target, dir, owner, amount = CONFIG.combat.damage) {
+  function damage(target, dir, owner, amount = CONFIG.combat.damage, lethal = false) {
     const c = CONFIG.combat;
-    if (target.invulnerable > 0 || target.fx.shield > 0) return;
+    if (!lethal && (target.invulnerable > 0 || target.fx.shield > 0)) return;
     target.hp = Math.max(0, target.hp - amount);
     onEvent('hit', target, target.pos, owner, amount);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
     target.stun = c.stun;
@@ -4142,7 +4240,7 @@ function createCombat(scene, onEvent = () => {}) {
         b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
         const target = characters.find((ch) => ch !== b.owner && !ally(ch, b.owner) && hitsCharacter(b.mesh.position, ch));
-        if (target) damage(target, b.dir, b.owner, b.damage);
+        if (target) damage(target, b.dir, b.owner, b.lethal ? target.hp : b.damage, b.lethal);
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }
       b.age += dt;
@@ -4175,7 +4273,7 @@ function createCombat(scene, onEvent = () => {}) {
       if (!ghosts[i] || ghosts[i].style !== style) {
         if (ghosts[i]) scene.remove(ghosts[i].mesh);
         const mesh = createSnowball(style);
-        mesh.scale.setScalar(style === 'power' ? 1.6 : 1.3);
+        mesh.scale.setScalar(style === 'power' ? 1.6 : style === 'cube' ? 1.5 : 1.3);
         scene.add(mesh);
         ghosts[i] = { mesh, style };
       }
@@ -4210,7 +4308,7 @@ function createCombat(scene, onEvent = () => {}) {
     }
   }
 
-  return { balls, giants, fire, roll, update, clear, showLevel, splash, tick, mirror, mirrorGiants };
+  return { balls, giants, fire, cube, roll, update, clear, showLevel, splash, tick, mirror, mirrorGiants };
 }
 // 8단계 장치: 체육관의 미끄럼 바닥과 농구공, 과학실의 깨지는 비커와 시간제 장판
 
@@ -5019,7 +5117,8 @@ function createPickups(scene, spots, solids, centers = []) {
       const t = traps[i];
       if (!t.solid) continue;
       t.hits = t.solid.hits;
-      if (t.hits >= cfg.wallHits) removeAt(traps, i);
+      if (t.life !== undefined) t.life -= dt;                // 스킬 눈벽은 시간이 지나면 녹는다
+      if (t.hits >= cfg.wallHits || t.life <= 0) removeAt(traps, i);
     }
   }
 
@@ -5027,6 +5126,17 @@ function createPickups(scene, spots, solids, centers = []) {
   function putKey(kind, p) {
     addBox(nextId++, kind, p.x, p.y, p.z);
     boxes[boxes.length - 1].fixed = true;
+  }
+
+  // 멸망전 탱커의 눈벽. 세울 자리가 없으면 false
+  function buildWall(f, ground, others) {
+    const spot = Number.isFinite(ground) && wallSpot(f.ch, ground, others);
+    if (!spot) return false;
+    addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
+    const trap = traps[traps.length - 1];
+    trap.life = CONFIG.doom.wallTime;
+    trap.solid.giant = CONFIG.doom.wallGiant;
+    return true;
   }
 
   // slot 번째 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
@@ -5091,7 +5201,7 @@ function createPickups(scene, spots, solids, centers = []) {
     }
   }
 
-  return { boxes, traps, putKey, reset, update, use, snapshot, apply, draw };
+  return { buildWall, boxes, traps, putKey, reset, update, use, snapshot, apply, draw };
 }
 // 선생님 컴퓨터(방장)와 학생 컴퓨터의 직접 연결(WebRTC). 연결 신호만 Supabase를 거친다.
 const RTC_SETUP = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
@@ -5366,6 +5476,7 @@ function rankPlayers(players, random = Math.random) {
       ...(king ? { king: !!p.king, deaths: p.deaths, draw: winningTeam === '' } : {}),
       ...(winningTeam !== null && !king ? { draw: winningTeam === '' } : {}),
       ...(p.winTeam ? { winTeam: p.winTeam } : {}),
+      ...(p.job ? { job: p.job } : {}),
       points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1)
         : king && !p.winTeam ? KING_POINTS[winningTeam === '' ? 'draw' : p.team === winningTeam ? 'win' : 'lose']
           : p.winTeam ? ESCAPE_POINTS[p.team === winningTeam ? 'win' : 'lose']
@@ -5431,6 +5542,7 @@ function createResults() {
     drawn = signature;
     $('awards').replaceChildren(...AWARDS.filter(([award]) => (award !== '⛑️ 구출상' || rows.some((r) => r.team && r.deaths === undefined))
       && (award !== '⚔️ 제압상' || rows.some((r) => r.king))
+      && (award !== '⛑️ 구출상' || !rows.some((r) => r.job))
       && (!['🔓 탈출상', '🚨 검거상'].includes(award) || rows.some((r) => r.winTeam))).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
@@ -5448,7 +5560,7 @@ function createResults() {
       const tr = document.createElement('tr');
       if (r.id === myId) tr.className = 'me';
       cell(tr, `${r.rank}등`);
-      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.king ? '👑 ' : ''}${r.name}` : r.name);
+      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.king ? '👑 ' : ''}${r.job ? `${JOBS[r.job].icon} ` : ''}${r.name}` : r.name);
       cell(tr, r.alive ? '생존' : '얼음');
       if (king) cell(tr, r.deaths);
       cell(tr, r.kills);
@@ -5904,6 +6016,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     }
     $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.'
       : mode === 'king' ? '상대 팀의 왕을 먼저 쓰러뜨리면 승리! 팀과 왕은 랜덤, 아이템은 없어요.'
+      : mode === 'doom' ? '역할별 R 스킬로 싸워 상대 팀을 모두 얼리면 승리! 팀과 역할은 랜덤, 부활과 아이템은 없어요.'
       : mode === 'escape' ? '레드팀은 열쇠 2개로 1층 출입문을 열면 승리, 블루팀은 4분 동안 지키면 승리! 아이템은 열쇠뿐이에요.' : '';
     $('studentsButton').hidden = !host;
     $('pinButton').hidden = !!host;
@@ -6166,6 +6279,7 @@ let teamMode = false;
 let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 'king'(세력전) | 앞으로 추가할 모드
 const kingMode = () => gameMode === 'king';
 const escapeMode = () => gameMode === 'escape';
+const doomMode = () => gameMode === 'doom';
 const respawnRule = () => (kingMode() ? CONFIG.king : escapeMode() ? CONFIG.escape : null);   // 죽어도 다시 살아나는 모드
 let teamDeaths = { red: 0, blue: 0 };   // 세력전·탈출전: 팀이 죽은 횟수
 const coldOn = () => CONFIG.cold.modes.includes(gameMode);
@@ -6248,6 +6362,12 @@ function effect(kind, i = -1, x = 0, y = 0, z = 0, extra = 0) {
     popup(mine ? 'popup mine' : 'popup', `🧊 -${CONFIG.pickup.ice}`, x, y, z);
   } else if (kind === 'notrap') {
     if (mine) popup('popup note', '함정이 너무 가까워요', x, y, z);
+  } else if (kind === 'healed') {
+    if (mine) audio.play('reload');
+    popup('popup note', '💚 회복!', x, y, z);
+  } else if (kind === 'skill') audio.play('dash', mine ? 1 : volumeAt(at));
+  else if (kind === 'teamfull') {
+    if (mine) popup('popup note', '다친 팀원이 없어요', x, y, z);
   } else if (kind === 'full') {
     if (mine) popup('popup note', '체력이 가득해요', x, y, z);
   } else if (kind === 'nowall') {
@@ -6447,6 +6567,7 @@ scene.add(aimRing);
 const keys = new Set();
 let jumpQueued = false;
 let itemQueued = 0;                                        // 쓸 아이템 칸(1·2), 0이면 안 씀
+let skillQueued = false;
 let clicked = false;
 let holding = false;                                       // 탄창이 가득할 때 누른 채(손을 떼면 던진다)
 let paused = false;
@@ -6494,6 +6615,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
     if (e.code === 'KeyB' && !paused) moveDummy();
   }
+  if (e.code === 'KeyR' && role !== 'solo' && doomMode() && !e.repeat && me && !paused) skillQueued = true;
   const slot = { KeyT: 1, Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2 }[e.code];
   if (slot && !e.repeat && me && !paused) itemQueued = slot;
   if (e.code.startsWith('Shift') && !e.repeat && me && !paused) {
@@ -6554,6 +6676,7 @@ const touch = createTouch({
     if (role === 'solo' && name === 'pause') { setPaused(!paused); return; }
     if (!me || paused) return;
     if (name === 'jump') jumpQueued = true;
+    if (name === 'skill' && doomMode()) skillQueued = true;
     if (name === 'item' || name === 'slot1') itemQueued = 1;
     if (name === 'slot2') itemQueued = 2;
     if (name === 'dash') { if (role === 'guest') sent.d += 1; else startDash(me); }
@@ -6709,6 +6832,57 @@ function nearestFoe(f) {
   return best;
 }
 
+// ---------- 멸망전 R 스킬 ----------
+function useSkill(f, point) {
+  const { ch } = f;
+  if (!doomMode() || winner || ch.hp <= 0 || ch.stun > 0 || f.cool > 0) return;
+  const i = fighters.indexOf(f), { x, y, z } = ch.pos;
+  const note = (kind) => effect(kind, i, x, y, z);
+  if (f.job === 'tank') {
+    if (!pickups.buildWall(f, groundBelow(ch.pos, colliders), fighters.map((o) => o.ch))) { note('nowall'); return; }
+  } else if (f.job === 'healer') {
+    const hurt = fighters.filter((o) => o.ch.team === ch.team && o.ch.hp > 0 && o.ch.hp < CONFIG.combat.maxHp);
+    if (!hurt.length) { note('teamfull'); return; }          // 다친 사람이 없으면 아껴 둔다
+    for (const o of hurt) { o.ch.hp = CONFIG.combat.maxHp; effect('healed', fighters.indexOf(o), o.ch.pos.x, o.ch.pos.y, o.ch.pos.z); }
+  } else if (f.job === 'assassin') {
+    const dir = (point && throwDirection(ch.pos, point)) || { x: Math.sin(ch.facing), y: 0, z: Math.cos(ch.facing) };
+    ch.facing = Math.atan2(dir.x, dir.z);
+    ch.throwing = CONFIG.combat.throwTime;
+    f.pending = null;
+    combat.cube(ch, dir);
+    effect('throw', i, x, y, z);
+  } else {
+    if (ch.hp >= CONFIG.combat.maxHp) { note('full'); return; }
+    ch.hp = Math.min(CONFIG.combat.maxHp, ch.hp + CONFIG.doom.heal);
+    effect('healed', i, x, y, z);
+  }
+  f.cool = CONFIG.doom.cooldown[f.job];
+  note('skill');
+}
+
+// R 스킬이 향할 곳. 태블릿은 가까운 상대, 마우스는 조준 고리
+function skillPoint() {
+  if (!touch.enabled) return aim && { x: aim.point.x, y: aim.point.y, z: aim.point.z };
+  const near = fighters.filter((o) => o !== me && !friend(o, me) && o.ch.hp > 0 && Math.abs(o.ch.pos.y - me.ch.pos.y) < 1.5)
+    .map((o) => ({ o, d: Math.hypot(o.ch.pos.x - me.ch.pos.x, o.ch.pos.z - me.ch.pos.z) }))
+    .filter((v) => v.d < CONFIG.combat.ballRange * 1.2).sort((a, b) => a.d - b.d)[0];
+  return near ? { x: near.o.ch.pos.x, y: near.o.ch.pos.y + CONFIG.combat.chest, z: near.o.ch.pos.z } : null;
+}
+
+// 봇은 쓸모 있을 때 스킬을 쓴다. 돌려주는 값은 { point } 또는 null
+function botSkill(f, foe, dt) {
+  const { ch } = f;
+  if (!doomMode() || f.cool > 0 || !foe) return null;
+  const gap = Math.hypot(foe.ch.pos.x - ch.pos.x, foe.ch.pos.z - ch.pos.z);
+  const level = Math.abs(foe.ch.pos.y - ch.pos.y) < 1;
+  const point = { x: foe.ch.pos.x, y: foe.ch.pos.y + CONFIG.combat.chest, z: foe.ch.pos.z };
+  if (f.job === 'healer') return fighters.some((o) => o.ch.team === ch.team && o.ch.hp > 0 && o.ch.hp <= 60) ? {} : null;
+  if (f.job === 'normal') return ch.hp <= 80 ? {} : null;
+  if (!level || Math.random() > dt) return null;             // 1초에 한 번쯤 생각한다
+  if (f.job === 'tank') return gap > 2.5 && gap < 8 ? {} : null;
+  return gap < CONFIG.combat.ballRange - 1 ? { point } : null;
+}
+
 const idle = { x: 0, z: 0, jump: false, item: false, hold: false, target: null };
 // 한파: 정해진 시간이 지나면 1층·4층에 머무는 동안 체력이 닳는다.
 const elapsed = () => CONFIG.matchTime - timeLeft;
@@ -6739,15 +6913,16 @@ function refuge(f) {
 
 function orderFor(f, dt) {
   if (f.kind === 'local') {
-    return { ...moveInput(), jump: jumpQueued, item: itemQueued, hold: holding || stickHolds, target: clicked && aim ? aim.point : null };
+    return { ...moveInput(), jump: jumpQueued, item: itemQueued, skill: skillQueued ? { point: skillPoint() } : null, hold: holding || stickHolds, target: clicked && aim ? aim.point : null };
   }
   if (f.kind === 'remote') {                                 // 학생이 보낸 조작
     const { input, used } = f;
     if (input.d > used.d) { used.d = input.d; startDash(f); }
-    const order = { x: input.x, z: input.z, jump: input.j > used.j, item: input.i > used.i ? (input.s === 2 ? 2 : 1) : 0, hold: !!input.h, target: input.t > used.t ? input.point : null };
+    const order = { x: input.x, z: input.z, jump: input.j > used.j, skill: input.k > used.k ? { point: input.kp } : null, item: input.i > used.i ? (input.s === 2 ? 2 : 1) : 0, hold: !!input.h, target: input.t > used.t ? input.point : null };
     used.j = input.j;
     used.t = input.t;
     used.i = input.i;
+    used.k = input.k;
     return order;
   }
   const ready = !winner && f.ch.stun <= 0 && f.ch.hp > 0;
@@ -6763,7 +6938,7 @@ function orderFor(f, dt) {
   // 왕 봇은 쫓아다니지 않고 가까이 온 상대만 상대한다
   if (f.king && (Math.abs(foe.ch.pos.y - f.ch.pos.y) > 1 || Math.hypot(foe.ch.pos.x - f.ch.pos.x, foe.ch.pos.z - f.ch.pos.z) > 10)) return idle;
   const flee = coldOn() && elapsed() >= CONFIG.cold.after - CONFIG.cold.warn && (coldFloor(f.ch.pos.y) || coldFloor(foe.ch.pos.y));
-  const order = { ...f.bot.update(dt, f.ch, foe.ch, flee ? refuge(f) : botWants(f), flee), item: botUses(f, foe, dt) };
+  const order = { ...f.bot.update(dt, f.ch, foe.ch, flee ? refuge(f) : botWants(f), flee), item: botUses(f, foe, dt), skill: botSkill(f, foe, dt) };
   order.hold = botGathers(f, foe, dt);
   if (order.hold) order.target = null;                       // 눈을 모으는 동안은 던지지 않는다
   return order;
@@ -6784,7 +6959,7 @@ function botWants(f) {
     const down = fighters.find((o) => o !== f && friend(o, f) && o.ch.frozen && !o.ch.dead && o.ch.hp <= 0 && Math.abs(o.ch.pos.y - f.ch.pos.y) < 1);
     if (down) return down.ch.pos;
   }
-  if (escapeMode() || f.items.length >= CONFIG.pickup.hold) return null;   // 탈출전의 열쇠는 레드 봇만 keyGoal 로 찾는다
+  if (escapeMode() || doomMode() || f.items.length >= CONFIG.pickup.hold) return null;   // 탈출전의 열쇠는 레드 봇만 keyGoal 로 찾는다
   const { pos } = f.ch;
   const far = (b) => Math.hypot(b.x - pos.x, b.z - pos.z);
   return pickups.boxes.filter((b) => Math.abs(b.y - pos.y) < 1 && far(b) < CONFIG.bot.itemSight).sort((a, b) => far(a) - far(b))[0] || null;
@@ -6826,9 +7001,12 @@ function update(dt) {
   clicked = false;
   jumpQueued = false;
   itemQueued = 0;
+  skillQueued = false;
   const characters = fighters.map((f) => f.ch);
   fighters.forEach((f, i) => {
     const order = winner ? idle : orders[i];
+    f.cool = Math.max(0, f.cool - dt / CONFIG.gameSpeed);
+    if (order.skill) useSkill(f, order.skill.point);
     if (order.item) pickups.use(f, groundBelow(f.ch.pos, colliders), itemEvent, characters, order.item - 1);
     gather(f, order.hold && !winner, dt);
     if (order.target) startThrow(f, order.target);          // 던지기를 먼저 정해야 같은 순간에 멈춘다
@@ -6866,7 +7044,7 @@ function update(dt) {
 // 경기 끝: 순위를 정하고, 여럿이 한 경기면 덩이를 적립한다.
 function finish() {
   board = rankPlayers(fighters.map((f) => ({ id: f.id, name: f.name, team: f.ch.team, bot: f.kind === 'bot', alive: f.ch.hp > 0,
-    left: f.left, king: f.king, ...(escapeMode() ? { winTeam: KEYS.every((kind) => locks[kind].open) ? 'red' : 'blue' } : {}), ...f.stats })));
+    left: f.left, king: f.king, job: f.job, ...(escapeMode() ? { winTeam: KEYS.every((kind) => locks[kind].open) ? 'red' : 'blue' } : {}), ...f.stats })));
   winner = fighters.find((f) => f.id === board[0].id);
   const practice = board.filter((r) => !r.bot).length < 2;          // 혼자 봇과 하는 연습은 덩이가 없다
   if (practice) for (const row of board) row.points = 0;
@@ -6901,7 +7079,7 @@ function freezeFallen() {                                   // 밀려난 뒤 땅
       ch.giant = false;
       ch.charge = ch.power = 0;
       if (ch.big) ch.big.visible = false;
-      ch.down = (respawnRule() || CONFIG.team).down;
+      ch.down = (respawnRule() || (doomMode() ? CONFIG.doom : CONFIG.team)).down;
       ice.start(ch, teamMode && !ch.dead);
       audio.play('freeze', volumeAt(ch.pos));
     }
@@ -6914,7 +7092,8 @@ function receiveInput(id, data) {
   const f = fighters.find((o) => o.id === id);
   if (!f || f.kind !== 'remote' || data.type !== 'input') return;
   const p = data.point;
-  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0, s: data.s | 0, h: data.h | 0,
+  Object.assign(f.input, { x: number(data.x, 1), z: number(data.z, 1), j: data.j | 0, d: data.d | 0, t: data.t | 0, i: data.i | 0, s: data.s | 0, h: data.h | 0, k: data.k | 0,
+    kp: data.kp && [data.kp.x, data.kp.y, data.kp.z].every(Number.isFinite) ? { x: data.kp.x, y: data.kp.y, z: data.kp.z } : null,
     point: p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null });
 }
 
@@ -6927,6 +7106,7 @@ const snapshot = () => ({
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
   ...(kingMode() ? { K: [kingOf('red'), kingOf('blue')].map((f) => fighters.indexOf(f)) } : {}),
   ...(respawnRule() ? { D: [teamDeaths.red, teamDeaths.blue], W: fighters.map((f) => round2(f.wait || 0)) } : {}),
+  ...(doomMode() ? { S: fighters.map((f) => round2(f.cool)) } : {}),
   ...(escapeMode() ? { E: KEYS.map((kind) => (locks[kind].open ? 1 : 0)) } : {}),
   G: combat.giants.map(({ mesh }) => [mesh.position.x, mesh.position.y, mesh.position.z].map(round2)),
   h: fighters.map((f) => f.items),                         // 가진 아이템
@@ -6969,6 +7149,7 @@ function receiveState(data) {
     fighters.forEach((f, i) => { f.wait = data.W[i]; });
     [teamDeaths.red, teamDeaths.blue] = data.D;
   }
+  if (data.S) fighters.forEach((f, i) => { f.cool = data.S[i]; });
   if (data.E) KEYS.forEach((kind, i) => { locks[kind].open = !!data.E[i]; });
   combat.mirror(data.b);
   combat.mirrorGiants(data.G);
@@ -6988,7 +7169,8 @@ function guestStep(dt) {
   if (jumpQueued) sent.j += 1;
   if (clicked && aim) { sent.t += 1; sent.point = aim.point; }
   if (itemQueued) { sent.i += 1; sent.s = itemQueued; }
-  clicked = jumpQueued = false;
+  if (skillQueued && me) { sent.k += 1; sent.kp = skillPoint(); }
+  clicked = jumpQueued = skillQueued = false;
   itemQueued = 0;
   sendClock += dt;
   if (sendClock >= 1 / 30) {
@@ -7038,8 +7220,9 @@ function buildFighters(list, myIndex, mode = 'solo') {
     ch.iceStyle = look.ice || '';
     if (entry.team) {                                       // 발밑 팀 색 고리(얼음이 되어도 색 유지)
       ch.team = entry.team;
-      ch.ring = new THREE.Mesh(teamRing, teamPaint[entry.team]);
-      ch.ring.rotation.x = -Math.PI / 2;
+      const mark = entry.job && jobMark(entry.job, teamPaint[entry.team]);   // 멸망전: 역할 모양
+      ch.ring = mark || new THREE.Mesh(teamRing, teamPaint[entry.team]);
+      if (!mark) ch.ring.rotation.x = -Math.PI / 2;
       scene.add(ch.ring);
     }
     let bar = null;
@@ -7047,7 +7230,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
       bar = document.createElement('div');
       bar.className = `${i === myIndex ? 'tag self' : 'tag'}${entry.team ? ` ${entry.team}` : ''}`;
       const label = document.createElement('span');
-      label.textContent = entry.name;
+      label.textContent = entry.job ? `${JOBS[entry.job].icon} ${entry.name}` : entry.name;
       if (look.tag) label.className = `nm nm-${look.tag}`;
       const gauge = document.createElement('div');
       gauge.className = 'bar';
@@ -7057,13 +7240,14 @@ function buildFighters(list, myIndex, mode = 'solo') {
     }
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], stock: [], itemAge: 0, giantGuard: 0, gathering: 0,
       left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, saves: 0, diedAt: null },
-      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, s: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
+      goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, s: 0, h: 0, k: 0, kp: null, point: null }, used: { j: 0, d: 0, t: 0, i: 0, k: 0 }, cool: 0,
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null, king: false, crown: null, counted: false, wait: 0 };
   });
   teamDeaths = { red: 0, blue: 0 };
   list.forEach((entry, i) => { if (entry.king) setKing(fighters[i], true); });
   for (const f of fighters) Object.assign(f.stats, { deaths: 0, firstDeath: null });
-  document.body.classList.toggle('noitems', mode === 'king');
+  document.body.classList.toggle('noitems', mode === 'king' || mode === 'doom');
+  document.body.classList.toggle('doom', mode === 'doom');
   me = fighters[myIndex] || null;
   winner = null;
   winnerAge = outAge = 0;
@@ -7074,10 +7258,11 @@ function buildFighters(list, myIndex, mode = 'solo') {
   coldStage = 0;
   matchNumber += 1;
   events = [];
-  Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, point: null });
+  Object.assign(sent, { j: 0, d: 0, t: 0, i: 0, k: 0, kp: null, point: null });
   itemQueued = 0;
   holding = stickCharge = stickHolds = stickMade = stickDown = false;
-  pickups.reset(teamMode, mode === 'king' || mode === 'escape');
+  pickups.reset(teamMode, mode === 'king' || mode === 'escape' || mode === 'doom');
+  skillQueued = false;
   resetEscape();
   combat.clear();
   gimmicks.reset();
@@ -7113,12 +7298,29 @@ function showTeam() {                                      // 경기 시작 때 
     banner(me.ch.team === 'red' ? '🔴 레드팀! 열쇠 2개를 찾아 1층 출입문을 여세요' : '🔵 블루팀! 4분 동안 출입문을 지키세요', `${me.ch.team} long`);
     return;
   }
+  if (me.job) {
+    const job = JOBS[me.job];
+    banner(`${job.icon} 당신은 ${t.name}팀 ${job.name}! ${touch.enabled ? '스킬' : 'R'}: ${job.skill}`, `${me.ch.team} long`);
+    return;
+  }
   intro.textContent = me.king ? `👑 당신은 ${t.name}팀의 왕! 죽으면 져요` : `${t.icon} 당신은 ${t.name}팀!`;
   introTimer = setTimeout(() => { intro.hidden = true; }, 3500);
 }
 let kitNoticed = false;
+const skillBox = document.getElementById('skillBox');
+const skillButton = document.getElementById('skillButton');
+function drawSkill() {                                      // 내 역할과 R 스킬, 남은 시간
+  const show = doomMode() && !!me && me.ch.hp > 0 && !winner;
+  skillBox.hidden = !show;
+  if (!show) return;
+  const job = JOBS[me.job];
+  const wait = Math.ceil(me.cool);
+  setText(skillBox, `${job.icon} ${job.name} · ${touch.enabled ? '' : 'R '}${job.skill} ${wait > 0 ? `${wait}초` : '준비!'}`);
+  skillBox.classList.toggle('ready', wait <= 0);
+  setText(skillButton, wait > 0 ? String(wait) : job.icon);
+}
 function noticeKits() {                                     // 고정 구급키트가 나타난 순간 알린다(방장·학생 공통)
-  if (kitNoticed || !teamMode || respawnRule() || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
+  if (kitNoticed || !teamMode || respawnRule() || doomMode() || !me || winner || timeLeft > CONFIG.matchTime - CONFIG.team.kitDrop) return;
   kitNoticed = true;
   const intro = document.getElementById('teamIntro');
   clearTimeout(introTimer);
@@ -7157,7 +7359,8 @@ function startHost(hostNet, players, mode) {
   if (joined.length < 2) return false;
   role = 'host';
   net = hostNet;
-  const teams = ['team', 'king', 'escape'].includes(mode) ? splitTeams(joined.length) : [];
+  const teams = ['team', 'king', 'escape', 'doom'].includes(mode) ? splitTeams(joined.length) : [];
+  const jobs = mode === 'doom' ? assignJobs(teams) : [];
   // 세력전: 팀마다 사람 중에서 한 명을 왕으로 뽑는다(사람이 없으면 봇)
   const kings = mode === 'king' ? Object.keys(TEAMS).map((key) => {
     const mates = joined.map((p, i) => i).filter((i) => teams[i] === key);
@@ -7170,7 +7373,7 @@ function startHost(hostNet, players, mode) {
   // 레드 왕은 1층, 블루 왕은 4층
   const spawns = teams.length ? teams.map((t, i) => (kings.includes(i) ? spawnPoints(1, [t === 'red' ? 1 : 4])[0] : pools[t].pop()))
     : spawnPoints(joined.length);
-  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, team: teams[i] || '', kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), wear: p.wear || {}, spawn: spawns[i], king: kings.includes(i) }));
+  const roster = joined.map((p, i) => ({ id: p.id, name: p.name, team: teams[i] || '', kind: p.bot ? 'bot' : p.teacher ? 'local' : 'remote', color: colorFor(p), wear: p.wear || {}, spawn: spawns[i], king: kings.includes(i), job: jobs[i] || '' }));
   buildFighters(roster, roster.findIndex((p) => p.kind === 'local'), mode || 'solo');
   net.onMessage = receiveInput;
   net.onOpen = (id) => net.send(id, { type: 'start', you: id, roster, mode: gameMode });      // 다시 연결된 학생
@@ -7303,6 +7506,7 @@ function updateHud() {
   setText(aliveText, survivors);
   setText(outText, role === 'solo' || !me || me.ch.hp > 0 ? ''
     : respawnRule() ? (me.king ? '' : isOut(me.ch) ? `${Math.ceil(me.wait)}초 뒤 부활! 클릭하면 우리 팀 친구를 봅니다` : '얼음!')
+    : doomMode() ? (isOut(me.ch) ? '탈락! 클릭하면 우리 팀 친구를 봅니다' : '얼음!')
     : !isOut(me.ch) ? `얼음! ${CONFIG.team.down}초 안에 우리 팀이 구급키트로 살릴 수 있어요`
       : teamMode ? '탈락! 클릭하면 우리 팀 친구를 봅니다' : '탈락! 클릭하면 다른 친구를 봅니다');
   minimap.draw(level, me && me.ch.hp > 0 && !lobby.blocking ? me.ch : null);   // 내 위치만
@@ -7311,7 +7515,7 @@ function updateHud() {
     screen.copy(f.ch.pos);
     screen.y += f.king ? 2.4 : 1.9;                         // 왕관을 가리지 않게
     screen.project(camera);
-    const down = f.ch.hp <= 0 && teamMode && !respawnRule() && f.ch.frozen && !f.ch.dead && !!me && friend(f, me);   // 우리 팀만 보는 구조 신호
+    const down = f.ch.hp <= 0 && teamMode && !respawnRule() && !doomMode() && f.ch.frozen && !f.ch.dead && !!me && friend(f, me);   // 우리 팀만 보는 구조 신호
     f.bar.classList.toggle('down', down);
     f.bar.style.display = levelOf(f.ch.pos.y) === level && (f.ch.hp > 0 || down) && screen.z < 1 ? 'block' : 'none';
     f.bar.style.transform = `translate(${((screen.x + 1) / 2) * window.innerWidth}px, ${((1 - screen.y) / 2) * window.innerHeight}px)`;
@@ -7319,6 +7523,7 @@ function updateHud() {
   }
   noticeKits();
   noticeCold();
+  drawSkill();
   const seconds = Math.ceil(timeLeft);
   setText(timerText, `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
   timerText.classList.toggle('hurry', seconds <= 30);

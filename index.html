@@ -318,6 +318,12 @@
     .pad[data-press=jump] { right: 220px; bottom: 30px; }
     .pad[data-press=dash] { right: 196px; bottom: 124px; background: rgba(242,169,59,.8); }
     .pad[data-press=item] { right: 60px; bottom: 218px; background: rgba(80,160,120,.85); font-size: 40px; }
+    body:not(.doom) #skillKeys { display: none; }
+    body.player.doom .pad[data-press=skill] { display: grid; }
+    .pad[data-press=skill] { right: 60px; bottom: 218px; background: rgba(110,90,210,.9); font-size: 34px; }
+    #skillBox { margin-top: 8px; border-radius: 10px; background: #333; color: #c9d2e3; font-size: 12px; font-weight: bold; line-height: 24px; text-align: center; white-space: nowrap; }
+    #skillBox.ready { background: #ffd45c; color: #222; }
+    #skillBox[hidden] { display: none; }
     .pad[data-press=pause], .pad[data-press=restart] { top: 12px; width: 52px; height: 52px; font-size: 22px; }
     body.solo .pad[data-press=pause], body.solo .pad[data-press=restart] { display: grid; }
     .pad[data-press=restart] { right: 12px; } .pad[data-press=pause] { right: 76px; }
@@ -332,7 +338,7 @@
 <body>
   <div id="floorBox">지금 <b id="floor">1층</b><span id="alive"></span><span id="out"></span></div>
   <canvas id="minimap" hidden></canvas>
-  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시<span id="itemKeys"> · 1·2 아이템(T: 1번)</span> · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
+  <div id="hud">WASD 이동 · Space 점프 · 클릭 던지기(3발일 때 꾹: 거대 눈덩이) · Shift 대시<span id="skillKeys"> · R 스킬</span><span id="itemKeys"> · 1·2 아이템(T: 1번)</span> · M 소리<span id="soloKeys"> · B 봇 옮기기 · P 일시정지 · R 다시 시작</span></div>
   <div id="lobby" data-view="entry">
     <svg id="backdrop" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b5fd0"/><stop offset=".4" stop-color="#2f9bf0"/><stop offset=".65" stop-color="#a6e4ff"/></linearGradient>
@@ -430,7 +436,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
-        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><button data-mode="escape">🔑 탈출전</button><span id="modeHint"></span></div>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><button data-mode="escape">🔑 탈출전</button><button data-mode="doom">💥 멸망전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
@@ -495,6 +501,7 @@
     <div class="gauge"><i id="hpTrail"></i><i id="hpFill"></i></div>
     <div id="ammo"><span><i></i></span><span><i></i></span><span><i></i></span></div>
     <div id="dash" class="ready"><i id="dashFill"></i><b id="dashText">대시 준비 (Shift)</b></div>
+    <div id="skillBox" hidden></div>
   </div>
   <div id="itemBox">
     <div id="items">
@@ -512,6 +519,7 @@
     <button class="pad" data-press="jump">점프</button>
     <button class="pad" data-press="dash">대시</button>
     <button class="pad" data-press="item" id="itemButton">템</button>
+    <button class="pad" data-press="skill" id="skillButton">R</button>
     <button class="pad" data-press="pause">⏸</button>
     <button class="pad" data-press="restart">↻</button>
   </div>

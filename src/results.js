@@ -1,4 +1,5 @@
 // 경기 결과표
+import { JOBS } from './skills.js';
 import { TEAMS } from './score.js';
 export const AWARD_ABOUT = {
   '🏆 승리상': '1등! 생존 → 얼림 → 타격 → 명중률 순',
@@ -31,6 +32,7 @@ export function createResults() {
     drawn = signature;
     $('awards').replaceChildren(...AWARDS.filter(([award]) => (award !== '⛑️ 구출상' || rows.some((r) => r.team && r.deaths === undefined))
       && (award !== '⚔️ 제압상' || rows.some((r) => r.king))
+      && (award !== '⛑️ 구출상' || !rows.some((r) => r.job))
       && (!['🔓 탈출상', '🚨 검거상'].includes(award) || rows.some((r) => r.winTeam))).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
@@ -48,7 +50,7 @@ export function createResults() {
       const tr = document.createElement('tr');
       if (r.id === myId) tr.className = 'me';
       cell(tr, `${r.rank}등`);
-      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.king ? '👑 ' : ''}${r.name}` : r.name);
+      cell(tr, r.team ? `${TEAMS[r.team].icon} ${r.king ? '👑 ' : ''}${r.job ? `${JOBS[r.job].icon} ` : ''}${r.name}` : r.name);
       cell(tr, r.alive ? '생존' : '얼음');
       if (king) cell(tr, r.deaths);
       cell(tr, r.kills);

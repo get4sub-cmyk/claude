@@ -225,6 +225,7 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     }
     $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.'
       : mode === 'king' ? '상대 팀의 왕을 먼저 쓰러뜨리면 승리! 팀과 왕은 랜덤, 아이템은 없어요.'
+      : mode === 'doom' ? '역할별 R 스킬로 싸워 상대 팀을 모두 얼리면 승리! 팀과 역할은 랜덤, 부활과 아이템은 없어요.'
       : mode === 'escape' ? '레드팀은 열쇠 2개로 1층 출입문을 열면 승리, 블루팀은 4분 동안 지키면 승리! 아이템은 열쇠뿐이에요.' : '';
     $('studentsButton').hidden = !host;
     $('pinButton').hidden = !!host;

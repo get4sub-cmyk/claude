@@ -291,7 +291,8 @@ export function createPickups(scene, spots, solids, centers = []) {
       const t = traps[i];
       if (!t.solid) continue;
       t.hits = t.solid.hits;
-      if (t.hits >= cfg.wallHits) removeAt(traps, i);
+      if (t.life !== undefined) t.life -= dt;                // 스킬 눈벽은 시간이 지나면 녹는다
+      if (t.hits >= cfg.wallHits || t.life <= 0) removeAt(traps, i);
     }
   }
 
@@ -299,6 +300,17 @@ export function createPickups(scene, spots, solids, centers = []) {
   function putKey(kind, p) {
     addBox(nextId++, kind, p.x, p.y, p.z);
     boxes[boxes.length - 1].fixed = true;
+  }
+
+  // 멸망전 탱커의 눈벽. 세울 자리가 없으면 false
+  function buildWall(f, ground, others) {
+    const spot = Number.isFinite(ground) && wallSpot(f.ch, ground, others);
+    if (!spot) return false;
+    addTrap(nextId++, 'wall', spot.x, ground, spot.z, spot.axis);
+    const trap = traps[traps.length - 1];
+    trap.life = CONFIG.doom.wallTime;
+    trap.solid.giant = CONFIG.doom.wallGiant;
+    return true;
   }
 
   // slot 번째 아이템을 쓴다. ground: 발밑 바닥 높이, others: 모든 캐릭터
@@ -363,5 +375,5 @@ export function createPickups(scene, spots, solids, centers = []) {
     }
   }
 
-  return { boxes, traps, putKey, reset, update, use, snapshot, apply, draw };
+  return { buildWall, boxes, traps, putKey, reset, update, use, snapshot, apply, draw };
 }

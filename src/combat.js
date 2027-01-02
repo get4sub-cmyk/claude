@@ -20,7 +20,7 @@ function lump(parent, geometry, material, w, h, d, x, y, z) {
 // style: 꾸미기 이름(없으면 흰 눈), 'power'는 강화 눈덩이
 const BALL_COLORS = { pink: 0xff9ecb, mint: 0x8ff0cf, gold: 0xffd23f, star: 0xfff3a8, heart: 0xffc2d6, power: 0xff5a36 };
 const RAINBOW = [0xff6b6b, 0xffb347, 0xffe35a, 0x7be07b, 0x6fc3f0, 0xb89cff];
-export const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power', 'cola', 'burger', 'meteor', 'flame', 'bomb'];
+export const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power', 'cola', 'burger', 'meteor', 'flame', 'bomb', 'cube'];
 const tints = {};
 const tint = (color) => tints[color] || (tints[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.45, emissive: color, emissiveIntensity: 0.3 }));
 const marks = {};
@@ -37,12 +37,17 @@ function mark(text, color) {                                // 꼬리에 날리�
   g.fillText(text, 32, 36);
   return (marks[key] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false }));
 }
-const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36], cola: ['●', 0xd9a066], burger: ['●', 0xf2b45a], meteor: ['●', 0xff8a2a], flame: ['▲', 0xff5a1f], bomb: ['✦', 0xffd23f] };
+const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36], cola: ['●', 0xd9a066], burger: ['●', 0xf2b45a], meteor: ['●', 0xff8a2a], flame: ['▲', 0xff5a1f], bomb: ['✦', 0xffd23f], cube: ['◆', 0xaee6ff] };
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const rock = new THREE.DodecahedronGeometry(0.5);
+const iceSkin = new THREE.MeshStandardMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.75, roughness: 0.1, metalness: 0.2, emissive: 0x3a7aaa, emissiveIntensity: 0.5 });
 // 눈 모양이 아닌 눈덩이들. 겉모습만 다르고 크기·판정은 같다.
 const SHAPES = {
+  cube(g) {                                                 // 멸망전 암살자의 정육면체 얼음
+    lump(g, cube, iceSkin, 0.56, 0.56, 0.56, 0, 0.02, 0).rotation.set(0.5, 0.7, 0);
+    lump(g, cube, tint(0xeaf8ff), 0.28, 0.28, 0.28, 0, 0.02, 0).rotation.set(-0.3, 0.2, 0.4);
+  },
   cola(g) {                                                 // 콜라색 몸통 + 거품 + 빨대
     lump(g, snowSphere, tint(0x5a2a14), 0.5, 0.46, 0.5, 0, -0.04, 0);
     for (const [x, y, s] of [[0, 0.2, 0.24], [-0.12, 0.16, 0.16], [0.13, 0.17, 0.15]]) lump(g, snowSphere, tint(0xf3e2c4), s, s * 0.7, s, x, y, 0);
@@ -87,7 +92,7 @@ export function createSnowball(style = '') {
   const eyes = (z) => { for (const s of [-1, 1]) lump(group, snowSphere, snowEye, 0.06, 0.09, 0.05, s * 0.08, 0.03, z); };
   if (SHAPES[style]) {
     SHAPES[style](group);
-    eyes(0.27);
+    if (style !== 'cube') eyes(0.27);
     return group;
   }
   const color = (i) => style === 'rainbow' ? tint(RAINBOW[i]) : BALL_COLORS[style] ? tint(BALL_COLORS[style]) : snowWhite;
@@ -187,6 +192,15 @@ export function createCombat(scene, onEvent = () => {}) {
     return true;
   }
 
+  // 멸망전 암살자의 얼음 큐브: 맞으면 남은 체력과 상관없이 얼어붙는다
+  function cube(owner, dir) {
+    const mesh = createSnowball('cube');
+    mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
+    mesh.scale.setScalar(1.5);
+    scene.add(mesh);
+    balls.push({ mesh, owner, style: 'cube', age: 0, damage: CONFIG.combat.maxHp, lethal: true, dir: { x: dir.x, y: dir.y || 0, z: dir.z }, left: CONFIG.combat.ballRange });
+  }
+
   const hitsSolid = (p, colliders) => {
     const r = CONFIG.combat.ballRadius;
     const low = (c) => (c.type === 'labTable' ? 0.06 : r);     // 실험대 위의 비커까지 눈이 닿게
@@ -249,7 +263,7 @@ export function createCombat(scene, onEvent = () => {}) {
       const wall = colliders.find((c) => c.type !== 'slab' && c.type !== 'ramp' &&
         c.max.y > g.y + over && c.min.y < g.y + radius * 2 &&
         x + r > c.min.x && x - r < c.max.x && z + r > c.min.z && z - r < c.max.z);
-      if (wall && wall.type === 'snow') wall.hits += 1;
+      if (wall && wall.type === 'snow') wall.hits += wall.giant || 1;
       if (target || wall || g.left <= 0 || g.y < -5) {
         onEvent('splash', null, p, 40);
         scene.remove(g.mesh);
@@ -258,9 +272,9 @@ export function createCombat(scene, onEvent = () => {}) {
     }
   }
 
-  function damage(target, dir, owner, amount = CONFIG.combat.damage) {
+  function damage(target, dir, owner, amount = CONFIG.combat.damage, lethal = false) {
     const c = CONFIG.combat;
-    if (target.invulnerable > 0 || target.fx.shield > 0) return;
+    if (!lethal && (target.invulnerable > 0 || target.fx.shield > 0)) return;
     target.hp = Math.max(0, target.hp - amount);
     onEvent('hit', target, target.pos, owner, amount);               // 깎은 뒤에 알려야 얼린 횟수가 잡힌다
     target.stun = c.stun;
@@ -284,7 +298,7 @@ export function createCombat(scene, onEvent = () => {}) {
         b.mesh.position.y += b.dir.y * CONFIG.combat.ballSpeed * dt / count;
         b.mesh.position.z += b.dir.z * CONFIG.combat.ballSpeed * dt / count;
         const target = characters.find((ch) => ch !== b.owner && !ally(ch, b.owner) && hitsCharacter(b.mesh.position, ch));
-        if (target) damage(target, b.dir, b.owner, b.damage);
+        if (target) damage(target, b.dir, b.owner, b.lethal ? target.hp : b.damage, b.lethal);
         hit = Boolean(target) || hitsSolid(b.mesh.position, colliders);
       }
       b.age += dt;
@@ -317,7 +331,7 @@ export function createCombat(scene, onEvent = () => {}) {
       if (!ghosts[i] || ghosts[i].style !== style) {
         if (ghosts[i]) scene.remove(ghosts[i].mesh);
         const mesh = createSnowball(style);
-        mesh.scale.setScalar(style === 'power' ? 1.6 : 1.3);
+        mesh.scale.setScalar(style === 'power' ? 1.6 : style === 'cube' ? 1.5 : 1.3);
         scene.add(mesh);
         ghosts[i] = { mesh, style };
       }
@@ -352,5 +366,5 @@ export function createCombat(scene, onEvent = () => {}) {
     }
   }
 
-  return { balls, giants, fire, roll, update, clear, showLevel, splash, tick, mirror, mirrorGiants };
+  return { balls, giants, fire, cube, roll, update, clear, showLevel, splash, tick, mirror, mirrorGiants };
 }

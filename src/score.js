@@ -51,6 +51,7 @@ export function rankPlayers(players, random = Math.random) {
       ...(king ? { king: !!p.king, deaths: p.deaths, draw: winningTeam === '' } : {}),
       ...(winningTeam !== null && !king ? { draw: winningTeam === '' } : {}),
       ...(p.winTeam ? { winTeam: p.winTeam } : {}),
+      ...(p.job ? { job: p.job } : {}),
       points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1)
         : king && !p.winTeam ? KING_POINTS[winningTeam === '' ? 'draw' : p.team === winningTeam ? 'win' : 'lose']
           : p.winTeam ? ESCAPE_POINTS[p.team === winningTeam ? 'win' : 'lose']
