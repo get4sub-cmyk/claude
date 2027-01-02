@@ -1818,3 +1818,9 @@ insert into public.shop_items (id, slot, name, price, sort, need_award, need_cou
  ('name_flower','name','꽃무늬 이름표',300,1109,'win',15),
  ('name_wood','name','나무 이름표',300,1110,'win',15)
 on conflict (id) do nothing;
+
+-- 36. 이름표 값은 모두 200덩이, 군인 이름표 추가
+update public.shop_items set price = 200 where slot = 'name';
+insert into public.shop_items (id, slot, name, price, sort, need_award, need_count) values
+ ('name_army','name','군인 이름표',200,1111,'win',15)
+on conflict (id) do nothing;

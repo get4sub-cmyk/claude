@@ -87,6 +87,8 @@
     .nm-flower { background: radial-gradient(circle at 12% 30%, #ff9ecb 0 3px, transparent 4px), radial-gradient(circle at 88% 70%, #ffd23f 0 3px, transparent 4px), #fff6fa; border-color: #7fbf6a; color: #8a2458 !important; }
     .nm-flower::before, .nm-flower::after { content: '✿'; margin: 0 3px; color: #ff6fa8; }
     .nm-wood { background: repeating-linear-gradient(175deg, #a9743f 0 4px, #93602f 4px 6px, #b5814b 6px 10px); border-color: #5b3716; color: #fff4dc !important; text-shadow: 0 1px 2px #3a2008; }
+    .nm-army { background: radial-gradient(ellipse 16px 8px at 18% 30%, #3f4a24 70%, transparent 72%), radial-gradient(ellipse 20px 9px at 62% 78%, #2c331a 70%, transparent 72%), radial-gradient(ellipse 14px 8px at 84% 22%, #8a7a4a 70%, transparent 72%), radial-gradient(ellipse 18px 8px at 42% 18%, #9aa55a 70%, transparent 72%), #6b7a3a; border-color: #2c331a; color: #fff !important; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+    .nm-army::before, .nm-army::after { content: '★'; margin: 0 3px; color: #ffe35a; }
     .ballDemo { display: grid; place-items: center; width: 58px; height: 58px; margin: 6px auto; border-radius: 50%; font-style: normal; font-size: 28px; box-shadow: inset -6px -6px 10px rgba(0,0,0,.2); }
     .ball-pink { background: #ff9ecb; }
     .ball-mint { background: #8ff0cf; }
@@ -2296,6 +2298,7 @@ const ITEM_LOOKS = {
   name_wind: { tag: 'wind' },
   name_flower: { tag: 'flower' },
   name_wood: { tag: 'wood' },
+  name_army: { tag: 'army' },
 };
 
 // 입은 물건 { 자리: 물건 } → 모양. 자리 순서대로 덧입힌다.

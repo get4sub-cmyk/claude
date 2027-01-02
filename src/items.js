@@ -191,6 +191,7 @@ export const ITEM_LOOKS = {
   name_wind: { tag: 'wind' },
   name_flower: { tag: 'flower' },
   name_wood: { tag: 'wood' },
+  name_army: { tag: 'army' },
 };
 
 // 입은 물건 { 자리: 물건 } → 모양. 자리 순서대로 덧입힌다.
