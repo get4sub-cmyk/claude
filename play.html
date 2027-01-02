@@ -4717,10 +4717,11 @@ const accuracy = (p) => (p.throws ? p.hits / p.throws : 0);
 const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
 
 // 서버에 남기는 업적 이름
-const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit' };
+const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit', '⛑️ 구출상': 'rescue' };
 
-// 상에 따른 덤(승리상·노력상은 없음). 회피상과 평화상은 함께 받아도 2덩이. 서버의 host_save_result와 같아야 한다
-const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 2 : 0) + (keys.includes('hit') ? 1 : 0);
+// 상에 따른 덤(승리상·노력상은 없음). 회피상과 평화상은 함께 받아도 1덩이. 서버의 host_save_result와 같아야 한다
+const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 1 : 0) + (keys.includes('hit') ? 2 : 0)
+  + (keys.includes('rescue') ? 1 : 0);
 
 function rankPlayers(players, random = Math.random) {
   // 네 가지가 모두 같으면 제비뽑기: 먼저 섞은 뒤 순서대로 정렬한다.
@@ -4734,6 +4735,10 @@ function rankPlayers(players, random = Math.random) {
   const deaths = players.filter((p) => !p.alive && !p.left).map((p) => p.diedAt);   // 접속이 끊긴 사람은 빼고
   const firstDeath = deaths.length ? Math.min(...deaths) : null;
   const winningTeam = players.some((p) => p.team) ? teamWinner(players) : null;   // 개인전은 null
+  // 구출상(팀전): 구급상자로 같은 팀원을 가장 많이 살린 1명. 같으면 제비뽑기
+  const topSaves = winningTeam === null ? 0 : Math.max(0, ...players.map((p) => p.saves || 0));
+  const savers = topSaves > 0 ? sorted.filter((p) => p.saves === topSaves) : [];
+  const rescuer = savers.length ? savers[Math.floor(random() * savers.length)].id : null;
   return sorted.map((p, i) => {
     const rank = i + 1;                                              // 공동 순위는 없다
     const awards = [];
@@ -4742,6 +4747,7 @@ function rankPlayers(players, random = Math.random) {
     if (p.alive && p.hits === 0) awards.push('🕊️ 평화상');
     if (!p.alive && !p.left && p.diedAt === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
+    if (rescuer !== null && p.id === rescuer) awards.push('⛑️ 구출상');
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
       points: p.bot ? 0 : (winningTeam === null ? (POINTS[rank - 1] || 1) : TEAM_POINTS[p.team === winningTeam ? 'win' : 'lose'])
@@ -4765,10 +4771,11 @@ function teamWinner(rows) {
 // 경기 결과표
 const AWARD_ABOUT = {
   '🏆 승리상': '1등! 생존 → 얼림 → 타격 → 명중률 순',
-  '🍃 회피상': '한 대도 맞지 않고 끝까지 생존 (+2덩이, 평화상과 겹치면 합쳐서 2)',
-  '🕊️ 평화상': '한 대도 때리지 않고 끝까지 생존 (+2덩이)',
+  '🍃 회피상': '한 대도 맞지 않고 끝까지 생존 (+1덩이, 평화상과 함께 받아도 1덩이)',
+  '🕊️ 평화상': '한 대도 때리지 않고 끝까지 생존 (+1덩이)',
   '💪 노력상': '가장 먼저 얼음! 다음 판을 응원해요',
-  '🥊 타격상': '친구를 가장 많이 얼림 (+1덩이)',
+  '🥊 타격상': '친구를 가장 많이 얼림 (+2덩이)',
+  '⛑️ 구출상': '팀전에서 구급상자로 팀원을 가장 많이 살린 1명 (+1덩이)',
 };
 const AWARDS = Object.entries(AWARD_ABOUT);
 
@@ -4788,7 +4795,7 @@ function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
-    $('awards').replaceChildren(...AWARDS.map(([award, about]) => {
+    $('awards').replaceChildren(...AWARDS.filter(([award]) => award !== '⛑️ 구출상' || rows.some((r) => r.team)).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');
@@ -5584,7 +5591,7 @@ function revive(ch) {
 }
 
 function itemEvent(kind, fighter, item) {
-  if (kind === 'revive') { revive(item); return; }        // item 자리에 살릴 캐릭터가 온다
+  if (kind === 'revive') { fighter.stats.saves += 1; revive(item); return; }        // item 자리에 살릴 캐릭터가 온다
   const { x, y, z } = fighter.ch.pos;
   effect(kind, fighters.indexOf(fighter), x, y, z, item);
 }
@@ -6154,7 +6161,7 @@ function buildFighters(list, myIndex) {
       document.getElementById('bars').appendChild(bar);
     }
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0, gathering: 0,
-      left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
+      left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, saves: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
   });

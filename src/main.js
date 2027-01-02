@@ -176,7 +176,7 @@ function revive(ch) {
 }
 
 function itemEvent(kind, fighter, item) {
-  if (kind === 'revive') { revive(item); return; }        // item 자리에 살릴 캐릭터가 온다
+  if (kind === 'revive') { fighter.stats.saves += 1; revive(item); return; }        // item 자리에 살릴 캐릭터가 온다
   const { x, y, z } = fighter.ch.pos;
   effect(kind, fighters.indexOf(fighter), x, y, z, item);
 }
@@ -746,7 +746,7 @@ function buildFighters(list, myIndex) {
       document.getElementById('bars').appendChild(bar);
     }
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, item: null, itemAge: 0, giantGuard: 0, gathering: 0,
-      left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, diedAt: null },
+      left: false, stats: { throws: 0, hits: 0, taken: 0, kills: 0, saves: 0, diedAt: null },
       goal: ch.pos.clone(), input: { x: 0, z: 0, j: 0, d: 0, t: 0, i: 0, h: 0, point: null }, used: { j: 0, d: 0, t: 0, i: 0 },
       bot: entry.kind === 'bot' ? createBot(nav, colliders) : null };
   });

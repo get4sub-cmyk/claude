@@ -2,10 +2,11 @@
 import { TEAMS } from './score.js';
 export const AWARD_ABOUT = {
   '🏆 승리상': '1등! 생존 → 얼림 → 타격 → 명중률 순',
-  '🍃 회피상': '한 대도 맞지 않고 끝까지 생존 (+2덩이, 평화상과 겹치면 합쳐서 2)',
-  '🕊️ 평화상': '한 대도 때리지 않고 끝까지 생존 (+2덩이)',
+  '🍃 회피상': '한 대도 맞지 않고 끝까지 생존 (+1덩이, 평화상과 함께 받아도 1덩이)',
+  '🕊️ 평화상': '한 대도 때리지 않고 끝까지 생존 (+1덩이)',
   '💪 노력상': '가장 먼저 얼음! 다음 판을 응원해요',
-  '🥊 타격상': '친구를 가장 많이 얼림 (+1덩이)',
+  '🥊 타격상': '친구를 가장 많이 얼림 (+2덩이)',
+  '⛑️ 구출상': '팀전에서 구급상자로 팀원을 가장 많이 살린 1명 (+1덩이)',
 };
 const AWARDS = Object.entries(AWARD_ABOUT);
 
@@ -25,7 +26,7 @@ export function createResults() {
     const signature = JSON.stringify([rows, myId, saved, scored]);
     if (signature === drawn) return;
     drawn = signature;
-    $('awards').replaceChildren(...AWARDS.map(([award, about]) => {
+    $('awards').replaceChildren(...AWARDS.filter(([award]) => award !== '⛑️ 구출상' || rows.some((r) => r.team)).map(([award, about]) => {
       const names = rows.filter((r) => r.awards.includes(award)).map((r) => r.name);
       const li = document.createElement('li');
       const title = document.createElement('b');
