@@ -203,6 +203,7 @@ function score(attacker, victim) {
   if (victim.ch.hp <= 0) {
     victim.stats.diedAt = CONFIG.matchTime - timeLeft;
     if (attacker) attacker.stats.kills += 1;
+    if (attacker && victim.king) attacker.stats.slew = true;      // 세력전: 왕을 쓰러뜨림(제압상)
   }
 }
 

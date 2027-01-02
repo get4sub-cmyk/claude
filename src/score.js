@@ -6,11 +6,11 @@ const accuracy = (p) => (p.throws ? p.hits / p.throws : 0);
 const better = (a, b) => (b.alive - a.alive) || (b.kills - a.kills) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
 
 // 서버에 남기는 업적 이름
-export const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit', '⛑️ 구출상': 'rescue' };
+export const AWARD_KEYS = { '🏆 승리상': 'win', '🍃 회피상': 'dodge', '🕊️ 평화상': 'peace', '💪 노력상': 'effort', '🥊 타격상': 'hit', '⛑️ 구출상': 'rescue', '⚔️ 제압상': 'slay' };
 
 // 상에 따른 덤(승리상·노력상은 없음). 회피상과 평화상은 함께 받아도 1덩이. 서버의 host_save_result와 같아야 한다
 const bonus = (keys) => (keys.includes('dodge') || keys.includes('peace') ? 1 : 0) + (keys.includes('hit') ? 2 : 0)
-  + (keys.includes('rescue') ? 1 : 0);
+  + (keys.includes('rescue') ? 1 : 0) + (keys.includes('slay') ? 1 : 0);
 
 // 세력전: 얼린 횟수 → 적게 죽음 → 타격 횟수 → 명중률
 const betterKing = (a, b) => (b.kills - a.kills) || (a.deaths - b.deaths) || (b.hits - a.hits) || (accuracy(b) - accuracy(a));
@@ -41,6 +41,7 @@ export function rankPlayers(players, random = Math.random) {
     if (!p.left && firstDeath !== null && diedWhen(p) === firstDeath) awards.push('💪 노력상');
     if (topKills > 0 && p.kills === topKills) awards.push('🥊 타격상');
     if (!king && winningTeam !== null && p.saves >= 2) awards.push('⛑️ 구출상');   // 팀전: 2번 이상 살리면 누구나
+    if (king && p.slew) awards.push('⚔️ 제압상');                    // 세력전: 상대 왕을 쓰러뜨린 사람
     return { id: p.id, name: p.name, team: p.team || '', bot: p.bot, alive: p.alive, kills: p.kills, hits: p.hits,
       acc: Math.round(accuracy(p) * 100), rank, awards, ...(winningTeam === null ? {} : { won: p.team === winningTeam }),
       ...(king ? { king: !!p.king, deaths: p.deaths, draw: winningTeam === '' } : {}),
