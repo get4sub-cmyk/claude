@@ -13,13 +13,14 @@ function lump(parent, geometry, material, w, h, d, x, y, z) {
   mesh.scale.set(w, h, d);
   mesh.position.set(x, y, z);
   parent.add(mesh);
+  return mesh;
 }
 
 // 귀여운 똥 모양 눈덩이: 3단으로 쌓고 끝을 뾰족하게, 눈 두 개
 // style: 꾸미기 이름(없으면 흰 눈), 'power'는 강화 눈덩이
 const BALL_COLORS = { pink: 0xff9ecb, mint: 0x8ff0cf, gold: 0xffd23f, star: 0xfff3a8, heart: 0xffc2d6, power: 0xff5a36 };
 const RAINBOW = [0xff6b6b, 0xffb347, 0xffe35a, 0x7be07b, 0x6fc3f0, 0xb89cff];
-export const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power'];
+export const BALL_STYLES = ['', 'pink', 'mint', 'gold', 'star', 'heart', 'rainbow', 'power', 'cola', 'burger', 'meteor', 'flame', 'bomb'];
 const tints = {};
 const tint = (color) => tints[color] || (tints[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.45, emissive: color, emissiveIntensity: 0.3 }));
 const marks = {};
@@ -36,16 +37,65 @@ function mark(text, color) {                                // 꼬리에 날리�
   g.fillText(text, 32, 36);
   return (marks[key] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false }));
 }
-const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36] };
+const TRAILS = { star: ['★', 0xffd23f], heart: ['♥', 0xff5c9a], gold: ['✦', 0xffd23f], pink: ['●', 0xff9ecb], mint: ['●', 0x8ff0cf], power: ['✹', 0xff5a36], cola: ['●', 0xd9a066], burger: ['●', 0xf2b45a], meteor: ['●', 0xff8a2a], flame: ['▲', 0xff5a1f], bomb: ['✦', 0xffd23f] };
+
+const cube = new THREE.BoxGeometry(1, 1, 1);
+const rock = new THREE.DodecahedronGeometry(0.5);
+// 눈 모양이 아닌 눈덩이들. 겉모습만 다르고 크기·판정은 같다.
+const SHAPES = {
+  cola(g) {                                                 // 콜라색 몸통 + 거품 + 빨대
+    lump(g, snowSphere, tint(0x5a2a14), 0.5, 0.46, 0.5, 0, -0.04, 0);
+    for (const [x, y, s] of [[0, 0.2, 0.24], [-0.12, 0.16, 0.16], [0.13, 0.17, 0.15]]) lump(g, snowSphere, tint(0xf3e2c4), s, s * 0.7, s, x, y, 0);
+    const straw = new THREE.Group();
+    lump(straw, cube, tint(0xe5393f), 0.045, 0.34, 0.045, 0, 0, 0);
+    lump(straw, cube, snowWhite, 0.05, 0.06, 0.05, 0, 0.02, 0);
+    straw.position.set(0.09, 0.32, 0);
+    straw.rotation.z = -0.4;
+    g.add(straw);
+  },
+  burger(g) {                                               // 빵·고기·치즈·양상추·빵
+    lump(g, snowSphere, tint(0xd8953f), 0.5, 0.17, 0.5, 0, -0.16, 0);
+    lump(g, snowSphere, tint(0x6b3a1f), 0.54, 0.12, 0.54, 0, -0.07, 0);
+    lump(g, cube, tint(0xffcf33), 0.4, 0.035, 0.4, 0, -0.01, 0).rotation.y = 0.6;
+    lump(g, snowSphere, tint(0x5fb548), 0.58, 0.08, 0.58, 0, 0.03, 0);
+    lump(g, snowSphere, tint(0xe8a84c), 0.52, 0.34, 0.52, 0, 0.1, 0);
+    for (const [x, z] of [[-0.1, 0.1], [0.08, 0.13], [0.12, -0.05], [-0.05, -0.1], [0.01, 0.02]]) lump(g, snowSphere, tint(0xfff1c9), 0.045, 0.025, 0.045, x, 0.265 - (x * x + z * z) * 1.5, z);
+  },
+  meteor(g) {                                               // 울퉁불퉁한 돌 + 달아오른 틈
+    lump(g, rock, tint(0x57473f), 0.54, 0.48, 0.52, 0, 0, 0);
+    lump(g, rock, tint(0x3f332e), 0.26, 0.24, 0.26, -0.18, 0.12, -0.05);
+    for (const [x, y, z, s] of [[0.2, 0.08, 0.12, 0.13], [-0.14, -0.12, 0.18, 0.1], [0.06, 0.2, -0.08, 0.12]]) lump(g, snowSphere, tint(0xff7a1f), s, s, s, x, y, z);
+  },
+  flame(g) {                                                // 불꽃 모양
+    lump(g, snowSphere, tint(0xff6a1f), 0.48, 0.42, 0.48, 0, -0.06, 0);
+    for (const [x, y, w, h, lean, color] of [[-0.02, 0.28, 0.24, 0.46, 0.22, 0xff4a1f], [0.15, 0.19, 0.17, 0.3, -0.35, 0xff8a1f], [-0.16, 0.17, 0.15, 0.26, 0.5, 0xff8a1f], [0.07, 0.27, 0.1, 0.24, -0.12, 0xffd23f], [-0.11, 0.25, 0.08, 0.2, 0.15, 0xffd23f]]) {
+      lump(g, snowTip, tint(color), w, h, w, x, y, -0.02).rotation.z = lean;
+    }
+    lump(g, snowSphere, tint(0xffd23f), 0.34, 0.28, 0.18, 0, -0.08, 0.15);
+  },
+  bomb(g) {                                                 // 만화 폭탄: 검은 공 + 심지 + 불똥
+    lump(g, snowSphere, tint(0x2b2b33), 0.52, 0.52, 0.52, 0, 0, 0);
+    lump(g, cube, tint(0x777d8c), 0.15, 0.09, 0.15, 0, 0.27, 0);
+    lump(g, cube, tint(0xd8b98a), 0.035, 0.15, 0.035, 0.04, 0.37, 0).rotation.z = -0.5;
+    lump(g, rock, tint(0xffd23f), 0.13, 0.13, 0.13, 0.09, 0.45, 0);
+    for (const s of [-1, 1]) lump(g, snowSphere, snowWhite, 0.11, 0.13, 0.05, s * 0.08, 0.03, 0.245);
+  },
+};
 
 export function createSnowball(style = '') {
   const group = new THREE.Group();
+  const eyes = (z) => { for (const s of [-1, 1]) lump(group, snowSphere, snowEye, 0.06, 0.09, 0.05, s * 0.08, 0.03, z); };
+  if (SHAPES[style]) {
+    SHAPES[style](group);
+    eyes(0.27);
+    return group;
+  }
   const color = (i) => style === 'rainbow' ? tint(RAINBOW[i]) : BALL_COLORS[style] ? tint(BALL_COLORS[style]) : snowWhite;
   lump(group, snowSphere, color(0), 0.52, 0.24, 0.52, 0, -0.12, 0);
   lump(group, snowSphere, color(2), 0.4, 0.22, 0.4, 0.02, 0.02, 0);
   lump(group, snowSphere, color(3), 0.27, 0.18, 0.27, -0.01, 0.14, 0);
   lump(group, snowTip, color(5), 0.13, 0.17, 0.13, 0.03, 0.27, 0);
-  for (const s of [-1, 1]) lump(group, snowSphere, snowEye, 0.06, 0.09, 0.05, s * 0.08, 0.03, 0.2);
+  eyes(0.2);
   return group;
 }
 

@@ -1803,3 +1803,18 @@ end $$;
 
 -- 34. 피부색 값은 모두 50덩이(이미 산 사람은 그대로)
 update public.shop_items set price = 50 where slot = 'skin';
+
+-- 35. 눈덩이 200덩이, 이름표 300덩이, 새 눈덩이 5종·이름표 4종
+update public.shop_items set price = 200 where slot = 'ball';
+update public.shop_items set price = 300 where slot = 'name';
+insert into public.shop_items (id, slot, name, price, sort, need_award, need_count) values
+ ('ball_cola','ball','콜라 눈덩이',200,1007,'hit',15),
+ ('ball_burger','ball','햄버거 눈덩이',200,1008,'hit',15),
+ ('ball_meteor','ball','운석 눈덩이',200,1009,'hit',15),
+ ('ball_flame','ball','불꽃 눈덩이',200,1010,'hit',15),
+ ('ball_bomb','ball','폭탄 눈덩이',200,1011,'hit',15),
+ ('name_bolt','name','번개 이름표',300,1107,'win',15),
+ ('name_wind','name','바람 이름표',300,1108,'win',15),
+ ('name_flower','name','꽃무늬 이름표',300,1109,'win',15),
+ ('name_wood','name','나무 이름표',300,1110,'win',15)
+on conflict (id) do nothing;

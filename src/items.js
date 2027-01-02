@@ -176,12 +176,21 @@ export const ITEM_LOOKS = {
   ball_star: { ball: 'star' },
   ball_heart: { ball: 'heart' },
   ball_rainbow: { ball: 'rainbow' },
+  ball_cola: { ball: 'cola' },
+  ball_burger: { ball: 'burger' },
+  ball_meteor: { ball: 'meteor' },
+  ball_flame: { ball: 'flame' },
+  ball_bomb: { ball: 'bomb' },
   name_gold: { tag: 'gold' },
   name_pink: { tag: 'pink' },
   name_sky: { tag: 'sky' },
   name_fire: { tag: 'fire' },
   name_star: { tag: 'star' },
   name_rainbow: { tag: 'rainbow' },
+  name_bolt: { tag: 'bolt' },
+  name_wind: { tag: 'wind' },
+  name_flower: { tag: 'flower' },
+  name_wood: { tag: 'wood' },
 };
 
 // 입은 물건 { 자리: 물건 } → 모양. 자리 순서대로 덧입힌다.
