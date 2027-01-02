@@ -191,7 +191,7 @@
     #lobby .shopTabs button { padding: 7px 13px; font-size: 15px; }
     #lobby .shopTabs button.on { background: #ffd45c; }
     .hint { margin: 0 0 8px; color: #bfeaff; }
-    #awardList { max-width: 982px; margin: 0 auto; }           /* 한 줄에 5칸: 위 5개, 아래 5개 */
+    #awardList { max-width: 982px; margin: 0 auto; }           /* 한 줄에 5칸: 위 5개, 아래 4개 */
     #awardList li { box-sizing: border-box; width: 190px; padding: 10px 8px; gap: 2px; }
     #questBox { margin-bottom: 14px; }
     #questBox h3 { margin: 0 0 8px; }
@@ -5439,11 +5439,11 @@ function createPanels({ rpc, auth, me, changed }) {
     const data = await rpc('shop', auth());
     const taken = data.claimed || [];
     drawQuests(data.quests);
-    const list = [...Object.entries(AWARD_KEYS), ['🚩 팀전 승리', 'teamwin']];
+    const list = Object.entries(AWARD_KEYS);
     $('awardList').replaceChildren(...list.map(([title, key]) => {
       const count = (data.awards || {})[key] || 0;
       const li = tag('li', undefined, count ? 'on' : '');
-      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title] || '팀전에서 우리 팀이 이기면 기록'));
+      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title]));
       const tiers = (data.rewards || []).filter((r) => r.award === key);
       if (!tiers.length) return li;
       const steps = tag('ol', undefined, 'steps');

@@ -140,11 +140,11 @@ export function createPanels({ rpc, auth, me, changed }) {
     const data = await rpc('shop', auth());
     const taken = data.claimed || [];
     drawQuests(data.quests);
-    const list = [...Object.entries(AWARD_KEYS), ['🚩 팀전 승리', 'teamwin']];
+    const list = Object.entries(AWARD_KEYS);
     $('awardList').replaceChildren(...list.map(([title, key]) => {
       const count = (data.awards || {})[key] || 0;
       const li = tag('li', undefined, count ? 'on' : '');
-      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title] || '팀전에서 우리 팀이 이기면 기록'));
+      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title]));
       const tiers = (data.rewards || []).filter((r) => r.award === key);
       if (!tiers.length) return li;
       const steps = tag('ol', undefined, 'steps');
