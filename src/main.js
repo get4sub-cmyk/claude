@@ -686,7 +686,7 @@ function botWants(f) {
     const down = fighters.find((o) => o !== f && friend(o, f) && o.ch.frozen && !o.ch.dead && o.ch.hp <= 0 && Math.abs(o.ch.pos.y - f.ch.pos.y) < 1);
     if (down) return down.ch.pos;
   }
-  if (f.items.length >= CONFIG.pickup.hold) return null;
+  if (escapeMode() || f.items.length >= CONFIG.pickup.hold) return null;   // 탈출전의 열쇠는 레드 봇만 keyGoal 로 찾는다
   const { pos } = f.ch;
   const far = (b) => Math.hypot(b.x - pos.x, b.z - pos.z);
   return pickups.boxes.filter((b) => Math.abs(b.y - pos.y) < 1 && far(b) < CONFIG.bot.itemSight).sort((a, b) => far(a) - far(b))[0] || null;
