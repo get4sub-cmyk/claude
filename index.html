@@ -188,10 +188,11 @@
     #lobby .shopTabs button { padding: 7px 13px; font-size: 15px; }
     #lobby .shopTabs button.on { background: #ffd45c; }
     .hint { margin: 0 0 8px; color: #bfeaff; }
-    #awardList li { width: 170px; padding: 14px 8px; gap: 4px; }
+    #awardList { max-width: 784px; margin: 0 auto; }           /* 한 줄에 4칸: 위 4개, 아래 3개 */
+    #awardList li { box-sizing: border-box; width: 190px; padding: 10px 8px; gap: 2px; }
     #awardList strong { font-size: 30px; color: #ffd45c; }
     #awardList small { color: #bfeaff; word-break: keep-all; margin: 0; }
-    #awardList .steps { list-style: none; margin: 4px 0; padding: 0; font-size: 12px; line-height: 1.7; }
+    #awardList .steps { list-style: none; margin: 2px 0 4px; padding: 0; font-size: 12px; line-height: 1.5; }
     #awardList .steps li { display: block; width: auto; padding: 0; background: none; border: 0; box-shadow: none; opacity: .6; }
     #awardList .steps li.ready { opacity: 1; color: #ffd45c; font-weight: bold; }
     #awardList .steps li.done { opacity: .9; color: #9be7a8; }
