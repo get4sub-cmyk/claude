@@ -436,7 +436,7 @@
           <button id="studentsButton">🔑 학생 관리</button>
           <span id="pinWarn" hidden>비밀번호가 0000이에요. 나만 아는 번호로 바꿔 주세요!</span>
         </nav>
-        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><button data-mode="escape">🔑 탈출전</button><button data-mode="doom">💥 멸망전</button><span id="modeHint"></span></div>
+        <div class="modeRow"><b>게임 모드</b><button data-mode="solo">🎯 개인전</button><button data-mode="team">🚩 팀전</button><button data-mode="king">👑 세력전</button><button data-mode="escape">🔑 탈출전</button><button data-mode="doom">💥 섬멸전</button><span id="modeHint"></span></div>
         <ul id="roster" class="list"></ul>
         <div>
           <div id="roomHint"></div>
@@ -615,7 +615,7 @@ const CONFIG = {
   team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
   king: { down: 1, respawn: 20, safe: 2 },   // 세력전: 얼음(초) 뒤 사망, 부활까지(초), 부활 직후 무적(초)
   escape: { down: 1, respawn: 60, safe: 2, lockReach: 2.5, door: { x: -4, z: 22 } },   // 탈출전: 부활까지 60초, 자물쇠에 열쇠를 쓸 수 있는 거리(m), 1층 출입문
-  doom: { down: 1, heal: 20, wallTime: 30, wallGiant: 2.5,   // 멸망전: 얼음(초) 뒤 탈락, 일반인 회복량, 눈벽 유지(초), 거대 눈덩이 한 번이 치는 횟수(2번이면 깨짐)
+  doom: { time: 120, down: 1, heal: 20, wallTime: 30, wallGiant: 2.5,   // 섬멸전(2~3층만): 한 판 시간(초), 얼음(초) 뒤 탈락, 일반인 회복량, 눈벽 유지(초), 거대 눈덩이 한 번이 치는 횟수(2번이면 깨짐)
     cooldown: { tank: 30, healer: 30, assassin: 60, normal: 30 } },   // R 스킬을 다시 쓰기까지(초)
   cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
@@ -687,7 +687,7 @@ const CONFIG = {
     boardFrame: 0x9b6b43,
   },
 };
-// 멸망전: 역할과 R 스킬, 발밑 역할 마커
+// 섬멸전: 역할과 R 스킬, 발밑 역할 마커
 
 const JOBS = {
   tank:     { icon: '🛡️', name: '탱커',   skill: '눈벽 세우기',  tip: '눈덩이 5번, 거대 눈덩이 2번에 깨지고 30초 뒤 녹아요' },
@@ -696,6 +696,7 @@ const JOBS = {
   normal:   { icon: '✚',  name: '일반인', skill: '체력 한 칸',   tip: '내 체력을 20 채워요' },
 };
 const ROLE_MARKS = ['tank', 'healer', 'assassin'];
+const FULL_MARKS = ['tank', 'tank', 'healer', 'assassin'];     // 4명 이상인 팀은 탱커 2명
 
 // 섞은 뒤 나눠 준다. 3명 이하면 일반인 없이 탱커·힐러·암살자 가운데서 겹치지 않게
 function assignJobs(teams, random = Math.random) {
@@ -709,7 +710,7 @@ function assignJobs(teams, random = Math.random) {
   const jobs = [];
   for (const key of new Set(teams)) {
     const members = shuffle(teams.map((t, i) => (t === key ? i : -1)).filter((i) => i >= 0));
-    const marks = members.length <= ROLE_MARKS.length ? shuffle([...ROLE_MARKS]) : ROLE_MARKS;
+    const marks = members.length <= ROLE_MARKS.length ? shuffle([...ROLE_MARKS]) : FULL_MARKS;
     members.forEach((index, n) => { jobs[index] = marks[n] || 'normal'; });
   }
   return jobs;
@@ -760,6 +761,42 @@ function jobMark(job, paint) {
   if (job === 'assassin') return cubeMark(paint);
   const geometry = job === 'tank' ? shieldShape : job === 'healer' ? heartShape : null;
   return geometry && new THREE.Mesh(geometry, paint);
+}
+
+// 섬멸전은 2~3층만 쓴다: 1·4층으로 가는 북쪽 계단(아래위 2곳씩)을 막는 상자
+const SEAL_H = 3.4;
+function stairSeals(floors) {
+  return [floors[1], floors[2]].flatMap((floor) => [-26, 18].map((x) => {
+    const z1 = -9, z2 = floor.number === 2 ? 2.35 : 0;       // 2층은 아래로 뚫린 구멍 전체(벽 앞에 보이게), 3층은 올라가는 계단
+    const y = floor.baseY;
+    const group = new THREE.Group();
+    const red = new THREE.MeshLambertMaterial({ color: 0xe5484d });
+    const white = new THREE.MeshLambertMaterial({ color: 0xf6f3ea });
+    const add = (w, h, d, px, py, pz, material) => {
+      const mesh = new THREE.Mesh(bar, material);
+      mesh.scale.set(w, h, d);
+      mesh.position.set(px, y + py, pz);
+      group.add(mesh);
+    };
+    const edge = (ax, az, bx, bz) => {                       // 빨강·하양 줄무늬 울타리
+      const count = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az)));
+      const dx = (bx - ax) / count, dz = (bz - az) / count;
+      for (let i = 0; i < count; i++) {
+        const px = ax + dx * (i + 0.5), pz = az + dz * (i + 0.5);
+        for (const [h, odd] of [[0.55, 0], [1.05, 1]]) add(Math.abs(dx) || 0.16, 0.26, Math.abs(dz) || 0.16, px, h, pz, (i + odd) % 2 ? white : red);
+        add(0.18, 1.25, 0.18, ax + dx * i, 0.62, az + dz * i, red);
+      }
+      add(0.18, 1.25, 0.18, bx, 0.62, bz, red);
+    };
+    edge(x - 1.9, z1, x + 1.9, z1);
+    edge(x - 1.9, z2, x + 1.9, z2);
+    edge(x - 1.9, z1, x - 1.9, z2);
+    edge(x + 1.9, z1, x + 1.9, z2);
+    group.visible = false;
+    floor.group.add(group);
+    const solid = { type: 'wall', min: new THREE.Vector3(x - 2, y, z1), max: new THREE.Vector3(x + 2, y + SEAL_H, z2) };
+    return { group, solid };
+  }));
 }
 // Canvas로 만드는 프로시저럴 텍스처. 면적이 큰 곳에만 쓴다.
 
@@ -3986,7 +4023,7 @@ const rock = new THREE.DodecahedronGeometry(0.5);
 const iceSkin = new THREE.MeshStandardMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.75, roughness: 0.1, metalness: 0.2, emissive: 0x3a7aaa, emissiveIntensity: 0.5 });
 // 눈 모양이 아닌 눈덩이들. 겉모습만 다르고 크기·판정은 같다.
 const SHAPES = {
-  cube(g) {                                                 // 멸망전 암살자의 정육면체 얼음
+  cube(g) {                                                 // 섬멸전 암살자의 정육면체 얼음
     lump(g, cube, iceSkin, 0.56, 0.56, 0.56, 0, 0.02, 0).rotation.set(0.5, 0.7, 0);
     lump(g, cube, tint(0xeaf8ff), 0.28, 0.28, 0.28, 0, 0.02, 0).rotation.set(-0.3, 0.2, 0.4);
   },
@@ -4134,7 +4171,7 @@ function createCombat(scene, onEvent = () => {}) {
     return true;
   }
 
-  // 멸망전 암살자의 얼음 큐브: 맞으면 남은 체력과 상관없이 얼어붙는다
+  // 섬멸전 암살자의 얼음 큐브: 맞으면 남은 체력과 상관없이 얼어붙는다
   function cube(owner, dir) {
     const mesh = createSnowball('cube');
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);
@@ -5128,7 +5165,7 @@ function createPickups(scene, spots, solids, centers = []) {
     boxes[boxes.length - 1].fixed = true;
   }
 
-  // 멸망전 탱커의 눈벽. 세울 자리가 없으면 false
+  // 섬멸전 탱커의 눈벽. 세울 자리가 없으면 false
   function buildWall(f, ground, others) {
     const spot = Number.isFinite(ground) && wallSpot(f.ch, ground, others);
     if (!spot) return false;
@@ -6016,7 +6053,7 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     }
     $('modeHint').textContent = mode === 'team' ? '시작하면 레드팀·블루팀이 랜덤으로 정해져요.'
       : mode === 'king' ? '상대 팀의 왕을 먼저 쓰러뜨리면 승리! 팀과 왕은 랜덤, 아이템은 없어요.'
-      : mode === 'doom' ? '역할별 R 스킬로 싸워 상대 팀을 모두 얼리면 승리! 팀과 역할은 랜덤, 부활과 아이템은 없어요.'
+      : mode === 'doom' ? '2~3층에서 2분! 역할별 R 스킬로 상대 팀을 모두 얼리면 승리. 팀과 역할은 랜덤, 부활과 아이템은 없어요.'
       : mode === 'escape' ? '레드팀은 열쇠 2개로 1층 출입문을 열면 승리, 블루팀은 4분 동안 지키면 승리! 아이템은 열쇠뿐이에요.' : '';
     $('studentsButton').hidden = !host;
     $('pinButton').hidden = !!host;
@@ -6280,6 +6317,7 @@ let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 'king'(�
 const kingMode = () => gameMode === 'king';
 const escapeMode = () => gameMode === 'escape';
 const doomMode = () => gameMode === 'doom';
+const matchTime = () => (doomMode() ? CONFIG.doom.time : CONFIG.matchTime);
 const respawnRule = () => (kingMode() ? CONFIG.king : escapeMode() ? CONFIG.escape : null);   // 죽어도 다시 살아나는 모드
 let teamDeaths = { red: 0, blue: 0 };   // 세력전·탈출전: 팀이 죽은 횟수
 const coldOn = () => CONFIG.cold.modes.includes(gameMode);
@@ -6482,7 +6520,7 @@ function score(attacker, victim) {
   victim.stats.taken += 1;
   if (attacker) attacker.stats.hits += 1;
   if (victim.ch.hp <= 0) {
-    victim.stats.diedAt = CONFIG.matchTime - timeLeft;
+    victim.stats.diedAt = matchTime() - timeLeft;
     if (attacker) attacker.stats.kills += 1;
     if (attacker && victim.king) attacker.stats.slew = true;      // 세력전: 왕을 쓰러뜨림(제압상)
     if (attacker && victim.items.some((k) => KEYS.includes(k))) attacker.stats.caught = true;   // 탈출전: 검거상
@@ -6832,7 +6870,7 @@ function nearestFoe(f) {
   return best;
 }
 
-// ---------- 멸망전 R 스킬 ----------
+// ---------- 섬멸전 R 스킬 ----------
 function useSkill(f, point) {
   const { ch } = f;
   if (!doomMode() || winner || ch.hp <= 0 || ch.stun > 0 || f.cool > 0) return;
@@ -6885,7 +6923,7 @@ function botSkill(f, foe, dt) {
 
 const idle = { x: 0, z: 0, jump: false, item: false, hold: false, target: null };
 // 한파: 정해진 시간이 지나면 1층·4층에 머무는 동안 체력이 닳는다.
-const elapsed = () => CONFIG.matchTime - timeLeft;
+const elapsed = () => matchTime() - timeLeft;
 const coldFloor = (y) => CONFIG.cold.floors.includes(levelOf(y));         // levelOf 는 1층이 1
 function applyCold(dt) {
   if (!coldOn() || elapsed() < CONFIG.cold.after) return;
@@ -7187,8 +7225,8 @@ function guestStep(dt) {
 // 서로 멀리 떨어진 시작 자리를 1~4층에서 고른다.
 function spawnPoints(count, floorNumbers) {
   if (!count) return [];
-  const spots = nav.reachable(CONFIG.spawn).filter((p) => !floorNumbers ||
-    floorNumbers.some((n) => Math.abs(p.y - floors[n - 1].baseY) < 0.1));
+  const spots = nav.reachable(CONFIG.spawn).filter((p) => (!floorNumbers ||
+    floorNumbers.some((n) => Math.abs(p.y - floors[n - 1].baseY) < 0.1)) && !sealed(p));
   const chosen = [spots[Math.floor(Math.random() * spots.length)]];
   const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 2, a.z - b.z);
   const near = spots.map((p) => gap(p, chosen[0]));
@@ -7212,6 +7250,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
     if (f.bar) f.bar.remove();
   }
   teamMode = list.some((entry) => entry.team);
+  sealStairs(mode === 'doom');
   fighters = list.map((entry, i) => {
     const ch = createCharacter(entry.color, entry.spawn, entry.wear);
     scene.add(ch.group, ch.shadow);
@@ -7220,7 +7259,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
     ch.iceStyle = look.ice || '';
     if (entry.team) {                                       // 발밑 팀 색 고리(얼음이 되어도 색 유지)
       ch.team = entry.team;
-      const mark = entry.job && jobMark(entry.job, teamPaint[entry.team]);   // 멸망전: 역할 모양
+      const mark = entry.job && jobMark(entry.job, teamPaint[entry.team]);   // 섬멸전: 역할 모양
       ch.ring = mark || new THREE.Mesh(teamRing, teamPaint[entry.team]);
       if (!mark) ch.ring.rotation.x = -Math.PI / 2;
       scene.add(ch.ring);
@@ -7251,7 +7290,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
   me = fighters[myIndex] || null;
   winner = null;
   winnerAge = outAge = 0;
-  timeLeft = CONFIG.matchTime;
+  timeLeft = matchTime();
   board = null;
   saveNote = '';
   kitNoticed = false;
@@ -7273,6 +7312,20 @@ function buildFighters(list, myIndex, mode = 'solo') {
   document.getElementById('soloKeys').hidden = role !== 'solo';
   document.body.classList.toggle('solo', role === 'solo');
   document.body.classList.toggle('player', !!me);
+}
+
+let seals = null;                                           // 섬멸전: 1·4층 계단 막기
+const sealed = (p) => !!seals && seals.some(({ group, solid }) => group.visible && Math.abs(p.y - solid.min.y) < 0.1 &&
+  p.x > solid.min.x - 0.4 && p.x < solid.max.x + 0.4 && p.z > solid.min.z - 0.4 && p.z < solid.max.z + 0.4);
+function sealStairs(on) {
+  seals ||= stairSeals(floors);
+  for (const { group, solid } of seals) {
+    const at = colliders.indexOf(solid);
+    if (on && at < 0) colliders.push(solid);
+    if (!on && at >= 0) colliders.splice(at, 1);
+    group.visible = on;
+  }
+  renderer.shadowMap.needsUpdate = true;
 }
 
 const teamRing = new THREE.RingGeometry(0.48, 0.74, 32);
@@ -7368,8 +7421,9 @@ function startHost(hostNet, players, mode) {
     const from = humans.length ? humans : mates;
     return from[Math.floor(Math.random() * from.length)];
   }) : [];
+  sealStairs(mode === 'doom');                              // 막힌 계단 자리에는 아무도 놓지 않는다
   const pools = {};
-  for (const key of teams.length ? Object.keys(TEAMS) : []) pools[key] = spawnPoints(teams.filter((t, i) => t === key && !kings.includes(i)).length, TEAMS[key].floors);
+  for (const key of teams.length ? Object.keys(TEAMS) : []) pools[key] = spawnPoints(teams.filter((t, i) => t === key && !kings.includes(i)).length, mode === 'doom' ? [key === 'red' ? 2 : 3] : TEAMS[key].floors);
   // 레드 왕은 1층, 블루 왕은 4층
   const spawns = teams.length ? teams.map((t, i) => (kings.includes(i) ? spawnPoints(1, [t === 'red' ? 1 : 4])[0] : pools[t].pop()))
     : spawnPoints(joined.length);
@@ -7387,7 +7441,7 @@ function startHost(hostNet, players, mode) {
       f.ch.hp = 0; f.ch.dead = true;
       return;
     }
-    if (!f.ch.dead && (f.ch.hp > 0 || teamMode)) { f.ch.hp = 0; f.ch.dead = true; f.left = true; f.stats.diedAt = CONFIG.matchTime - timeLeft; }
+    if (!f.ch.dead && (f.ch.hp > 0 || teamMode)) { f.ch.hp = 0; f.ch.dead = true; f.left = true; f.stats.diedAt = matchTime() - timeLeft; }
   };
   for (const f of fighters) if (f.kind === 'remote') net.onOpen(f.id);
   return true;

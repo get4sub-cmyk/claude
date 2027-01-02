@@ -1838,7 +1838,7 @@ insert into public.shop_items (id, slot, name, price, sort) values
  ('ice_bar','ice','아이스바 얼음',200,1404)
 on conflict (id) do nothing;
 
--- 39. 멸망전('doom') 모드. 덩이는 팀전과 같다(클라이언트가 mode 'team'으로 보낸다)
+-- 39. 섬멸전('doom') 모드. 덩이는 팀전과 같다(클라이언트가 mode 'team'으로 보낸다)
 alter table public.rooms drop constraint rooms_mode_check;
 alter table public.rooms add constraint rooms_mode_check check (mode in ('solo', 'team', 'king', 'escape', 'doom'));
 

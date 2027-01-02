@@ -302,7 +302,7 @@ export function createPickups(scene, spots, solids, centers = []) {
     boxes[boxes.length - 1].fixed = true;
   }
 
-  // 멸망전 탱커의 눈벽. 세울 자리가 없으면 false
+  // 섬멸전 탱커의 눈벽. 세울 자리가 없으면 false
   function buildWall(f, ground, others) {
     const spot = Number.isFinite(ground) && wallSpot(f.ch, ground, others);
     if (!spot) return false;

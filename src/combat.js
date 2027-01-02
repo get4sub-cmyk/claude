@@ -44,7 +44,7 @@ const rock = new THREE.DodecahedronGeometry(0.5);
 const iceSkin = new THREE.MeshStandardMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.75, roughness: 0.1, metalness: 0.2, emissive: 0x3a7aaa, emissiveIntensity: 0.5 });
 // 눈 모양이 아닌 눈덩이들. 겉모습만 다르고 크기·판정은 같다.
 const SHAPES = {
-  cube(g) {                                                 // 멸망전 암살자의 정육면체 얼음
+  cube(g) {                                                 // 섬멸전 암살자의 정육면체 얼음
     lump(g, cube, iceSkin, 0.56, 0.56, 0.56, 0, 0.02, 0).rotation.set(0.5, 0.7, 0);
     lump(g, cube, tint(0xeaf8ff), 0.28, 0.28, 0.28, 0, 0.02, 0).rotation.set(-0.3, 0.2, 0.4);
   },
@@ -192,7 +192,7 @@ export function createCombat(scene, onEvent = () => {}) {
     return true;
   }
 
-  // 멸망전 암살자의 얼음 큐브: 맞으면 남은 체력과 상관없이 얼어붙는다
+  // 섬멸전 암살자의 얼음 큐브: 맞으면 남은 체력과 상관없이 얼어붙는다
   function cube(owner, dir) {
     const mesh = createSnowball('cube');
     mesh.position.set(owner.pos.x, owner.pos.y + CONFIG.combat.muzzle, owner.pos.z);

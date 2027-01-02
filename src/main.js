@@ -18,7 +18,7 @@ import { rankPlayers, teamWinner, TEAMS, AWARD_KEYS } from './score.js';
 import { createResults } from './results.js';
 import { POWERS, revivable, roomSpots, centerSpots, createPickups, KEYS } from './pickups.js';
 import { lookOf } from './items.js';
-import { JOBS, assignJobs, jobMark } from './skills.js';
+import { JOBS, assignJobs, jobMark, stairSeals } from './skills.js';
 
 const handheld = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);   // 태블릿은 가볍게 그린다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -72,6 +72,7 @@ let gameMode = 'solo';         // 'solo'(개인전·연습) | 'team' | 'king'(�
 const kingMode = () => gameMode === 'king';
 const escapeMode = () => gameMode === 'escape';
 const doomMode = () => gameMode === 'doom';
+const matchTime = () => (doomMode() ? CONFIG.doom.time : CONFIG.matchTime);
 const respawnRule = () => (kingMode() ? CONFIG.king : escapeMode() ? CONFIG.escape : null);   // 죽어도 다시 살아나는 모드
 let teamDeaths = { red: 0, blue: 0 };   // 세력전·탈출전: 팀이 죽은 횟수
 const coldOn = () => CONFIG.cold.modes.includes(gameMode);
@@ -274,7 +275,7 @@ function score(attacker, victim) {
   victim.stats.taken += 1;
   if (attacker) attacker.stats.hits += 1;
   if (victim.ch.hp <= 0) {
-    victim.stats.diedAt = CONFIG.matchTime - timeLeft;
+    victim.stats.diedAt = matchTime() - timeLeft;
     if (attacker) attacker.stats.kills += 1;
     if (attacker && victim.king) attacker.stats.slew = true;      // 세력전: 왕을 쓰러뜨림(제압상)
     if (attacker && victim.items.some((k) => KEYS.includes(k))) attacker.stats.caught = true;   // 탈출전: 검거상
@@ -624,7 +625,7 @@ function nearestFoe(f) {
   return best;
 }
 
-// ---------- 멸망전 R 스킬 ----------
+// ---------- 섬멸전 R 스킬 ----------
 function useSkill(f, point) {
   const { ch } = f;
   if (!doomMode() || winner || ch.hp <= 0 || ch.stun > 0 || f.cool > 0) return;
@@ -677,7 +678,7 @@ function botSkill(f, foe, dt) {
 
 const idle = { x: 0, z: 0, jump: false, item: false, hold: false, target: null };
 // 한파: 정해진 시간이 지나면 1층·4층에 머무는 동안 체력이 닳는다.
-const elapsed = () => CONFIG.matchTime - timeLeft;
+const elapsed = () => matchTime() - timeLeft;
 const coldFloor = (y) => CONFIG.cold.floors.includes(levelOf(y));         // levelOf 는 1층이 1
 function applyCold(dt) {
   if (!coldOn() || elapsed() < CONFIG.cold.after) return;
@@ -979,8 +980,8 @@ function guestStep(dt) {
 // 서로 멀리 떨어진 시작 자리를 1~4층에서 고른다.
 function spawnPoints(count, floorNumbers) {
   if (!count) return [];
-  const spots = nav.reachable(CONFIG.spawn).filter((p) => !floorNumbers ||
-    floorNumbers.some((n) => Math.abs(p.y - floors[n - 1].baseY) < 0.1));
+  const spots = nav.reachable(CONFIG.spawn).filter((p) => (!floorNumbers ||
+    floorNumbers.some((n) => Math.abs(p.y - floors[n - 1].baseY) < 0.1)) && !sealed(p));
   const chosen = [spots[Math.floor(Math.random() * spots.length)]];
   const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 2, a.z - b.z);
   const near = spots.map((p) => gap(p, chosen[0]));
@@ -1004,6 +1005,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
     if (f.bar) f.bar.remove();
   }
   teamMode = list.some((entry) => entry.team);
+  sealStairs(mode === 'doom');
   fighters = list.map((entry, i) => {
     const ch = createCharacter(entry.color, entry.spawn, entry.wear);
     scene.add(ch.group, ch.shadow);
@@ -1012,7 +1014,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
     ch.iceStyle = look.ice || '';
     if (entry.team) {                                       // 발밑 팀 색 고리(얼음이 되어도 색 유지)
       ch.team = entry.team;
-      const mark = entry.job && jobMark(entry.job, teamPaint[entry.team]);   // 멸망전: 역할 모양
+      const mark = entry.job && jobMark(entry.job, teamPaint[entry.team]);   // 섬멸전: 역할 모양
       ch.ring = mark || new THREE.Mesh(teamRing, teamPaint[entry.team]);
       if (!mark) ch.ring.rotation.x = -Math.PI / 2;
       scene.add(ch.ring);
@@ -1043,7 +1045,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
   me = fighters[myIndex] || null;
   winner = null;
   winnerAge = outAge = 0;
-  timeLeft = CONFIG.matchTime;
+  timeLeft = matchTime();
   board = null;
   saveNote = '';
   kitNoticed = false;
@@ -1065,6 +1067,20 @@ function buildFighters(list, myIndex, mode = 'solo') {
   document.getElementById('soloKeys').hidden = role !== 'solo';
   document.body.classList.toggle('solo', role === 'solo');
   document.body.classList.toggle('player', !!me);
+}
+
+let seals = null;                                           // 섬멸전: 1·4층 계단 막기
+const sealed = (p) => !!seals && seals.some(({ group, solid }) => group.visible && Math.abs(p.y - solid.min.y) < 0.1 &&
+  p.x > solid.min.x - 0.4 && p.x < solid.max.x + 0.4 && p.z > solid.min.z - 0.4 && p.z < solid.max.z + 0.4);
+function sealStairs(on) {
+  seals ||= stairSeals(floors);
+  for (const { group, solid } of seals) {
+    const at = colliders.indexOf(solid);
+    if (on && at < 0) colliders.push(solid);
+    if (!on && at >= 0) colliders.splice(at, 1);
+    group.visible = on;
+  }
+  renderer.shadowMap.needsUpdate = true;
 }
 
 const teamRing = new THREE.RingGeometry(0.48, 0.74, 32);
@@ -1160,8 +1176,9 @@ function startHost(hostNet, players, mode) {
     const from = humans.length ? humans : mates;
     return from[Math.floor(Math.random() * from.length)];
   }) : [];
+  sealStairs(mode === 'doom');                              // 막힌 계단 자리에는 아무도 놓지 않는다
   const pools = {};
-  for (const key of teams.length ? Object.keys(TEAMS) : []) pools[key] = spawnPoints(teams.filter((t, i) => t === key && !kings.includes(i)).length, TEAMS[key].floors);
+  for (const key of teams.length ? Object.keys(TEAMS) : []) pools[key] = spawnPoints(teams.filter((t, i) => t === key && !kings.includes(i)).length, mode === 'doom' ? [key === 'red' ? 2 : 3] : TEAMS[key].floors);
   // 레드 왕은 1층, 블루 왕은 4층
   const spawns = teams.length ? teams.map((t, i) => (kings.includes(i) ? spawnPoints(1, [t === 'red' ? 1 : 4])[0] : pools[t].pop()))
     : spawnPoints(joined.length);
@@ -1179,7 +1196,7 @@ function startHost(hostNet, players, mode) {
       f.ch.hp = 0; f.ch.dead = true;
       return;
     }
-    if (!f.ch.dead && (f.ch.hp > 0 || teamMode)) { f.ch.hp = 0; f.ch.dead = true; f.left = true; f.stats.diedAt = CONFIG.matchTime - timeLeft; }
+    if (!f.ch.dead && (f.ch.hp > 0 || teamMode)) { f.ch.hp = 0; f.ch.dead = true; f.left = true; f.stats.diedAt = matchTime() - timeLeft; }
   };
   for (const f of fighters) if (f.kind === 'remote') net.onOpen(f.id);
   return true;
