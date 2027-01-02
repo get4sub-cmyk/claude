@@ -1358,3 +1358,97 @@ on conflict (id) do nothing;
 
 -- ===== 23차: 눈덩이·이름표 꾸미기 값은 150덩이 (2027-01-02 적용) =====
 update public.shop_items set price = 150 where slot in ('ball', 'name');
+
+-- ===== 24차: 업적 달성 보상 (배포할 때 적용) =====
+alter table public.accounts add column claimed text[] not null default '{}';   -- 받은 보상 ('hit:10' 꼴)
+alter table public.teachers add column claimed text[] not null default '{}';
+
+-- 보상표: 상 이름, 횟수, 덩이
+create or replace function public.reward_tiers() returns table (award text, need int, dung int) language sql immutable set search_path = '' as $$
+  select a, t.need, t.dung
+    from unnest(array['win', 'hit', 'dodge', 'rescue', 'teamwin']) a,
+         (values (1, 10), (10, 100), (30, 150), (50, 200)) t(need, dung)
+  union all select * from (values ('peace', 1, 10), ('peace', 10, 100), ('effort', 1, 10)) v
+$$;
+
+-- 팀전 승리('teamwin')도 센다
+create or replace function public.add_awards(p_have jsonb, p_new jsonb) returns jsonb language sql immutable set search_path = '' as $$
+  select p_have || coalesce((select jsonb_object_agg(k, coalesce((p_have->>k)::int, 0) + 1)
+    from (select distinct jsonb_array_elements_text(case when jsonb_typeof(p_new) = 'array' then p_new else '[]'::jsonb end) as k) t
+    where k in ('win', 'dodge', 'peace', 'effort', 'hit', 'rescue', 'teamwin')), '{}'::jsonb)
+$$;
+
+create or replace function public.host_save_result(p_code text, p_host uuid, p_ranks jsonb) returns json language plpgsql security definer set search_path = '' as $$
+declare fresh boolean; humans int; item record; total int; totals jsonb := '{}'; pay int; got jsonb;
+begin
+  perform public.require_host(p_code, p_host);
+  if jsonb_typeof(p_ranks) is distinct from 'array' or jsonb_array_length(p_ranks) > 25 then raise exception '결과를 저장할 수 없습니다.'; end if;
+  select not scored into fresh from public.rooms where code = p_code;
+  select count(distinct e->>'id') into humans from jsonb_array_elements(p_ranks) e
+    where e->>'id' = 'teacher' or exists (select 1 from public.players p where p.room_code = p_code and p.id::text = e->>'id' and p.account_id is not null);
+  fresh := fresh and humans >= 2;
+  for item in select distinct on (e->>'id') e->>'id' as id, (e->>'rank')::int as rank, e->'awards' as awards, (e->>'won')::boolean as won from jsonb_array_elements(p_ranks) e loop
+    total := null;
+    if item.rank is null or item.rank < 1 then continue; end if;
+    pay := case when not fresh then 0 else
+      (case when item.won is not null then (case when item.won then 3 else 1 end)      -- 팀전은 승패
+        else (case item.rank when 1 then 5 when 2 then 4 when 3 then 3 else 1 end) end)
+      + (case when item.awards ? 'dodge' or item.awards ? 'peace' then 1 else 0 end)
+      + (case when item.awards ? 'hit' then 2 else 0 end)
+      + (case when item.awards ? 'rescue' then 1 else 0 end) end;
+    got := case when jsonb_typeof(item.awards) = 'array' then item.awards else '[]'::jsonb end
+      || case when item.won then '["teamwin"]'::jsonb else '[]'::jsonb end;
+    if item.id = 'teacher' then
+      update public.teachers set dung = dung + pay, awards = case when fresh then public.add_awards(awards, got) else awards end
+        where room_code = p_code returning dung into total;
+    else
+      update public.accounts a set dung = a.dung + pay, awards = case when fresh then public.add_awards(a.awards, got) else a.awards end
+        from public.players p where p.room_code = p_code and p.id::text = item.id and a.id = p.account_id returning a.dung into total;
+    end if;
+    if total is not null then totals := totals || jsonb_build_object(item.id, total); end if;
+  end loop;
+  update public.rooms set scored = true where code = p_code;
+  return totals::json;
+end $$;
+
+create or replace function public.shop(p_code text, p_token uuid default null, p_host uuid default null)
+returns json language plpgsql security definer set search_path = '' as $$
+declare money int; mine text[]; worn jsonb; won jsonb; taken text[];
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select dung, owned, wear, awards, claimed into money, mine, worn, won, taken from public.teachers where room_code = p_code;
+  else
+    select dung, owned, wear, awards, claimed into money, mine, worn, won, taken from public.accounts where id = public.my_account(p_code, p_token);
+  end if;
+  return json_build_object('dung', money, 'owned', to_json(mine), 'wear', worn, 'awards', won, 'claimed', to_json(taken),
+    'rewards', (select json_agg(json_build_object('award', award, 'need', need, 'dung', dung) order by award, need) from public.reward_tiers()),
+    'items', (select json_agg(json_build_object('id', id, 'slot', slot, 'name', name, 'price', price,
+      'need', case when p_host is null then need_award end, 'count', case when p_host is null then need_count end) order by sort) from public.shop_items));
+end $$;
+
+-- 한 가지 상에서 달성했는데 아직 안 받은 보상을 모두 받는다. 받은 덩이를 돌려준다.
+create or replace function public.claim_reward(p_code text, p_award text, p_token uuid default null, p_host uuid default null)
+returns int language plpgsql security definer set search_path = '' as $$
+declare a uuid; won jsonb; taken text[]; pay int; keys text[];
+begin
+  if p_host is not null then
+    perform public.require_host(p_code, p_host);
+    select awards, claimed into won, taken from public.teachers where room_code = p_code for update;
+  else
+    a := public.my_account(p_code, p_token);
+    select awards, claimed into won, taken from public.accounts where id = a for update;
+  end if;
+  select sum(t.dung), array_agg(t.award || ':' || t.need) into pay, keys from public.reward_tiers() t
+    where t.award = p_award and coalesce((won->>t.award)::int, 0) >= t.need and not (t.award || ':' || t.need = any(taken));
+  if pay is null then raise exception '받을 수 있는 보상이 없습니다.'; end if;
+  if p_host is not null then
+    update public.teachers set dung = dung + pay, claimed = claimed || keys where room_code = p_code;
+  else
+    update public.accounts set dung = dung + pay, claimed = claimed || keys where id = a;
+  end if;
+  return pay;
+end $$;
+
+revoke execute on function public.reward_tiers() from public, anon, authenticated;
+grant execute on function public.claim_reward(text, text, uuid, uuid) to anon, authenticated;

@@ -116,12 +116,33 @@ export function createPanels({ rpc, auth, me, changed }) {
   }
 
   // ---------- 내 업적 ----------
+  // 상마다 횟수, 보상 단계, 그리고 받을 것이 있으면 '보상 받기'
   async function drawAwards() {
     const data = await rpc('shop', auth());
-    $('awardList').replaceChildren(...Object.entries(AWARD_KEYS).map(([title, key]) => {
+    const taken = data.claimed || [];
+    const list = [...Object.entries(AWARD_KEYS), ['🚩 팀전 승리', 'teamwin']];
+    $('awardList').replaceChildren(...list.map(([title, key]) => {
       const count = (data.awards || {})[key] || 0;
       const li = tag('li', undefined, count ? 'on' : '');
-      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title]));
+      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title] || '팀전에서 우리 팀이 이기면 기록'));
+      const tiers = (data.rewards || []).filter((r) => r.award === key);
+      if (!tiers.length) return li;
+      const steps = tag('ol', undefined, 'steps');
+      let ready = 0;
+      steps.append(...tiers.map((r) => {
+        const done = taken.includes(`${key}:${r.need}`);
+        const open = !done && count >= r.need;
+        if (open) ready += r.dung;
+        return tag('li', `${done ? '✅' : open ? '🎁' : '🔒'} ${r.need}번 · ${r.dung}덩이`, done ? 'done' : open ? 'ready' : '');
+      }));
+      const get = button(ready ? `보상 받기 +${ready}` : '보상 받기', () => run('awardsPanel', async () => {
+        const pay = await rpc('claim_reward', { ...auth(), p_award: key });
+        await drawAwards();
+        note('awardsPanel', `${title} 보상 ${pay}덩이를 받았습니다!`);
+        await changed();
+      }));
+      get.disabled = !ready;
+      li.append(steps, get);
       return li;
     }));
   }

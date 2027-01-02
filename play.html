@@ -191,6 +191,10 @@
     #awardList li { width: 170px; padding: 14px 8px; gap: 4px; }
     #awardList strong { font-size: 30px; color: #ffd45c; }
     #awardList small { color: #bfeaff; word-break: keep-all; margin: 0; }
+    #awardList .steps { list-style: none; margin: 4px 0; padding: 0; font-size: 12px; line-height: 1.7; }
+    #awardList .steps li { display: block; width: auto; padding: 0; background: none; border: 0; box-shadow: none; opacity: .6; }
+    #awardList .steps li.ready { opacity: 1; color: #ffd45c; font-weight: bold; }
+    #awardList .steps li.done { opacity: .9; color: #9be7a8; }
     .goods { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
     .goods li { display: flex; flex-direction: column; align-items: center; width: 132px; padding: 8px 4px; border-radius: 14px; background: rgba(255,255,255,.12); }
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
@@ -424,7 +428,7 @@
       <div class="panelHead"><h2 class="title">🏅 내 업적</h2><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
       <ul id="awardList" class="goods"></ul>
-      <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요.</p>
+      <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요. 팀전 승리는 이번 업데이트 뒤부터 세요.</p>
     </div>
     <div id="pinPanel" class="panel" hidden>
       <div class="panelHead"><h2 class="title">🔒 비밀번호 바꾸기</h2><button data-close>대기실로</button></div>
@@ -5312,12 +5316,33 @@ function createPanels({ rpc, auth, me, changed }) {
   }
 
   // ---------- 내 업적 ----------
+  // 상마다 횟수, 보상 단계, 그리고 받을 것이 있으면 '보상 받기'
   async function drawAwards() {
     const data = await rpc('shop', auth());
-    $('awardList').replaceChildren(...Object.entries(AWARD_KEYS).map(([title, key]) => {
+    const taken = data.claimed || [];
+    const list = [...Object.entries(AWARD_KEYS), ['🚩 팀전 승리', 'teamwin']];
+    $('awardList').replaceChildren(...list.map(([title, key]) => {
       const count = (data.awards || {})[key] || 0;
       const li = tag('li', undefined, count ? 'on' : '');
-      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title]));
+      li.append(tag('b', title), tag('strong', `${count}번`), tag('small', AWARD_ABOUT[title] || '팀전에서 우리 팀이 이기면 기록'));
+      const tiers = (data.rewards || []).filter((r) => r.award === key);
+      if (!tiers.length) return li;
+      const steps = tag('ol', undefined, 'steps');
+      let ready = 0;
+      steps.append(...tiers.map((r) => {
+        const done = taken.includes(`${key}:${r.need}`);
+        const open = !done && count >= r.need;
+        if (open) ready += r.dung;
+        return tag('li', `${done ? '✅' : open ? '🎁' : '🔒'} ${r.need}번 · ${r.dung}덩이`, done ? 'done' : open ? 'ready' : '');
+      }));
+      const get = button(ready ? `보상 받기 +${ready}` : '보상 받기', () => run('awardsPanel', async () => {
+        const pay = await rpc('claim_reward', { ...auth(), p_award: key });
+        await drawAwards();
+        note('awardsPanel', `${title} 보상 ${pay}덩이를 받았습니다!`);
+        await changed();
+      }));
+      get.disabled = !ready;
+      li.append(steps, get);
       return li;
     }));
   }

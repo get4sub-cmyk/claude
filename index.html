@@ -191,6 +191,10 @@
     #awardList li { width: 170px; padding: 14px 8px; gap: 4px; }
     #awardList strong { font-size: 30px; color: #ffd45c; }
     #awardList small { color: #bfeaff; word-break: keep-all; margin: 0; }
+    #awardList .steps { list-style: none; margin: 4px 0; padding: 0; font-size: 12px; line-height: 1.7; }
+    #awardList .steps li { display: block; width: auto; padding: 0; background: none; border: 0; box-shadow: none; opacity: .6; }
+    #awardList .steps li.ready { opacity: 1; color: #ffd45c; font-weight: bold; }
+    #awardList .steps li.done { opacity: .9; color: #9be7a8; }
     .goods { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
     .goods li { display: flex; flex-direction: column; align-items: center; width: 132px; padding: 8px 4px; border-radius: 14px; background: rgba(255,255,255,.12); }
     .goods li.on { background: rgba(255,212,92,.3); outline: 2px solid #ffd45c; }
@@ -424,7 +428,7 @@
       <div class="panelHead"><h2 class="title">🏅 내 업적</h2><button data-close>대기실로</button></div>
       <p class="note" aria-live="polite"></p>
       <ul id="awardList" class="goods"></ul>
-      <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요.</p>
+      <p class="hint">사람이 2명 이상인 판에서 받은 상만 기록돼요. 팀전 승리는 이번 업데이트 뒤부터 세요.</p>
     </div>
     <div id="pinPanel" class="panel" hidden>
       <div class="panelHead"><h2 class="title">🔒 비밀번호 바꾸기</h2><button data-close>대기실로</button></div>
