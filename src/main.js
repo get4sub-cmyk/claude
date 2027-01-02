@@ -678,8 +678,10 @@ function receiveInput(id, data) {
     point: p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null });
 }
 
+let sendNumber = 0, seenNumber = 0;
 const snapshot = () => ({
   type: 'state',
+  n: ++sendNumber,                                          // 순서가 뒤바뀌어 온 옛 상태를 가려낸다
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
@@ -697,6 +699,11 @@ const snapshot = () => ({
 
 function receiveState(data) {
   if (data.type !== 'state' || data.f.length !== fighters.length) return;
+  if (data.n <= seenNumber) {                               // 늦게 온 상태는 버리고, 그 안의 사건만 보여 준다
+    for (const e of data.e) effect(...e);
+    return;
+  }
+  seenNumber = data.n;
   data.f.forEach((v, i) => {
     const f = fighters[i];
     const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow, giant, charge, power, dead] = v;
@@ -900,6 +907,7 @@ function startHost(hostNet, players, mode) {
 }
 
 function startGuest(guestNet, data) {
+  seenNumber = 0;
   role = 'guest';
   net = guestNet;
   const mine = data.roster.findIndex((p) => p.id === data.you);
@@ -1095,7 +1103,7 @@ function frame(now) {
       pending -= CONFIG.fixedStep;
     }
     sendClock += dt;
-    if (role === 'host' && sendClock >= 1 / 15) { sendClock = 0; net.broadcast(snapshot(), events.length === 0); }
+    if (role === 'host' && sendClock >= 1 / 15) { sendClock = 0; const data = snapshot(); net.broadcast(data, !data.e.length); }
   }
   if (winner) winnerAge += step;
   // 탈락하면 잠시 뒤 다른 사람을 본다. 팀전은 보던 팀원이 탈락해도 다음 팀원으로 넘어간다.

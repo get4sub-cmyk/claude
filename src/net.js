@@ -31,6 +31,7 @@ export function createHostNet(rpc, auth) {
     const peer = { pc, channel: null, offer };
     peers.set(id, peer);
     pc.ondatachannel = ({ channel }) => {
+      if (channel.label === 'fast') { peer.fast = channel; return; }
       peer.channel = channel;
       channel.onopen = () => net.onOpen(id);
       channel.onmessage = (e) => { const data = parse(e.data); if (data && peers.get(id) === peer) net.onMessage(id, data); };
@@ -55,10 +56,13 @@ export function createHostNet(rpc, auth) {
   };
   net.connected = (id) => { const p = peers.get(id); return !!(p && p.channel && p.channel.readyState === 'open'); };
   net.send = (id, data) => { if (net.connected(id)) peers.get(id).channel.send(JSON.stringify(data)); };
-  net.broadcast = (data, skipIfBusy = false) => {
+  // lossy: 놓쳐도 다음 것이 곧 오는 화면 상태. 다시 보내느라 기다리지 않는 통로로 보낸다.
+  net.broadcast = (data, lossy = false) => {
     const text = JSON.stringify(data);
-    for (const { channel } of peers.values()) {
-      if (channel && channel.readyState === 'open' && !(skipIfBusy && channel.bufferedAmount > 100000)) channel.send(text);
+    for (const { channel, fast } of peers.values()) {
+      if (!channel || channel.readyState !== 'open') continue;
+      const way = lossy && fast && fast.readyState === 'open' ? fast : channel;
+      if (!(lossy && way.bufferedAmount > 100000)) way.send(text);
     }
   };
   net.close = () => { closed = true; for (const id of [...peers.keys()]) drop(id); };
@@ -79,7 +83,8 @@ export function createGuestNet(rpc, auth) {
       const mine = pc = new RTCPeerConnection(RTC_SETUP);
       startedAt = Date.now();
       const ch = channel = mine.createDataChannel('game');
-      ch.onmessage = (e) => { const data = parse(e.data); if (data && ch === channel) net.onMessage(data); };
+      const fast = mine.createDataChannel('fast', { ordered: false, maxRetransmits: 0 });
+      ch.onmessage = fast.onmessage = (e) => { const data = parse(e.data); if (data && ch === channel) net.onMessage(data); };
       ch.onclose = () => { if (ch === channel && !closed) { startedAt = 0; channel = null; pc = null; net.onLost(); } };
       await mine.setLocalDescription(await mine.createOffer());
       await gathered(mine);

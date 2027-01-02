@@ -91,46 +91,56 @@ export function createNav(floors) {
     return -1;
   }
 
+  // 길 찾기는 봇마다 자주 부르므로, 이웃 칸은 한 번만 구해 두고 계산용 배열은 다시 쓴다.
+  const total = rampCell.length, cached = [];
+  const cellX = new Float32Array(total), cellZ = new Float32Array(total);
+  for (let n = 0; n < total; n++) { const p = center(n); cellX[n] = p.x; cellZ[n] = p.z; }
+  const cost = new Float64Array(total), came = new Int32Array(total);
+  const seen = new Uint32Array(total), done = new Uint32Array(total);
+  const heapN = [], heapF = [];
+  let search = 0, length = 0;
+  function push(f, n) {
+    let i = length++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heapF[p] <= f) break;
+      heapF[i] = heapF[p]; heapN[i] = heapN[p]; i = p;
+    }
+    heapF[i] = f; heapN[i] = n;
+  }
+  function pop() {
+    const top = heapN[0], f = heapF[--length], n = heapN[length];
+    let i = 0;
+    for (let c = 1; c < length; c = 2 * i + 1) {
+      if (c + 1 < length && heapF[c + 1] < heapF[c]) c += 1;
+      if (heapF[c] >= f) break;
+      heapF[i] = heapF[c]; heapN[i] = heapN[c]; i = c;
+    }
+    heapF[i] = f; heapN[i] = n;
+    return top;
+  }
+
   function findPath(from, to) {
     const start = nearest(from), goal = nearest(to);
     if (start < 0 || goal < 0) return [];
-    const end = center(goal);
-    const h = (n) => { const p = center(n); return Math.hypot(p.x - end.x, p.z - end.z) / CELL; };
-    const cost = new Map([[start, 0]]), came = new Map(), done = new Set();
-    const heap = [[h(start), start]];
-    const push = (item) => {
-      heap.push(item);
-      for (let i = heap.length - 1; i > 0;) {
-        const p = (i - 1) >> 1;
-        if (heap[p][0] <= heap[i][0]) break;
-        [heap[p], heap[i]] = [heap[i], heap[p]]; i = p;
-      }
-    };
-    const pop = () => {
-      const top = heap[0], last = heap.pop();
-      if (heap.length) {
-        heap[0] = last;
-        for (let i = 0; ;) {
-          let s = i;
-          for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[s][0]) s = c;
-          if (s === i) break;
-          [heap[s], heap[i]] = [heap[i], heap[s]]; i = s;
-        }
-      }
-      return top[1];
-    };
-    while (heap.length) {
+    const ex = cellX[goal], ez = cellZ[goal];
+    const h = (n) => { const x = cellX[n] - ex, z = cellZ[n] - ez; return Math.sqrt(x * x + z * z) / CELL; };
+    search += 1;
+    length = 0;
+    cost[start] = 0; came[start] = -1; seen[start] = search;
+    push(h(start), start);
+    while (length) {
       const n = pop();
       if (n === goal) {
         const path = [];
-        for (let m = n; m !== undefined; m = came.get(m)) path.unshift(center(m));
-        return path;
+        for (let m = n; m >= 0; m = came[m]) path.push(center(m));
+        return path.reverse();
       }
-      if (done.has(n)) continue;
-      done.add(n);
-      for (const [m, step] of neighbors(n)) {
-        const g = cost.get(n) + step;
-        if (g < (cost.get(m) ?? Infinity)) { cost.set(m, g); came.set(m, n); push([g + h(m), m]); }
+      if (done[n] === search) continue;
+      done[n] = search;
+      for (const [m, step] of cached[n] || (cached[n] = neighbors(n))) {
+        const g = cost[n] + step;
+        if (seen[m] !== search || g < cost[m]) { seen[m] = search; cost[m] = g; came[m] = n; push(g + h(m), m); }
       }
     }
     return [];

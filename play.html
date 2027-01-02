@@ -4244,46 +4244,56 @@ function createNav(floors) {
     return -1;
   }
 
+  // 길 찾기는 봇마다 자주 부르므로, 이웃 칸은 한 번만 구해 두고 계산용 배열은 다시 쓴다.
+  const total = rampCell.length, cached = [];
+  const cellX = new Float32Array(total), cellZ = new Float32Array(total);
+  for (let n = 0; n < total; n++) { const p = center(n); cellX[n] = p.x; cellZ[n] = p.z; }
+  const cost = new Float64Array(total), came = new Int32Array(total);
+  const seen = new Uint32Array(total), done = new Uint32Array(total);
+  const heapN = [], heapF = [];
+  let search = 0, length = 0;
+  function push(f, n) {
+    let i = length++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heapF[p] <= f) break;
+      heapF[i] = heapF[p]; heapN[i] = heapN[p]; i = p;
+    }
+    heapF[i] = f; heapN[i] = n;
+  }
+  function pop() {
+    const top = heapN[0], f = heapF[--length], n = heapN[length];
+    let i = 0;
+    for (let c = 1; c < length; c = 2 * i + 1) {
+      if (c + 1 < length && heapF[c + 1] < heapF[c]) c += 1;
+      if (heapF[c] >= f) break;
+      heapF[i] = heapF[c]; heapN[i] = heapN[c]; i = c;
+    }
+    heapF[i] = f; heapN[i] = n;
+    return top;
+  }
+
   function findPath(from, to) {
     const start = nearest(from), goal = nearest(to);
     if (start < 0 || goal < 0) return [];
-    const end = center(goal);
-    const h = (n) => { const p = center(n); return Math.hypot(p.x - end.x, p.z - end.z) / CELL; };
-    const cost = new Map([[start, 0]]), came = new Map(), done = new Set();
-    const heap = [[h(start), start]];
-    const push = (item) => {
-      heap.push(item);
-      for (let i = heap.length - 1; i > 0;) {
-        const p = (i - 1) >> 1;
-        if (heap[p][0] <= heap[i][0]) break;
-        [heap[p], heap[i]] = [heap[i], heap[p]]; i = p;
-      }
-    };
-    const pop = () => {
-      const top = heap[0], last = heap.pop();
-      if (heap.length) {
-        heap[0] = last;
-        for (let i = 0; ;) {
-          let s = i;
-          for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[s][0]) s = c;
-          if (s === i) break;
-          [heap[s], heap[i]] = [heap[i], heap[s]]; i = s;
-        }
-      }
-      return top[1];
-    };
-    while (heap.length) {
+    const ex = cellX[goal], ez = cellZ[goal];
+    const h = (n) => { const x = cellX[n] - ex, z = cellZ[n] - ez; return Math.sqrt(x * x + z * z) / CELL; };
+    search += 1;
+    length = 0;
+    cost[start] = 0; came[start] = -1; seen[start] = search;
+    push(h(start), start);
+    while (length) {
       const n = pop();
       if (n === goal) {
         const path = [];
-        for (let m = n; m !== undefined; m = came.get(m)) path.unshift(center(m));
-        return path;
+        for (let m = n; m >= 0; m = came[m]) path.push(center(m));
+        return path.reverse();
       }
-      if (done.has(n)) continue;
-      done.add(n);
-      for (const [m, step] of neighbors(n)) {
-        const g = cost.get(n) + step;
-        if (g < (cost.get(m) ?? Infinity)) { cost.set(m, g); came.set(m, n); push([g + h(m), m]); }
+      if (done[n] === search) continue;
+      done[n] = search;
+      for (const [m, step] of cached[n] || (cached[n] = neighbors(n))) {
+        const g = cost[n] + step;
+        if (seen[m] !== search || g < cost[m]) { seen[m] = search; cost[m] = g; came[m] = n; push(g + h(m), m); }
       }
     }
     return [];
@@ -4795,6 +4805,7 @@ function createHostNet(rpc, auth) {
     const peer = { pc, channel: null, offer };
     peers.set(id, peer);
     pc.ondatachannel = ({ channel }) => {
+      if (channel.label === 'fast') { peer.fast = channel; return; }
       peer.channel = channel;
       channel.onopen = () => net.onOpen(id);
       channel.onmessage = (e) => { const data = parse(e.data); if (data && peers.get(id) === peer) net.onMessage(id, data); };
@@ -4819,10 +4830,13 @@ function createHostNet(rpc, auth) {
   };
   net.connected = (id) => { const p = peers.get(id); return !!(p && p.channel && p.channel.readyState === 'open'); };
   net.send = (id, data) => { if (net.connected(id)) peers.get(id).channel.send(JSON.stringify(data)); };
-  net.broadcast = (data, skipIfBusy = false) => {
+  // lossy: 놓쳐도 다음 것이 곧 오는 화면 상태. 다시 보내느라 기다리지 않는 통로로 보낸다.
+  net.broadcast = (data, lossy = false) => {
     const text = JSON.stringify(data);
-    for (const { channel } of peers.values()) {
-      if (channel && channel.readyState === 'open' && !(skipIfBusy && channel.bufferedAmount > 100000)) channel.send(text);
+    for (const { channel, fast } of peers.values()) {
+      if (!channel || channel.readyState !== 'open') continue;
+      const way = lossy && fast && fast.readyState === 'open' ? fast : channel;
+      if (!(lossy && way.bufferedAmount > 100000)) way.send(text);
     }
   };
   net.close = () => { closed = true; for (const id of [...peers.keys()]) drop(id); };
@@ -4843,7 +4857,8 @@ function createGuestNet(rpc, auth) {
       const mine = pc = new RTCPeerConnection(RTC_SETUP);
       startedAt = Date.now();
       const ch = channel = mine.createDataChannel('game');
-      ch.onmessage = (e) => { const data = parse(e.data); if (data && ch === channel) net.onMessage(data); };
+      const fast = mine.createDataChannel('fast', { ordered: false, maxRetransmits: 0 });
+      ch.onmessage = fast.onmessage = (e) => { const data = parse(e.data); if (data && ch === channel) net.onMessage(data); };
       ch.onclose = () => { if (ch === channel && !closed) { startedAt = 0; channel = null; pc = null; net.onLost(); } };
       await mine.setLocalDescription(await mine.createOffer());
       await gathered(mine);
@@ -6357,8 +6372,10 @@ function receiveInput(id, data) {
     point: p && [p.x, p.y, p.z].every(Number.isFinite) ? { x: p.x, y: p.y, z: p.z } : null });
 }
 
+let sendNumber = 0, seenNumber = 0;
 const snapshot = () => ({
   type: 'state',
+  n: ++sendNumber,                                          // 순서가 뒤바뀌어 온 옛 상태를 가려낸다
   f: fighters.map(({ ch, weapon, dash }) => [ch.pos.x, ch.pos.y, ch.pos.z, ch.vel.x, ch.vel.z, ch.facing, ch.hp, ch.stun,
     ch.invulnerable, ch.throwing, ch.ammo, ch.grounded ? 1 : 0, weapon.ammo, weapon.reload, dash.left, dash.cooldown,
     ch.fx.shield, ch.fx.range, ch.fx.speed, ch.fx.slow, ch.giant ? 1 : 0, ch.charge, ch.power, ch.dead ? 1 : 0].map(round2)),
@@ -6376,6 +6393,11 @@ const snapshot = () => ({
 
 function receiveState(data) {
   if (data.type !== 'state' || data.f.length !== fighters.length) return;
+  if (data.n <= seenNumber) {                               // 늦게 온 상태는 버리고, 그 안의 사건만 보여 준다
+    for (const e of data.e) effect(...e);
+    return;
+  }
+  seenNumber = data.n;
   data.f.forEach((v, i) => {
     const f = fighters[i];
     const [x, y, z, vx, vz, facing, hp, stun, invulnerable, throwing, ammo, grounded, shots, reload, left, cooldown, shield, range, speed, slow, giant, charge, power, dead] = v;
@@ -6579,6 +6601,7 @@ function startHost(hostNet, players, mode) {
 }
 
 function startGuest(guestNet, data) {
+  seenNumber = 0;
   role = 'guest';
   net = guestNet;
   const mine = data.roster.findIndex((p) => p.id === data.you);
@@ -6774,7 +6797,7 @@ function frame(now) {
       pending -= CONFIG.fixedStep;
     }
     sendClock += dt;
-    if (role === 'host' && sendClock >= 1 / 15) { sendClock = 0; net.broadcast(snapshot(), events.length === 0); }
+    if (role === 'host' && sendClock >= 1 / 15) { sendClock = 0; const data = snapshot(); net.broadcast(data, !data.e.length); }
   }
   if (winner) winnerAge += step;
   // 탈락하면 잠시 뒤 다른 사람을 본다. 팀전은 보던 팀원이 탈락해도 다음 팀원으로 넘어간다.
