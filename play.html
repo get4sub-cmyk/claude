@@ -72,6 +72,10 @@
              color: #fff; text-shadow: 0 2px 3px #000; }
     .popup.mine { color: #bfeaff; }
     .tag.self .bar { display: none; }
+    .ttl { display: block; font-size: 11px; font-weight: bold; color: #ffe35a; text-shadow: 0 1px 2px #000; }
+    .tag.titled { margin-top: -28px; }
+    .titleDemo { display: block; margin: 12px 0 10px; font-size: 14px; }
+    .goods .titleDemo .ttl { font-size: 15px; margin: 0 0 2px; color: #ffe35a; }
     .nm { display: inline-block; padding: 1px 8px; border-radius: 9px; border: 2px solid; font-weight: bold; text-shadow: none; }
     .nm-gold { background: linear-gradient(#fff3a8, #f5b800); border-color: #a87500; color: #4a3200 !important; }
     .nm-pink { background: #ffc2da; border-color: #e0558f; color: #7a1742 !important; }
@@ -2299,6 +2303,19 @@ const ITEM_LOOKS = {
   name_flower: { tag: 'flower' },
   name_wood: { tag: 'wood' },
   name_army: { tag: 'army' },
+  title_win: { title: '눈싸움 왕' },
+  title_dodge: { title: '회피의 달인' },
+  title_peace: { title: '평화 지킴이' },
+  title_effort: { title: '불굴의 도전자' },
+  title_hit: { title: '눈덩이 장인' },
+  title_rescue: { title: '구급대장' },
+  title_slay: { title: '왕 사냥꾼' },
+  title_escape: { title: '탈출의 명수' },
+  title_arrest: { title: '열쇠 파수꾼' },
+  ice_snowman: { ice: 'snowman' },
+  ice_crystal: { ice: 'crystal' },
+  ice_gift: { ice: 'gift' },
+  ice_bar: { ice: 'bar' },
 };
 
 // 입은 물건 { 자리: 물건 } → 모양. 자리 순서대로 덧입힌다.
@@ -3365,6 +3382,181 @@ function createPadlock(color) {
   group.add(body, loop, hole);
   return group;
 }
+// 체력이 0이 되면 얼음이 되었다가 깨져 사라지는 효과
+
+const iceBlockMaterial = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.2, emissive: 0x3a6a8a, emissiveIntensity: 0.35, flatShading: true, depthWrite: false });
+const iceBodyMaterial = new THREE.MeshStandardMaterial({ color: 0xa9dcf5, roughness: 0.15, metalness: 0.25, emissive: 0x2a5a80, emissiveIntensity: 0.4 });
+const iceBlockGeometry = new THREE.IcosahedronGeometry(0.9, 0);
+const shardGeometry = new THREE.TetrahedronGeometry(0.2);
+const FREEZE = 1.0, TOTAL = 2.1;
+
+// 상점의 얼음 꾸미기. 겉모습만 다르고 얼어 있는 시간·판정은 같다.
+const frost = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.18, ...more });
+const snowPaint = frost(0xf4fbff), coalPaint = frost(0x222222), carrotPaint = frost(0xff8a2a), woodPaint = frost(0x9a6a3c);
+const redPaint = frost(0xe5393f), goldPaint = frost(0xffd23f), pinkPaint = frost(0xff8fc0), mintPaint = frost(0x8ff0cf);
+const crystalBodyPaint = frost(0xd9b8ff, { roughness: 0.1, metalness: 0.3 });
+const crystalPaint = frost(0xb98cff, { transparent: true, opacity: 0.55, flatShading: true, depthWrite: false });
+const ballShape = new THREE.SphereGeometry(0.5, 16, 12);
+const boxShape = new THREE.BoxGeometry(1, 1, 1);
+const coneShape = new THREE.ConeGeometry(0.5, 1, 12);
+const tubeShape = new THREE.CylinderGeometry(0.5, 0.5, 1, 18);
+const gemShape = new THREE.OctahedronGeometry(0.5);
+const loopShape = new THREE.TorusGeometry(0.5, 0.16, 8, 16);
+function put(parent, geometry, material, w, h, d, x, y, z) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.scale.set(w, h, d);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+// 바닥(y=0) 기준으로 캐릭터를 덮는 모양. shard는 깨질 때 조각의 재질
+const ICE_SHAPES = {
+  snowman: { shard: snowPaint, build(g) {
+    put(g, ballShape, snowPaint, 1, 0.85, 1, 0, 0.4, 0);
+    put(g, ballShape, snowPaint, 0.76, 0.66, 0.76, 0, 0.92, 0);
+    put(g, ballShape, snowPaint, 0.56, 0.52, 0.56, 0, 1.36, 0);
+    for (const s of [-1, 1]) {
+      put(g, ballShape, coalPaint, 0.07, 0.09, 0.07, s * 0.1, 1.42, 0.25);
+      put(g, tubeShape, woodPaint, 0.05, 0.5, 0.05, s * 0.52, 1.02, 0).rotation.z = -s * 1.1;
+    }
+    put(g, coneShape, carrotPaint, 0.11, 0.28, 0.11, 0, 1.33, 0.37).rotation.x = Math.PI / 2;
+    for (const y of [1.02, 0.86]) put(g, ballShape, coalPaint, 0.08, 0.08, 0.08, 0, y, 0.37);
+    put(g, tubeShape, redPaint, 0.38, 0.26, 0.38, 0, 1.69, 0);
+    put(g, tubeShape, redPaint, 0.52, 0.04, 0.52, 0, 1.57, 0);
+  } },
+  gift: { shard: redPaint, build(g) {
+    put(g, boxShape, redPaint, 1, 1.15, 1, 0, 0.58, 0);
+    put(g, boxShape, redPaint, 1.1, 0.24, 1.1, 0, 1.22, 0);
+    put(g, boxShape, goldPaint, 0.2, 1.4, 1.14, 0, 0.66, 0);
+    put(g, boxShape, goldPaint, 1.14, 1.4, 0.2, 0, 0.66, 0);
+    for (const s of [-1, 1]) put(g, loopShape, goldPaint, 0.28, 0.24, 0.28, s * 0.17, 1.47, 0).rotation.z = s * 0.5;
+  } },
+  bar: { shard: pinkPaint, build(g) {
+    put(g, boxShape, woodPaint, 0.18, 0.5, 0.08, 0, 0.22, 0);
+    put(g, boxShape, mintPaint, 0.84, 0.5, 0.42, 0, 0.66, 0);
+    put(g, boxShape, pinkPaint, 0.84, 0.5, 0.42, 0, 1.16, 0);
+    put(g, tubeShape, pinkPaint, 0.84, 0.42, 0.84, 0, 1.41, 0).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) put(g, ballShape, coalPaint, 0.08, 0.11, 0.06, s * 0.14, 1.14, 0.22);
+    put(g, ballShape, coalPaint, 0.16, 0.06, 0.05, 0, 0.98, 0.22);
+  } },
+};
+
+// 캐릭터를 얼린 모습으로 바꾼다. 되돌릴 것(saved)과 덮는 덩어리(block), 조각 재질(shard)을 돌려준다.
+function dressIce(ch, kind = '') {
+  const saved = [];
+  const shape = ICE_SHAPES[kind];
+  ch.model.visible = !shape;
+  let block, shard = iceBodyMaterial;
+  if (shape) {
+    block = new THREE.Group();
+    const inner = new THREE.Group();                         // 덩어리가 늘어나는 비율(0.85, 1.15)을 되돌린다
+    inner.scale.set(1 / 0.85, 1 / 1.15, 1 / 0.85);
+    inner.position.y = -0.75 / 1.15;
+    shape.build(inner);
+    block.add(inner);
+    shard = shape.shard;
+  } else {
+    const body = kind === 'crystal' ? crystalBodyPaint : iceBodyMaterial;
+    ch.group.traverse((m) => { if (m.isMesh) { saved.push([m, m.material]); m.material = body; } });
+    block = new THREE.Mesh(iceBlockGeometry, kind === 'crystal' ? crystalPaint : iceBlockMaterial);
+    if (kind === 'crystal') {
+      for (const [x, y, z, w, h, lean] of [[-0.75, -0.25, 0.2, 0.42, 0.95, 0.5], [0.75, -0.2, 0.1, 0.46, 1.05, -0.5], [0.05, 0.85, 0, 0.4, 0.85, 0], [-0.45, 0.6, -0.2, 0.3, 0.65, 0.6], [0.5, 0.55, 0.3, 0.28, 0.6, -0.65]]) {
+        put(block, gemShape, crystalPaint, w, h, w, x, y, z).rotation.z = lean;
+      }
+      shard = crystalBodyPaint;
+    }
+  }
+  block.position.y = 0.75;
+  ch.group.add(block);
+  return { saved, block, shard };
+}
+
+function createIce(scene, onShatter = () => {}) {
+  const cases = [];
+
+  // revivable: 팀전. ch.dead가 될 때까지 얼음인 채로 기다린다.
+  function start(ch, revivable = false) {
+    ch.model.rotation.x = 0;
+    ch.model.rotation.z = 0;
+    ch.model.position.y = 0;
+    const { saved, block, shard } = dressIce(ch, ch.iceStyle);
+    block.scale.setScalar(0.01);
+    ch.frozen = true;
+    ch.shattered = false;
+    cases.push({ ch, saved, block, shard, t: 0, shards: [], revivable });
+  }
+
+  function shatter(c) {
+    c.ch.shattered = true;
+    const ground = c.ch.pos.y;
+    for (let i = 0; i < 46; i++) {
+      const mesh = new THREE.Mesh(shardGeometry, c.shard);
+      const angle = Math.random() * Math.PI * 2;
+      mesh.position.set(c.ch.pos.x + Math.cos(angle) * 0.3, ground + Math.random() * 1.5, c.ch.pos.z + Math.sin(angle) * 0.3);
+      mesh.scale.setScalar(0.5 + Math.random() * 1.1);
+      scene.add(mesh);
+      c.shards.push({ mesh, size: mesh.scale.x, ground,
+        vel: new THREE.Vector3(Math.cos(angle) * (1 + Math.random() * 3), 2 + Math.random() * 5, Math.sin(angle) * (1 + Math.random() * 3)) });
+    }
+    onShatter(c.ch);
+  }
+
+  function update(dt) {
+    for (const c of cases) {
+      c.t += dt;
+      if (c.revivable) {
+        if (!c.ch.dead) {
+          const grow = Math.min(1, c.t / 0.25);
+          c.block.scale.set(0.85 * grow, 1.15 * grow, 0.85 * grow);
+          c.block.position.x = c.t > CONFIG.team.down * 0.7 ? Math.sin(c.t * 90) * 0.05 : 0;
+          continue;
+        }
+        c.revivable = false;
+        c.t = FREEZE;                                        // 시간이 다 되면 바로 깨진다
+      }
+      if (c.t < FREEZE) {
+        const grow = Math.min(1, c.t / 0.25);
+        const tremble = c.t > FREEZE - 0.3 ? Math.sin(c.t * 90) * 0.05 : 0;    // 깨지기 직전 떨림
+        c.block.scale.set(0.85 * grow, 1.15 * grow, 0.85 * grow);
+        c.block.position.x = tremble;
+        continue;
+      }
+      if (!c.ch.shattered) shatter(c);
+      for (const s of c.shards) {
+        s.vel.y -= 18 * dt;
+        s.mesh.position.addScaledVector(s.vel, dt);
+        s.mesh.rotation.x += dt * 7;
+        s.mesh.rotation.z += dt * 5;
+        if (s.mesh.position.y < s.ground + 0.08) { s.mesh.position.y = s.ground + 0.08; s.vel.multiplyScalar(0.5); s.vel.y = Math.abs(s.vel.y) * 0.5; }
+        s.mesh.scale.setScalar(s.size * Math.min(1, Math.max(0, (TOTAL - c.t) / 0.5)));
+        s.mesh.visible = c.t < TOTAL;
+      }
+    }
+  }
+
+  // 얼음 효과가 모두 끝났는지
+  const done = (ch) => cases.some((c) => c.ch === ch && c.t >= TOTAL);
+
+  function restore(c) {
+    for (const [mesh, material] of c.saved) mesh.material = material;
+    c.ch.group.remove(c.block);
+    c.shards.forEach((s) => scene.remove(s.mesh));
+    c.ch.frozen = c.ch.shattered = false;
+    c.ch.group.visible = true;
+    c.ch.model.visible = true;
+  }
+
+  function thaw(ch) {                                        // 구급키트로 녹이기
+    const i = cases.findIndex((c) => c.ch === ch);
+    if (i >= 0) restore(cases.splice(i, 1)[0]);
+  }
+
+  function reset() {
+    cases.splice(0).forEach(restore);
+  }
+
+  return { start, update, done, thaw, reset };
+}
 // 대기실과 홈 화면에 쓰는 캐릭터 그림. 게임 속 모델을 한 번 찍어 둔다.
 
 const portraits = new Map();
@@ -3404,6 +3596,7 @@ function draw(color, throwing, key, wear, view, scale) {
     ch.snowHeld.visible = true;
     ch.snowHeld.position.set(0.5, 1.4, 0.08);
   }
+  if (view === 'ice') dressIce(ch, lookOf(wear).ice).block.scale.set(0.85, 1.15, 0.85);   // 상점의 얼음 견본
   studio.scene.add(ch.group);
   studio.renderer.render(studio.scene, studio.camera);
   const url = studio.renderer.domElement.toDataURL();
@@ -4031,104 +4224,6 @@ function createCombat(scene, onEvent = () => {}) {
   }
 
   return { balls, giants, fire, roll, update, clear, showLevel, splash, tick, mirror, mirrorGiants };
-}
-// 체력이 0이 되면 얼음이 되었다가 깨져 사라지는 효과
-
-const iceBlockMaterial = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.2, emissive: 0x3a6a8a, emissiveIntensity: 0.35, flatShading: true, depthWrite: false });
-const iceBodyMaterial = new THREE.MeshStandardMaterial({ color: 0xa9dcf5, roughness: 0.15, metalness: 0.25, emissive: 0x2a5a80, emissiveIntensity: 0.4 });
-const iceBlockGeometry = new THREE.IcosahedronGeometry(0.9, 0);
-const shardGeometry = new THREE.TetrahedronGeometry(0.2);
-const FREEZE = 1.0, TOTAL = 2.1;
-
-function createIce(scene, onShatter = () => {}) {
-  const cases = [];
-
-  // revivable: 팀전. ch.dead가 될 때까지 얼음인 채로 기다린다.
-  function start(ch, revivable = false) {
-    const saved = [];
-    ch.model.rotation.x = 0;
-    ch.model.rotation.z = 0;
-    ch.model.position.y = 0;
-    ch.model.visible = true;
-    ch.group.traverse((m) => { if (m.isMesh) { saved.push([m, m.material]); m.material = iceBodyMaterial; } });
-    const block = new THREE.Mesh(iceBlockGeometry, iceBlockMaterial);
-    block.position.y = 0.75;
-    block.scale.setScalar(0.01);
-    ch.group.add(block);
-    ch.frozen = true;
-    ch.shattered = false;
-    cases.push({ ch, saved, block, t: 0, shards: [], revivable });
-  }
-
-  function shatter(c) {
-    c.ch.shattered = true;
-    const ground = c.ch.pos.y;
-    for (let i = 0; i < 46; i++) {
-      const mesh = new THREE.Mesh(shardGeometry, iceBodyMaterial);
-      const angle = Math.random() * Math.PI * 2;
-      mesh.position.set(c.ch.pos.x + Math.cos(angle) * 0.3, ground + Math.random() * 1.5, c.ch.pos.z + Math.sin(angle) * 0.3);
-      mesh.scale.setScalar(0.5 + Math.random() * 1.1);
-      scene.add(mesh);
-      c.shards.push({ mesh, size: mesh.scale.x, ground,
-        vel: new THREE.Vector3(Math.cos(angle) * (1 + Math.random() * 3), 2 + Math.random() * 5, Math.sin(angle) * (1 + Math.random() * 3)) });
-    }
-    onShatter(c.ch);
-  }
-
-  function update(dt) {
-    for (const c of cases) {
-      c.t += dt;
-      if (c.revivable) {
-        if (!c.ch.dead) {
-          const grow = Math.min(1, c.t / 0.25);
-          c.block.scale.set(0.85 * grow, 1.15 * grow, 0.85 * grow);
-          c.block.position.x = c.t > CONFIG.team.down * 0.7 ? Math.sin(c.t * 90) * 0.05 : 0;
-          continue;
-        }
-        c.revivable = false;
-        c.t = FREEZE;                                        // 시간이 다 되면 바로 깨진다
-      }
-      if (c.t < FREEZE) {
-        const grow = Math.min(1, c.t / 0.25);
-        const tremble = c.t > FREEZE - 0.3 ? Math.sin(c.t * 90) * 0.05 : 0;    // 깨지기 직전 떨림
-        c.block.scale.set(0.85 * grow, 1.15 * grow, 0.85 * grow);
-        c.block.position.x = tremble;
-        continue;
-      }
-      if (!c.ch.shattered) shatter(c);
-      for (const s of c.shards) {
-        s.vel.y -= 18 * dt;
-        s.mesh.position.addScaledVector(s.vel, dt);
-        s.mesh.rotation.x += dt * 7;
-        s.mesh.rotation.z += dt * 5;
-        if (s.mesh.position.y < s.ground + 0.08) { s.mesh.position.y = s.ground + 0.08; s.vel.multiplyScalar(0.5); s.vel.y = Math.abs(s.vel.y) * 0.5; }
-        s.mesh.scale.setScalar(s.size * Math.min(1, Math.max(0, (TOTAL - c.t) / 0.5)));
-        s.mesh.visible = c.t < TOTAL;
-      }
-    }
-  }
-
-  // 얼음 효과가 모두 끝났는지
-  const done = (ch) => cases.some((c) => c.ch === ch && c.t >= TOTAL);
-
-  function restore(c) {
-    for (const [mesh, material] of c.saved) mesh.material = material;
-    c.ch.group.remove(c.block);
-    c.shards.forEach((s) => scene.remove(s.mesh));
-    c.ch.frozen = c.ch.shattered = false;
-    c.ch.group.visible = true;
-  }
-
-  function thaw(ch) {                                        // 구급키트로 녹이기
-    const i = cases.findIndex((c) => c.ch === ch);
-    if (i >= 0) restore(cases.splice(i, 1)[0]);
-  }
-
-  function reset() {
-    cases.splice(0).forEach(restore);
-  }
-
-  return { start, update, done, thaw, reset };
 }
 // 8단계 장치: 체육관의 미끄럼 바닥과 농구공, 과학실의 깨지는 비커와 시간제 장판
 
@@ -5385,9 +5480,9 @@ function createResults() {
 }
 // 대기실에서 여는 화면: 상점, 내 비밀번호, 학생 관리(선생님)
 
-const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', glove: '장갑', ball: '눈덩이 꾸미기', name: '이름표 꾸미기' };
-const NEED_NAMES = { hit: '타격상', win: '승리상', rescue: '구출상' };
-const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', glove: '장갑', ball: '눈덩이 꾸미기', name: '이름표 꾸미기', title: '칭호', ice: '얼음 꾸미기' };
+const NEED_NAMES = Object.fromEntries(Object.entries(AWARD_KEYS).map(([title, key]) => [key, title.split(' ')[1]]));
+const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back', ice: 'ice' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 function createPanels({ rpc, auth, me, changed }) {
@@ -5424,6 +5519,12 @@ function createPanels({ rpc, auth, me, changed }) {
   }
 
   // ---------- 상점·옷장 ----------
+  // 이름 위에 칭호가 붙은 모습
+  function titlePreview(title) {
+    const el = tag('span', undefined, 'titleDemo');
+    el.append(tag('small', title, 'ttl'), tag('span', me().name || '닉네임'));
+    return el;
+  }
   // 서버의 내 물건을 읽고, 입거나 산 뒤 같은 화면을 다시 그린다.
   async function wardrobe(panel, redraw) {
     const data = await rpc('shop', auth());
@@ -5438,10 +5539,10 @@ function createPanels({ rpc, auth, me, changed }) {
     const card = (item, price) => {
       const { slot } = item;
       const li = tag('li');
-      const deco = slot === 'ball' || slot === 'name';      // 눈덩이·이름표는 그림 대신 견본
+      const deco = slot === 'ball' || slot === 'name' || slot === 'title';   // 눈덩이·이름표·칭호는 그림 대신 견본
       const look = deco ? ITEM_LOOKS[item.id] || {} : null;
       const face = !deco ? tag('img') : slot === 'ball' ? tag('i', undefined, `ballDemo ball-${look.ball}`)
-        : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
+        : slot === 'title' ? titlePreview(look.title) : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
       const trial = { ...worn, [slot]: item.id };
       if (slot === 'hat' || slot === 'hair' || slot === 'shirt') delete trial.pajama;
       if (!deco) { face.src = portrait(color, false, trial, SLOT_VIEWS[slot]); face.alt = ''; }
@@ -5478,7 +5579,7 @@ function createPanels({ rpc, auth, me, changed }) {
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
     const gated = data.items.some((i) => i.slot === tab && i.need);   // 선생님은 조건이 없다
-    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.', glove: '팀전 구출상을 3번 받으면 살 수 있어요.' }[tab];
+    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.', glove: '팀전 구출상을 3번 받으면 살 수 있어요.', title: '칭호마다 정해진 상을 10번 받으면 1덩이에 살 수 있어요.' }[tab];
     $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 
@@ -5767,13 +5868,16 @@ function createLobby({ onSolo, onHost, onGuest, onState }) {
     face.alt = '';
     const who = document.createElement('b');
     who.textContent = p.name;
-    const deco = lookOf(p.wear).tag;
+    const { tag: deco, title } = lookOf(p.wear);
     if (deco) who.className = `nm nm-${deco}`;
+    const badge = document.createElement('small');
+    badge.className = 'ttl';
+    badge.textContent = title || '';
     const sub = document.createElement('small');
     sub.textContent = p.bot ? '연습 봇' : (p.teacher ? '선생님' : `${p.number}번`) + (p.id === state.you ? ` · ${p.dung || 0}덩이` : '');
     const mark = document.createElement('em');
     mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
-    li.append(face, who, sub, mark);
+    li.append(face, ...(title ? [badge] : []), who, sub, mark);
     if (host && !p.teacher) {
       const kick = document.createElement('button');
       kick.textContent = p.bot ? '빼기' : '강퇴';
@@ -6953,6 +7057,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
     scene.add(ch.group, ch.shadow);
     const look = lookOf(entry.wear);
     ch.ball = look.ball || '';
+    ch.iceStyle = look.ice || '';
     if (entry.team) {                                       // 발밑 팀 색 고리(얼음이 되어도 색 유지)
       ch.team = entry.team;
       ch.ring = new THREE.Mesh(teamRing, teamPaint[entry.team]);
@@ -6960,7 +7065,7 @@ function buildFighters(list, myIndex, mode = 'solo') {
       scene.add(ch.ring);
     }
     let bar = null;
-    if (i !== myIndex || look.tag || entry.team) {                      // 꾸민 이름표는 내 것도 보인다
+    if (i !== myIndex || look.tag || look.title || entry.team) {        // 꾸민 이름표·칭호는 내 것도 보인다
       bar = document.createElement('div');
       bar.className = `${i === myIndex ? 'tag self' : 'tag'}${entry.team ? ` ${entry.team}` : ''}`;
       const label = document.createElement('span');
@@ -6970,6 +7075,13 @@ function buildFighters(list, myIndex, mode = 'solo') {
       gauge.className = 'bar';
       gauge.appendChild(document.createElement('i'));
       bar.append(label, gauge);
+      if (look.title) {
+        const title = document.createElement('small');
+        title.className = 'ttl';
+        title.textContent = look.title;
+        bar.prepend(title);
+        bar.classList.add('titled');
+      }
       document.getElementById('bars').appendChild(bar);
     }
     return { ...entry, ch, bar, weapon: createWeapon(), pending: null, dash: { left: 0, cooldown: 0 }, items: [], stock: [], itemAge: 0, giantGuard: 0, gathering: 0,

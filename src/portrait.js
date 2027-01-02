@@ -1,6 +1,8 @@
 // 대기실과 홈 화면에 쓰는 캐릭터 그림. 게임 속 모델을 한 번 찍어 둔다.
 import * as THREE from 'three';
 import { createCharacter } from './entities.js';
+import { dressIce } from './ice.js';
+import { lookOf } from './items.js';
 
 const portraits = new Map();
 let studio = null;
@@ -39,6 +41,7 @@ function draw(color, throwing, key, wear, view, scale) {
     ch.snowHeld.visible = true;
     ch.snowHeld.position.set(0.5, 1.4, 0.08);
   }
+  if (view === 'ice') dressIce(ch, lookOf(wear).ice).block.scale.set(0.85, 1.15, 0.85);   // 상점의 얼음 견본
   studio.scene.add(ch.group);
   studio.renderer.render(studio.scene, studio.camera);
   const url = studio.renderer.domElement.toDataURL();

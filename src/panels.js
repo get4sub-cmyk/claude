@@ -4,9 +4,9 @@ import { ITEM_LOOKS } from './items.js';
 import { AWARD_KEYS } from './score.js';
 import { AWARD_ABOUT } from './results.js';
 
-const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', glove: '장갑', ball: '눈덩이 꾸미기', name: '이름표 꾸미기' };
-const NEED_NAMES = { hit: '타격상', win: '승리상', rescue: '구출상' };
-const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back' };
+const SLOT_NAMES = { skin: '피부색', hat: '모자', hair: '머리', eyes: '눈', glasses: '안경', mask: '마스크', shirt: '옷', pajama: '동물 잠옷', bag: '가방', shoes: '신발', glove: '장갑', ball: '눈덩이 꾸미기', name: '이름표 꾸미기', title: '칭호', ice: '얼음 꾸미기' };
+const NEED_NAMES = Object.fromEntries(Object.entries(AWARD_KEYS).map(([title, key]) => [key, title.split(' ')[1]]));
+const SLOT_VIEWS = { skin: 'face', hat: 'face', hair: 'face', eyes: 'face', glasses: 'face', mask: 'face', bag: 'back', ice: 'ice' };
 
 // rpc: 서버 호출, auth: 지금 사용자의 열쇠, me: () => 대기실의 내 정보 { color }, changed: 바뀐 뒤 대기실 새로 읽기
 export function createPanels({ rpc, auth, me, changed }) {
@@ -43,6 +43,12 @@ export function createPanels({ rpc, auth, me, changed }) {
   }
 
   // ---------- 상점·옷장 ----------
+  // 이름 위에 칭호가 붙은 모습
+  function titlePreview(title) {
+    const el = tag('span', undefined, 'titleDemo');
+    el.append(tag('small', title, 'ttl'), tag('span', me().name || '닉네임'));
+    return el;
+  }
   // 서버의 내 물건을 읽고, 입거나 산 뒤 같은 화면을 다시 그린다.
   async function wardrobe(panel, redraw) {
     const data = await rpc('shop', auth());
@@ -57,10 +63,10 @@ export function createPanels({ rpc, auth, me, changed }) {
     const card = (item, price) => {
       const { slot } = item;
       const li = tag('li');
-      const deco = slot === 'ball' || slot === 'name';      // 눈덩이·이름표는 그림 대신 견본
+      const deco = slot === 'ball' || slot === 'name' || slot === 'title';   // 눈덩이·이름표·칭호는 그림 대신 견본
       const look = deco ? ITEM_LOOKS[item.id] || {} : null;
       const face = !deco ? tag('img') : slot === 'ball' ? tag('i', undefined, `ballDemo ball-${look.ball}`)
-        : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
+        : slot === 'title' ? titlePreview(look.title) : tag('span', me().name || '닉네임', `nm nm-${look.tag}`);
       const trial = { ...worn, [slot]: item.id };
       if (slot === 'hat' || slot === 'hair' || slot === 'shirt') delete trial.pajama;
       if (!deco) { face.src = portrait(color, false, trial, SLOT_VIEWS[slot]); face.alt = ''; }
@@ -97,7 +103,7 @@ export function createPanels({ rpc, auth, me, changed }) {
     const list = tag('ul', undefined, 'goods');
     list.append(...data.items.filter((i) => i.slot === tab).map((item) => card(item, true)));
     const gated = data.items.some((i) => i.slot === tab && i.need);   // 선생님은 조건이 없다
-    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.', glove: '팀전 구출상을 3번 받으면 살 수 있어요.' }[tab];
+    const need = gated && { ball: '타격상을 15번 받으면 살 수 있어요.', name: '승리상을 15번 받으면 살 수 있어요.', glove: '팀전 구출상을 3번 받으면 살 수 있어요.', title: '칭호마다 정해진 상을 10번 받으면 1덩이에 살 수 있어요.' }[tab];
     $('shopShelf').replaceChildren(tabs, ...(need ? [tag('p', need, 'hint')] : hint), list);
   }
 

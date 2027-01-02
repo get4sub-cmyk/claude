@@ -192,6 +192,19 @@ export const ITEM_LOOKS = {
   name_flower: { tag: 'flower' },
   name_wood: { tag: 'wood' },
   name_army: { tag: 'army' },
+  title_win: { title: '눈싸움 왕' },
+  title_dodge: { title: '회피의 달인' },
+  title_peace: { title: '평화 지킴이' },
+  title_effort: { title: '불굴의 도전자' },
+  title_hit: { title: '눈덩이 장인' },
+  title_rescue: { title: '구급대장' },
+  title_slay: { title: '왕 사냥꾼' },
+  title_escape: { title: '탈출의 명수' },
+  title_arrest: { title: '열쇠 파수꾼' },
+  ice_snowman: { ice: 'snowman' },
+  ice_crystal: { ice: 'crystal' },
+  ice_gift: { ice: 'gift' },
+  ice_bar: { ice: 'bar' },
 };
 
 // 입은 물건 { 자리: 물건 } → 모양. 자리 순서대로 덧입힌다.

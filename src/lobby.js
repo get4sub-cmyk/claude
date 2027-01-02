@@ -170,13 +170,16 @@ export function createLobby({ onSolo, onHost, onGuest, onState }) {
     face.alt = '';
     const who = document.createElement('b');
     who.textContent = p.name;
-    const deco = lookOf(p.wear).tag;
+    const { tag: deco, title } = lookOf(p.wear);
     if (deco) who.className = `nm nm-${deco}`;
+    const badge = document.createElement('small');
+    badge.className = 'ttl';
+    badge.textContent = title || '';
     const sub = document.createElement('small');
     sub.textContent = p.bot ? '연습 봇' : (p.teacher ? '선생님' : `${p.number}번`) + (p.id === state.you ? ` · ${p.dung || 0}덩이` : '');
     const mark = document.createElement('em');
     mark.textContent = !p.online ? '연결 끊김' : !linked(p) ? '연결 중…' : p.ready ? '준비' : '대기';
-    li.append(face, who, sub, mark);
+    li.append(face, ...(title ? [badge] : []), who, sub, mark);
     if (host && !p.teacher) {
       const kick = document.createElement('button');
       kick.textContent = p.bot ? '빼기' : '강퇴';
