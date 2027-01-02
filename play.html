@@ -6811,7 +6811,7 @@ function updateItemBox({ items, stock, ch }) {                     // 아이템 
     setText(button.querySelector('small'), power ? power.tip : '교실에서 주워요');
     button.classList.toggle('full', !!power);
   });
-  document.getElementById('itemButton').textContent = POWERS[items[0]]?.icon || '템';
+  setText(document.getElementById('itemButton'), POWERS[items[0]]?.icon || '템');
   const snow = ch.giant ? '⛄ 거대 눈덩이! ' + (touch.enabled ? '❄️로 굴리기' : '클릭해서 굴리기')
     : ch.charge > CONFIG.giant.show ? `⛄ 눈 모으는 중 ${Math.round((ch.charge / CONFIG.giant.charge) * 100)}%` : '';
   setText(effectText, [snow, ch.power > 0 ? `💥 강화 ${ch.power}발` : '', ...Object.entries({ shield: '🛡️ 무적', range: '🎯 사거리', speed: '⚡ 번개', slow: '🍯 끈적' })
@@ -6839,11 +6839,11 @@ function updateHud() {
   const { ch, weapon, dash } = shown;
   const active = dash.left > 0;
   dashBox.className = active ? 'active' : dash.cooldown > 0 ? '' : 'ready';
-  dashText.textContent = active ? `대시 중 ${Math.ceil(dash.left)}초` : dash.cooldown > 0 ? `대시 ${Math.ceil(dash.cooldown)}초 뒤` : touch.enabled ? '대시 준비' : '대시 준비 (Shift)';
+  setText(dashText, active ? `대시 중 ${Math.ceil(dash.left)}초` : dash.cooldown > 0 ? `대시 ${Math.ceil(dash.cooldown)}초 뒤` : touch.enabled ? '대시 준비' : '대시 준비 (Shift)');
   dashFill.style.width = `${active ? (dash.left / CONFIG.dash.time) * 100 : (1 - dash.cooldown / CONFIG.dash.cooldown) * 100}%`;
   updateItemBox(shown);
-  document.getElementById('hpName').textContent = shown === me ? '내 체력' : `관전: ${shown.name}`;
-  hpText.textContent = ch.hp;
+  setText(document.getElementById('hpName'), shown === me ? '내 체력' : `관전: ${shown.name}`);
+  setText(hpText, String(ch.hp));
   const ratio = ch.hp / CONFIG.combat.maxHp;
   hpFill.style.width = hpTrail.style.width = `${ratio * 100}%`;   // 흰 잔상은 천천히 따라 줄어든다
   hpFill.style.background = ratio > 0.5 ? '#5ddc6a' : ratio > 0.25 ? '#ffc93c' : '#ff5d5d';
@@ -6927,6 +6927,7 @@ function tune(seconds) {
   }
   slowTime = frames = 0;
 }
+let covered = 0;                                            // 대기실 화면에 가려진 채 그린 장면 수
 function frame(now) {
   tune((now - last) / 1000);
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
@@ -6973,7 +6974,9 @@ function frame(now) {
   audio.setMusic(lobby.blocking ? menu : paused || winner ? 0 : level);
   updateHud();
   updateEffects(step);
-  if (!document.hidden) renderer.render(scene, camera);
+  // 대기실·상점 화면은 3D를 완전히 가린다. 처음 몇 장만 그려 두고(미리 준비) 그 뒤에는 그리지 않아 발열과 배터리를 아낀다.
+  covered = lobby.blocking ? covered + 1 : 0;
+  if (!document.hidden && covered <= 3) renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
 // 선생님 창이 가려져도 경기는 계속 계산한다(가려진 창은 화면 갱신이 멈추므로 별도 시계를 쓴다).
