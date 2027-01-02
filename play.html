@@ -481,7 +481,7 @@
   <div id="bars"></div>
   <div id="teamIntro" hidden></div>
   <div id="pause"><b>일시정지</b><br>P 키를 누르면 계속합니다</div>
-  <div id="timer">⏱ 5:00</div>
+  <div id="timer">⏱ 4:00</div>
   <div id="result">
     <div class="card">
       <b id="resultTitle"></b>
@@ -522,7 +522,7 @@ const CONFIG = {
   wallThickness: 0.3,
   gravity: 25,
   fixedStep: 1 / 60,
-  matchTime: 300,                                            // 한 판 시간(초)
+  matchTime: 240,                                            // 한 판 시간(초)
   gameSpeed: 0.9,                                            // 전체 속도감
   character: { radius: 0.4, height: 1.4, speed: 5.4, jumpVelocity: 7.5, stepUp: 0.3 },
   spawn: { x: -11, y: 0, z: 4.5 },
@@ -567,8 +567,8 @@ const CONFIG = {
     heal: 40, shield: 3, range: 30, speed: 10, slow: 5,
     rangeBoost: 1.5, speedBoost: 1.4, slowPace: 0.5, slip: 1.2,
   },
-  team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 60 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
-  cold: { after: 180, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
+  team: { down: 10, reviveReach: 2.5, reviveHp: 40, reviveSafe: 1.5, kitDrop: 45 },   // 팀전: 얼음 상태(초), 구급키트 거리(m), 살아난 체력, 잠깐 무적(초), 층 가운데 구급키트가 나타나는 때(초)
+  cold: { after: 150, warn: 30, every: 5, damage: 20, floors: [1, 4], modes: ['solo', 'team'] },   // 한파(개인전·팀전만. 새 모드는 따로 정하기 전까지 넣지 않는다): 시작 몇 초 뒤, 예고(초), 몇 초마다, 닳는 체력, 추워지는 층
   dash: { boost: 1.6, time: 5, cooldown: 60 },               // Shift: 속도 배율, 지속(초), 다시 쓰기까지(초)
 
   camera: { fov: 45, offset: { x: 0, y: 10.5, z: 8 }, followSpeed: 6 },
